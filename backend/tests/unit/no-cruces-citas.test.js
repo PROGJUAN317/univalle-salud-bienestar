@@ -1,4 +1,4 @@
-const { noCrucesCitas } = require('../../src/services/rules/noCrucesCitas');
+const { noCrucesCitas } = require('../../src/services/rules/no-cruces-citas');
 
 describe("noCrucesCitas", () => {
     test("Rechazo: rechaza si el profesional ya tiene una cita activa que se cruza", () => {
