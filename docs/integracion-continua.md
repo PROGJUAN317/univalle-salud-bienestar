@@ -10,7 +10,7 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) se ejecuta
 2. Descarga el repositorio y configura Node.js 20 con caché de dependencias de npm.
 3. Ejecuta `npm ci` para instalar las dependencias declaradas en `backend/package-lock.json`.
 4. Ejecuta `npm run lint`. ESLint aplica, entre otras reglas, `no-console`.
-5. Ejecuta `npm run migrate` contra el PostgreSQL temporal para preparar el esquema.
+5. Ejecuta `npm run migrate` contra el PostgreSQL temporal para aplicar las migraciones SQL disponibles.
 6. Ejecuta `npm test`. Si un paso falla o el job supera 15 minutos, el job falla.
 
 ### Job `artefacto-docker`
@@ -33,6 +33,6 @@ Las ejecuciones de una misma rama de Pull Request se agrupan y una ejecución nu
 | Control | Riesgo que ayuda a reducir | Estado actual |
 |---|---|---|
 | ESLint, regla `no-console` | Evita llamadas directas a `console` que podrían exponer datos sensibles en registros; se debe usar el logger configurado. | Se ejecuta en el job `test`. |
-| Pruebas de reglas de negocio | Deben detectar conflictos entre citas activas del mismo profesional y el exceso de cupos de eventos. | **Brecha actual:** no hay pruebas automatizadas de esas reglas en `backend/tests`. La suite presente cubre salud de la API y el esquema de usuarios, no citas ni cupos. |
+| Pruebas de reglas de negocio | Deben detectar conflictos entre citas activas del mismo profesional y el exceso de cupos de eventos. | **Brecha actual:** no hay pruebas automatizadas de esas reglas en `backend/tests`. La suite presente cubre la salud de la API y una ruta inexistente, no citas ni cupos. |
 
 Las reglas de negocio y sus casos esperados están descritos en [`reglas-de-negocio.md`](./reglas-de-negocio.md). Cuando se implementen las reglas y sus pruebas, estas deben ejecutarse mediante `npm test` en CI.
