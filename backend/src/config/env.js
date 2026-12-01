@@ -16,6 +16,9 @@ function assertEnv() {
   if (missing.length) {
     throw new Error(`Faltan variables de entorno: ${missing.join(', ')}. Revisa .env.example`);
   }
+  if (env.jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET debe tener al menos 32 caracteres.');
+  }
 }
 
 module.exports = { env, assertEnv };

@@ -21,7 +21,7 @@ Estado: ✅ listo · 🟡 base lista, falta completar · ⬜ pendiente. Actualiz
 | Configuración reproducible, sin secretos en el repo | `.env.example`, README | ✅ |
 | Contenedor documentado | `Dockerfile`, `docker-compose.yml` | 🟡 |
 | Flujo de entrega documentado | `docs/ci-cd.md` | 🟡 |
-| Estado del servicio y escenario de fallo | `/health`, registros | 🟡 |
+| Estado del servicio y escenario de fallo | `/api/salud`, registros | 🟡 |
 
 ## Proyecto Integrador I
 

@@ -11,13 +11,4 @@ function getPool() {
   return pool;
 }
 
-async function checkDb() {
-  try {
-    await getPool().query('SELECT 1');
-    return true;
-  } catch (_err) {
-    return false;
-  }
-}
-
-module.exports = { getPool, checkDb };
+module.exports = { getPool };
