@@ -9,6 +9,7 @@
 | R2 | La base (Neon) o el servicio (Render) están "dormidos" durante la sustentación y la primera petición tarda o falla | Alta | Medio | 2 |
 | R3 | Se filtran datos personales o credenciales en el repositorio o en los registros | Baja | Alto | 3 |
 | R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
+| R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
 
 ## Decisión para el riesgo prioritario (R1)
 
@@ -29,3 +30,4 @@ la migración es más compleja de explicar.
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
 - **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`), datos de ejemplo ficticios.
 - **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
+- **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.

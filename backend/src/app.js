@@ -3,6 +3,7 @@ const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const healthRouter = require('./routes/health');
+const authRouter = require('./routes/auth');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
 function createApp({ db, config, logger }) {
@@ -55,6 +56,7 @@ function createApp({ db, config, logger }) {
   );
 
   app.use('/api', healthRouter({ db }));
+  app.use('/api/auth', authRouter({ db }));
 
   // Aquí se registrarán las rutas de la API: app.use('/api/citas', ...), etc.
   app.use(express.static(path.resolve(__dirname, '../../frontend')));
