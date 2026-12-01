@@ -2,13 +2,12 @@ const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const logger = require('./config/logger');
 const healthRouter = require('./routes/health');
-const { notFound, errorHandler } = require('./middlewares/errors');
+const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
-// checkDb se recibe como parámetro para poder probar la app sin base de datos real.
-function createApp({ checkDb }) {
+function createApp({ db, config, logger }) {
   const app = express();
+  app.set('env', config.nodeEnv);
   app.set('trust proxy', 1); // detrás del proxy de Render
 
   app.use(
@@ -37,14 +36,30 @@ function createApp({ checkDb }) {
     next();
   });
 
-  app.use(healthRouter({ checkDb }));
+  // El límite es compartido por la API, salud y archivos estáticos.
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 300,
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (_req, res) => {
+        res.status(429).json(
+          crearRespuestaError(
+            'LIMITE_DE_SOLICITUDES',
+            'Has enviado demasiadas solicitudes. Intenta de nuevo más tarde.'
+          )
+        );
+      },
+    })
+  );
 
-  app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+  app.use('/api', healthRouter({ db }));
+
   // Aquí se registrarán las rutas de la API: app.use('/api/citas', ...), etc.
-  app.use('/api', notFound);
-
   app.use(express.static(path.resolve(__dirname, '../../frontend')));
-  app.use(errorHandler);
+  app.use(notFound);
+  app.use(errorHandler({ logger }));
   return app;
 }
 
