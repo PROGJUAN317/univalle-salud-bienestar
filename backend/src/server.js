@@ -1,8 +1,8 @@
 const { env, assertEnv } = require('./config/env');
 const logger = require('./config/logger');
-const { checkDb } = require('./config/db');
+const { getPool } = require('./config/db');
 const { createApp } = require('./app');
 
 assertEnv();
-const app = createApp({ checkDb });
+const app = createApp({ db: getPool(), config: env, logger });
 app.listen(env.port, () => logger.info({ port: env.port }, 'Servidor iniciado'));

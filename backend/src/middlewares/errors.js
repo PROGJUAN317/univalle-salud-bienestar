@@ -1,30 +1,45 @@
 const { ZodError } = require('zod');
-const logger = require('../config/logger');
 
 // Error esperado de negocio: lleva un mensaje comprensible para la persona usuaria.
 class AppError extends Error {
-  constructor(message, status = 400) {
+  constructor(message, status = 400, codigo = 'ERROR_DE_SOLICITUD', detalles) {
     super(message);
     this.name = 'AppError';
     this.status = status;
+    this.codigo = codigo;
+    this.detalles = detalles;
   }
+}
+
+function crearRespuestaError(codigo, mensaje, detalles) {
+  const error = { codigo, mensaje };
+  if (detalles !== undefined) error.detalles = detalles;
+  return { error };
 }
 
 function notFound(_req, res) {
-  res.status(404).json({ error: 'Recurso no encontrado.' });
+  res.status(404).json(crearRespuestaError('RUTA_NO_ENCONTRADA', 'La ruta solicitada no existe.'));
 }
 
-function errorHandler(err, req, res, _next) {
-  if (err instanceof ZodError) {
-    const campos = err.issues.map((i) => ({ campo: i.path.join('.'), mensaje: i.message }));
-    return res.status(400).json({ error: 'Hay datos por corregir.', campos });
-  }
-  if (err instanceof AppError) {
-    return res.status(err.status).json({ error: err.message });
-  }
-  // Error inesperado: se registra sin cuerpo de la petición para no exponer datos personales.
-  logger.error({ err: { message: err.message, stack: err.stack }, url: req.originalUrl }, 'Error no controlado');
-  return res.status(500).json({ error: 'Ocurrió un error inesperado. Intenta de nuevo.' });
+function errorHandler({ logger }) {
+  return function handleError(err, req, res, _next) {
+    if (err instanceof ZodError) {
+      const detalles = err.issues.map((i) => ({ campo: i.path.join('.'), mensaje: i.message }));
+      return res.status(400).json(
+        crearRespuestaError('DATOS_INVALIDOS', 'Hay datos por corregir.', detalles)
+      );
+    }
+    if (err instanceof AppError) {
+      return res.status(err.status).json(
+        crearRespuestaError(err.codigo, err.message, err.detalles)
+      );
+    }
+    // Error inesperado: se registra sin cuerpo de la petición para no exponer datos personales.
+    logger.error({ err: { message: err.message, stack: err.stack }, url: req.originalUrl }, 'Error no controlado');
+    return res.status(500).json(
+      crearRespuestaError('ERROR_INTERNO', 'Ocurrió un error inesperado. Intenta de nuevo.')
+    );
+  };
 }
 
-module.exports = { AppError, notFound, errorHandler };
+module.exports = { AppError, crearRespuestaError, notFound, errorHandler };

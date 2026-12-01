@@ -31,6 +31,6 @@ sensibles (riesgo R3). Para demostrarlo: agregar un `console.log` en una rama y 
 
 ## Observabilidad
 
-- `GET /health`: 200 si la app y la base funcionan; 503 si la base falla. La imagen Docker lo usa como `HEALTHCHECK`.
+- `GET /api/salud`: 200 si la app y la base funcionan; 503 si la base falla. La imagen Docker lo usa como `HEALTHCHECK`.
 - Registros en JSON con pino; los campos sensibles se ocultan.
-- **Escenario de fallo a demostrar:** apuntar `DATABASE_URL` a una base inexistente, ver el 503 en `/health` y la causa en los registros.
+- **Escenario de fallo a demostrar:** apuntar `DATABASE_URL` a una base inexistente y verificar el 503 en `/api/salud`.

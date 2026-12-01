@@ -26,6 +26,6 @@ la migración es más compleja de explicar.
 
 ## Notas de los demás riesgos
 
-- **R2:** abrir `/health` unos minutos antes de presentar; plan B con `docker compose up`.
+- **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
 - **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`), datos de ejemplo ficticios.
 - **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.

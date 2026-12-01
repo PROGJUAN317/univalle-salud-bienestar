@@ -65,7 +65,7 @@ npm run seed         # datos de ejemplo (opcional)
 npm run dev          # http://localhost:3000
 ```
 
-Estado del servicio: `GET /health` responde 200 si la aplicación y la base de datos funcionan, y 503 si la base falla.
+Estado del servicio: `GET /api/salud` responde 200 si la aplicación y la base de datos funcionan, y 503 si la base falla.
 
 ## Pruebas
 
