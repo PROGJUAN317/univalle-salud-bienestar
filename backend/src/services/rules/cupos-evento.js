@@ -1,4 +1,4 @@
-function cuposEvento(eventos, inscripciones) {
+function cuposEvento(eventos, inscritosActivos) {
     if (!eventos || typeof eventos !== "object") {
         return { validar: false, motivo: "El evento especificado no existe." };
     }
@@ -7,13 +7,11 @@ function cuposEvento(eventos, inscripciones) {
         return {validar: false, motivo: "Este evento no tiene cupos disponibles."};
     }
 
-    if (!Array.isArray(inscripciones)) {
-        return {validar: false, motivo: "No se pudo validar la disponibilidad de cupos."};
+    if (!Number.isInteger(inscritosActivos) || inscritosActivos < 0) {
+        return {validar: false, motivo: "El número de inscritos activos no es válido."};
     }
 
-    const activas = inscripciones.filter((i) => i.estado !== "cancelada");
-
-    if (activas.length >= eventos.cupos) {
+    if (inscritosActivos >= eventos.cupos) {
          return {validar: false, motivo: "Este evento ya no tiene cupos disponibles."};
     }
 
