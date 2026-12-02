@@ -9,6 +9,19 @@ const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 const COSTO_BCRYPT = 12;
 const HASH_FALSO = bcrypt.hashSync('credencial-falsa-no-utilizable', COSTO_BCRYPT);
 
+function perfilPublico(fila) {
+  return {
+    id: fila.id,
+    nombre_completo: fila.nombre_completo,
+    correo: fila.correo,
+    tipo_documento: fila.tipo_documento,
+    numero_documento: fila.numero_documento,
+    rol: fila.rol,
+    vinculo: fila.vinculo,
+    debe_cambiar_contrasena: fila.debe_cambiar_contrasena,
+  };
+}
+
 function errorCuentaExistente() {
   return new AppError(MENSAJE_CUENTA_EXISTENTE, 409, CODIGO_CUENTA_EXISTENTE);
 }
@@ -70,4 +83,4 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
   return { registrar, verificarCredenciales };
 }
 
-module.exports = { crearServicioAuth };
+module.exports = { crearServicioAuth, perfilPublico };

@@ -142,3 +142,68 @@ El contador se mantiene en memoria de cada instancia del servidor; se reinicia a
 proceso y no se comparte entre instancias. `TRUST_PROXY_HOPS=0` desactiva la confianza en proxies por
 defecto. Solo se configura un número positivo detrás de proxies controlados para evitar que un cliente
 falsifique `X-Forwarded-For`.
+
+## `GET /api/auth/yo`
+
+Devuelve el perfil de la persona autenticada. Requiere únicamente el encabezado:
+
+```http
+Authorization: Bearer <JWT>
+```
+
+El middleware verifica HS256 y la expiración, y consulta al usuario en la base en cada petición
+protegida para que desactivaciones y cambios de rol tengan efecto inmediato. En esa única consulta
+lee los ocho campos públicos más `activo`, sin leer el hash.
+
+El middleware guarda la fila consultada en `res.locals.filaUsuario`. Solo esta ruta la usa para
+construir el perfil mediante `perfilPublico`; las rutas de negocio deben usar `req.usuario`, que
+contiene únicamente `id`, `rol`, `activo` y `debe_cambiar_contrasena`, y no deben leer
+`res.locals.filaUsuario`.
+
+- **200 — perfil actual**
+
+  La respuesta establece `Cache-Control: no-store` y contiene solo estas ocho claves:
+
+  ```json
+  {
+    "usuario": {
+      "id": "42",
+      "nombre_completo": "Ana Prueba",
+      "correo": "ana.prueba@correounivalle.edu.co",
+      "tipo_documento": "CC",
+      "numero_documento": "12345678",
+      "rol": "paciente",
+      "vinculo": "estudiante",
+      "debe_cambiar_contrasena": false
+    }
+  }
+  ```
+
+  No se devuelven `fecha_nacimiento`, `activo`, `creado_en`, `contrasena_hash` ni `telefono`.
+  La ruta sigue disponible si `debe_cambiar_contrasena` es `true`; el PR 6 decidirá qué otras
+  operaciones se restringen en ese estado.
+
+- **401 — sesión no válida**
+
+  Un token ausente, mal formado, con firma o algoritmo incorrectos, o asociado a un usuario
+  inexistente o inactivo produce el mismo cuerpo:
+
+  ```json
+  {
+    "error": {
+      "codigo": "SESION_NO_VALIDA",
+      "mensaje": "Sesión no válida. Inicia sesión de nuevo."
+    }
+  }
+  ```
+
+- **401 — sesión expirada**
+
+  ```json
+  {
+    "error": {
+      "codigo": "SESION_EXPIRADA",
+      "mensaje": "Sesión no válida. Inicia sesión de nuevo."
+    }
+  }
+  ```

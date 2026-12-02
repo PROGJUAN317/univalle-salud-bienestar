@@ -2,9 +2,9 @@ const { Router } = require('express');
 const jwt = require('jsonwebtoken');
 const { ipKeyGenerator, rateLimit } = require('express-rate-limit');
 const { crearRespuestaError } = require('../middlewares/errors');
-const { crearRepositorioUsuarios } = require('../repositories/usuarios');
+const { autenticar } = require('../middlewares/autenticar');
 const { loginSchema, registroSchema } = require('../schemas/auth');
-const { crearServicioAuth } = require('../services/auth');
+const { crearServicioAuth, perfilPublico } = require('../services/auth');
 
 const MENSAJE_REGISTRO_EXITOSO = 'Cuenta creada. Ahora puedes iniciar sesión.';
 const MENSAJE_LIMITE_LOGIN = 'Demasiados intentos. Intenta de nuevo en unos minutos.';
@@ -31,10 +31,9 @@ function responderLimiteLogin(ventanaMs) {
   };
 }
 
-module.exports = function authRouter({ db, config, rateLimits }) {
+module.exports = function authRouter({ usuariosRepository, config, rateLimits }) {
   const router = Router();
-  const usuarios = crearRepositorioUsuarios(db);
-  const auth = crearServicioAuth({ usuarios });
+  const auth = crearServicioAuth({ usuarios: usuariosRepository });
   const clavePorIdentidad = (req) =>
     `${claveIp(req)}:${normalizarParte(req.body && req.body.tipo_documento)}:${normalizarParte(
       req.body && req.body.numero_documento
@@ -94,6 +93,12 @@ module.exports = function authRouter({ db, config, rateLimits }) {
       res.set('Cache-Control', 'no-store').status(200).json({ token });
     }
   );
+
+  router.get('/yo', autenticar({ usuariosRepository, config }), async (req, res) => {
+    res.set('Cache-Control', 'no-store').status(200).json({
+      usuario: perfilPublico(res.locals.filaUsuario),
+    });
+  });
 
   return router;
 };
