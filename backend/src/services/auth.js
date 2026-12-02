@@ -4,10 +4,21 @@ const { AppError } = require('../middlewares/errors');
 const MENSAJE_CUENTA_EXISTENTE =
   'Ya existe una cuenta con el documento o el correo ingresados. Si ya te registraste, inicia sesión.';
 const CODIGO_CUENTA_EXISTENTE = 'CUENTA_EXISTENTE';
+const MENSAJE_CREDENCIALES_INVALIDAS = 'Documento o contraseña incorrectos.';
+const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 const COSTO_BCRYPT = 12;
+const HASH_FALSO = bcrypt.hashSync('credencial-falsa-no-utilizable', COSTO_BCRYPT);
 
 function errorCuentaExistente() {
   return new AppError(MENSAJE_CUENTA_EXISTENTE, 409, CODIGO_CUENTA_EXISTENTE);
+}
+
+function errorCredencialesInvalidas() {
+  return new AppError(
+    MENSAJE_CREDENCIALES_INVALIDAS,
+    401,
+    CODIGO_CREDENCIALES_INVALIDAS
+  );
 }
 
 function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
@@ -44,7 +55,19 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
     }
   }
 
-  return { registrar };
+  async function verificarCredenciales({ tipo_documento, numero_documento, contrasena }) {
+    const usuario = await usuarios.buscarPorDocumento({ tipo_documento, numero_documento });
+    const hash = usuario ? usuario.contrasena_hash : HASH_FALSO;
+    const contrasenaValida = await bcryptjs.compare(contrasena, hash);
+
+    if (!usuario || !usuario.activo || !contrasenaValida) {
+      throw errorCredencialesInvalidas();
+    }
+
+    return { id: usuario.id };
+  }
+
+  return { registrar, verificarCredenciales };
 }
 
 module.exports = { crearServicioAuth };

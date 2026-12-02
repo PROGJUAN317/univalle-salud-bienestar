@@ -1,4 +1,15 @@
 function crearRepositorioUsuarios(db) {
+  async function buscarPorDocumento({ tipo_documento, numero_documento }) {
+    const { rows } = await db.query(
+      `SELECT id, contrasena_hash, activo
+       FROM usuarios
+       WHERE tipo_documento = $1 AND numero_documento = $2
+       LIMIT 1`,
+      [tipo_documento, numero_documento]
+    );
+    return rows[0] || null;
+  }
+
   async function existePorDocumentoOCorreo({ tipo_documento, numero_documento, correo }) {
     const { rows } = await db.query(
       `SELECT
@@ -36,7 +47,7 @@ function crearRepositorioUsuarios(db) {
     );
   }
 
-  return { existePorDocumentoOCorreo, crear };
+  return { buscarPorDocumento, existePorDocumentoOCorreo, crear };
 }
 
 module.exports = { crearRepositorioUsuarios };
