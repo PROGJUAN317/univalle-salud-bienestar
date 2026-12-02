@@ -19,7 +19,7 @@ describe("inscripcionUnica", () => {
         ];
         const resultado = inscripcionUnica(eventos, inscripciones);
         expect(resultado.validar).toBe(false);
-        expect(resultado.motivo).toBe("Ya estás inscrit@ en este evento.");
+        expect(resultado.motivo).toBe("Ya tienes una inscripción activa en este evento.");
     });
 
 });
