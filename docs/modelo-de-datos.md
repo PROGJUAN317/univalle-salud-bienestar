@@ -23,6 +23,21 @@ Personas que usan la plataforma. Un mismo modelo para los tres roles.
 
 **Unicidad:** el par (`tipo_documento`, `numero_documento`) no se repite, y el correo tampoco.
 
+## `eventos` (migración 004)
+
+Eventos de Bienestar Universitario a los que se inscriben las personas.
+
+| Columna | Tipo | Regla |
+|---|---|---|
+| `id` | identidad autogenerada | Clave primaria |
+| `nombre` | texto | No vacío |
+| `descripcion` | texto | Opcional |
+| `fecha_hora` | fecha y hora | Obligatoria; puede ser pasada |
+| `cupos` | entero | Total de cupos; mayor que cero |
+| `estado` | texto | `activo` (por defecto) o `cancelado` |
+| `creado_por_id` | referencia a `usuarios.id` | Obligatorio; debe existir |
+| `creado_en` | fecha y hora | Automática |
+
 ## Decisiones
 
 - **Inicio de sesión con tipo y número de documento**, como dice la propuesta. Por eso el par es único.
@@ -33,6 +48,7 @@ Personas que usan la plataforma. Un mismo modelo para los tres roles.
 - **Se desactiva, no se borra.** Las citas y las inscripciones futuras apuntan a `usuarios.id`; borrar una persona rompería ese historial.
 - **Solo se guardan los datos necesarios** (documento, nombre, fecha de nacimiento y correo). No se agregan teléfono, dirección ni datos de salud.
 - **La migración 001 se ajusta antes de su primera fusión en `main`.** Así `main` recibe el esquema inicial acordado, sin una migración 002 correctiva. Después de fusionarla, no se edita; los cambios futuros van en una migración nueva.
+- **La fecha futura de un evento se valida en el servicio, no en la base.** Los eventos pasados deben poder existir y actualizarse sin que una restricción los rechace.
 
 ## Pendientes por confirmar
 
