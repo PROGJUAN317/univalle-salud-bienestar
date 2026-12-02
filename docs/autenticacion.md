@@ -79,3 +79,66 @@ siempre crea el rol `paciente`, deja la cuenta activa y establece `debe_cambiar_
 
 La restricción única de la base de datos protege documento y correo, incluso cuando dos peticiones
 intentan registrar los mismos datos simultáneamente.
+
+## `POST /api/auth/login`
+
+Inicia sesión con tipo y número de documento y contraseña.
+
+### Cuerpo
+
+```json
+{
+  "tipo_documento": "CC",
+  "numero_documento": "12345678",
+  "contrasena": "ClaveSegura9"
+}
+```
+
+### Respuestas
+
+- **200 — inicio de sesión exitoso**
+
+  ```json
+  { "token": "<JWT>" }
+  ```
+
+  La respuesta contiene solo `token` y establece `Cache-Control: no-store`. El JWT usa HS256,
+  vence en ocho horas y lleva el id como `sub`; no incluye perfil, rol ni hash.
+
+- **400 — datos inválidos**
+
+  Responde con `DATOS_INVALIDOS` y detalles en español que indican qué campo corregir.
+
+- **401 — credenciales inválidas**
+
+  Documento inexistente, contraseña incorrecta y cuenta inactiva responden exactamente igual:
+
+  ```json
+  {
+    "error": {
+      "codigo": "CREDENCIALES_INVALIDAS",
+      "mensaje": "Documento o contraseña incorrectos."
+    }
+  }
+  ```
+
+- **429 — demasiados intentos**
+
+  ```json
+  {
+    "error": {
+      "codigo": "LIMITE_DE_LOGIN",
+      "mensaje": "Demasiados intentos. Intenta de nuevo en unos minutos."
+    }
+  }
+  ```
+
+  La respuesta incluye `Retry-After` en segundos. Durante 15 minutos se permiten hasta cinco
+  fallos por IP e identidad normalizadas y hasta treinta fallos por IP. Las respuestas exitosas no
+  cuentan como fallos; al superar cualquiera de los límites, incluso una contraseña correcta queda
+  bloqueada hasta que venza el contador.
+
+El contador se mantiene en memoria de cada instancia del servidor; se reinicia al reiniciar el
+proceso y no se comparte entre instancias. `TRUST_PROXY_HOPS=0` desactiva la confianza en proxies por
+defecto. Solo se configura un número positivo detrás de proxies controlados para evitar que un cliente
+falsifique `X-Forwarded-For`.
