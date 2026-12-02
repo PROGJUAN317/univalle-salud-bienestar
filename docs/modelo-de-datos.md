@@ -38,6 +38,24 @@ Eventos de Bienestar Universitario a los que se inscriben las personas.
 | `creado_por_id` | referencia a `usuarios.id` | Obligatorio; debe existir |
 | `creado_en` | fecha y hora | Automática |
 
+## `inscripciones` (migración 005)
+
+Inscripciones de las personas a los eventos.
+
+| Columna | Tipo | Regla |
+|---|---|---|
+| `id` | identidad autogenerada | Clave primaria |
+| `evento_id` | referencia a `eventos.id` | Obligatorio; debe existir |
+| `usuario_id` | referencia a `usuarios.id` | Titular de la inscripción. Obligatorio; debe existir |
+| `estado` | texto | `activa` (por defecto) o `cancelada` |
+| `origen` | texto | Obligatorio, sin valor por defecto: `autogestion` o `administrativa` |
+| `inscrita_por_id` | referencia a `usuarios.id` | Obligatorio. Con `autogestion`, es el mismo titular |
+| `cancelada_por_id` | referencia a `usuarios.id` | Obligatorio si está cancelada; vacío si está activa |
+| `cancelada_en` | fecha y hora | Obligatoria si está cancelada; vacía si está activa |
+| `creada_en` | fecha y hora | Automática |
+
+**Unicidad:** una persona tiene como máximo una inscripción `activa` por evento. Las canceladas no cuentan.
+
 ## Decisiones
 
 - **Inicio de sesión con tipo y número de documento**, como dice la propuesta. Por eso el par es único.
@@ -49,6 +67,9 @@ Eventos de Bienestar Universitario a los que se inscriben las personas.
 - **Solo se guardan los datos necesarios** (documento, nombre, fecha de nacimiento y correo). No se agregan teléfono, dirección ni datos de salud.
 - **La migración 001 se ajusta antes de su primera fusión en `main`.** Así `main` recibe el esquema inicial acordado, sin una migración 002 correctiva. Después de fusionarla, no se edita; los cambios futuros van en una migración nueva.
 - **La fecha futura de un evento se valida en el servicio, no en la base.** Los eventos pasados deben poder existir y actualizarse sin que una restricción los rechace.
+- **La regla 4 se garantiza con un índice único parcial.** Solo incluye inscripciones activas, para permitir cancelar y volver a inscribirse sin borrar el historial.
+- **El origen de una inscripción no tiene valor por defecto.** Quien la registra debe indicar si es autogestión o administrativa.
+- **La regla 3 (cupos) se garantiza en el servicio.** Un `CHECK` no puede contar filas de otra tabla; se usa una transacción que bloquea el evento.
 
 ## Pendientes por confirmar
 
