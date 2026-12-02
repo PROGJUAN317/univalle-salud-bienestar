@@ -3,22 +3,15 @@ const { cuposEvento } = require('../../src/services/rules/cupos-evento');
 describe("cuposEvento", () => {
     test("cumple con la validación cuando hay cupos disponibles", () => {
         const evento = { cupos: 10 };
-        const inscripciones = [
-            { estado: "activa" },
-            { estado: "activa" },
-            { estado: "cancelada" }
-        ];
-        const resultado = cuposEvento(evento, inscripciones);
+        const inscritosActivos = 5;
+        const resultado = cuposEvento(evento, inscritosActivos);
         expect(resultado.validar).toBe(true);
     });
 
     test("no cumple cuando las inscripciones activas igualan o superan los cupos", () => {
         const evento = { cupos: 2 };
-        const inscripciones = [
-            { estado: "activa" },
-            { estado: "activa" }
-        ];
-        const resultado = cuposEvento(evento, inscripciones);
+        const inscritosActivos = 2;
+        const resultado = cuposEvento(evento, inscritosActivos);
         expect(resultado.validar).toBe(false);
         expect(resultado.motivo).toBe("Este evento ya no tiene cupos disponibles.");
     });
