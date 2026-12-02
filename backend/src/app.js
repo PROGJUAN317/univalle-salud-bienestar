@@ -4,12 +4,25 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
+const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
-function createApp({ db, config, logger }) {
+const LIMITES_LOGIN_POR_DEFECTO = {
+  ventanaMs: 15 * 60 * 1000,
+  porIdentidad: 5,
+  porIp: 30,
+};
+
+function createApp({
+  db,
+  config,
+  logger,
+  authRateLimits = {},
+  usuariosRepository = crearRepositorioUsuarios(db),
+}) {
   const app = express();
   app.set('env', config.nodeEnv);
-  app.set('trust proxy', 1); // detrás del proxy de Render
+  app.set('trust proxy', config.trustProxyHops > 0 ? config.trustProxyHops : false);
 
   app.use(
     helmet({
@@ -56,7 +69,11 @@ function createApp({ db, config, logger }) {
   );
 
   app.use('/api', healthRouter({ db }));
-  app.use('/api/auth', authRouter({ db }));
+  app.use('/api/auth', authRouter({
+    usuariosRepository,
+    config,
+    rateLimits: { ...LIMITES_LOGIN_POR_DEFECTO, ...authRateLimits },
+  }));
 
   // Aquí se registrarán las rutas de la API: app.use('/api/citas', ...), etc.
   app.use(express.static(path.resolve(__dirname, '../../frontend')));

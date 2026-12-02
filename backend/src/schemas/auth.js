@@ -60,4 +60,14 @@ const registroSchema = z.object({
     .refine((contrasena) => /\d/.test(contrasena), 'La contraseña debe incluir al menos un número.'),
 });
 
-module.exports = { registroSchema };
+const loginSchema = z.object({
+  tipo_documento: z.enum(tiposDocumento, {
+    error: 'Elige CC, TI, CE o PA como tipo de documento.',
+  }),
+  numero_documento: z
+    .string({ error: 'Escribe tu número de documento.' })
+    .regex(/^[A-Za-z0-9]{4,20}$/, 'Escribe entre 4 y 20 letras o números, sin espacios ni símbolos.'),
+  contrasena: z.string({ error: 'Escribe tu contraseña.' }).min(1, 'Escribe tu contraseña.'),
+});
+
+module.exports = { loginSchema, registroSchema };

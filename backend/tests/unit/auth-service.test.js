@@ -11,12 +11,20 @@ const datosRegistro = {
   contrasena: 'claveSegura1',
 };
 
-function crearDependencias({ existe = false, crear = jest.fn() } = {}) {
+function crearDependencias({
+  existe = false,
+  crear = jest.fn(),
+  usuario = null,
+} = {}) {
   const usuarios = {
     existePorDocumentoOCorreo: jest.fn().mockResolvedValue(existe),
+    buscarPorDocumento: jest.fn().mockResolvedValue(usuario),
     crear,
   };
-  const bcryptjs = { hash: jest.fn().mockResolvedValue('hash-bcrypt-prueba') };
+  const bcryptjs = {
+    hash: jest.fn().mockResolvedValue('hash-bcrypt-prueba'),
+    compare: jest.fn().mockResolvedValue(false),
+  };
   const auth = crearServicioAuth({ usuarios, bcryptjs });
 
   return { auth, usuarios, bcryptjs };
@@ -90,5 +98,97 @@ describe('servicio de autenticación: registro', () => {
     const { auth } = crearDependencias({ existe: true });
 
     await expect(auth.registrar(datosRegistro)).rejects.toBeInstanceOf(AppError);
+  });
+
+  describe('verificarCredenciales', () => {
+    test('acepta las credenciales correctas y devuelve solo el id', async () => {
+      const usuario = {
+        id: '42',
+        contrasena_hash: 'hash-guardado',
+        activo: true,
+      };
+      const { auth, usuarios, bcryptjs } = crearDependencias({ usuario });
+      bcryptjs.compare.mockResolvedValue(true);
+
+      await expect(
+        auth.verificarCredenciales({
+          tipo_documento: 'CC',
+          numero_documento: 'A12345',
+          contrasena: 'claveSegura1',
+        })
+      ).resolves.toEqual({ id: '42' });
+
+      expect(usuarios.buscarPorDocumento).toHaveBeenCalledWith({
+        tipo_documento: 'CC',
+        numero_documento: 'A12345',
+      });
+      expect(bcryptjs.compare).toHaveBeenCalledWith('claveSegura1', 'hash-guardado');
+    });
+
+    test('devuelve el mismo 401 para documento inexistente, contraseña incorrecta y cuenta inactiva', async () => {
+      const credenciales = {
+        tipo_documento: 'CC',
+        numero_documento: 'A12345',
+        contrasena: 'claveIncorrecta1',
+      };
+      const casos = [
+        { usuario: null, contrasenaValida: false },
+        {
+          usuario: { id: '42', contrasena_hash: 'hash-guardado', activo: true },
+          contrasenaValida: false,
+        },
+        {
+          usuario: { id: '43', contrasena_hash: 'otro-hash', activo: false },
+          contrasenaValida: true,
+        },
+      ];
+      const resultados = [];
+      const bcryptjsMocks = [];
+
+      for (const caso of casos) {
+        const { auth, bcryptjs } = crearDependencias({ usuario: caso.usuario });
+        bcryptjs.compare.mockResolvedValue(caso.contrasenaValida);
+        bcryptjsMocks.push(bcryptjs);
+
+        try {
+          await auth.verificarCredenciales(credenciales);
+        } catch (error) {
+          resultados.push({
+            status: error.status,
+            body: {
+              error: {
+                codigo: error.codigo,
+                mensaje: error.message,
+              },
+            },
+          });
+        }
+      }
+
+      expect(resultados).toHaveLength(3);
+      expect(resultados[1]).toEqual(resultados[0]);
+      expect(resultados[2]).toEqual(resultados[0]);
+      expect(resultados[0]).toEqual({
+        status: 401,
+        body: {
+          error: {
+            codigo: 'CREDENCIALES_INVALIDAS',
+            mensaje: 'Documento o contraseña incorrectos.',
+          },
+        },
+      });
+      expect(bcryptjsMocks[0].compare).toHaveBeenCalledWith(
+        credenciales.contrasena,
+        expect.stringMatching(/^\$2[aby]\$12\$/)
+      );
+      expect(bcryptjsMocks[1].compare).toHaveBeenCalledWith(
+        credenciales.contrasena,
+        'hash-guardado'
+      );
+      expect(bcryptjsMocks[2].compare).toHaveBeenCalledWith(
+        credenciales.contrasena,
+        'otro-hash'
+      );
+    });
   });
 });
