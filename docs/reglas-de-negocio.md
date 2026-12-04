@@ -8,8 +8,9 @@ Las reglas viven en `backend/src/services/` como funciones puras, con sus prueba
 | Caso | Situación | Resultado esperado |
 |---|---|---|
 | Rechazo | El profesional tiene cita de 8:00 a 9:00 y se intenta otra de 8:30 a 9:30 | Rechazada: "El profesional ya tiene una cita en ese horario. Elige otro horario." |
-| Límite | Con la cita de 8:00 a 9:00, se agenda otra de 9:00 a 10:00 | Aceptada: una cita que empieza cuando termina la otra no se cruza (decisión a documentar) |
+| Límite | Con la cita de 8:00 a 9:00, se agenda otra de 9:00 a 10:00 | Aceptada: una cita que empieza cuando termina la otra no se cruza |
 | Válido | La cita de 8:00 a 9:00 está cancelada y se agenda otra en ese horario | Aceptada: las citas canceladas no ocupan horario |
+| Reprogramación | Se excluye la cita que se está reprogramando, pero existe otra cita en el nuevo horario | Rechazada |
 
 ## Regla 2. La hora de fin debe ser posterior a la de inicio
 
@@ -17,6 +18,7 @@ Las reglas viven en `backend/src/services/` como funciones puras, con sus prueba
 |---|---|---|
 | Rechazo | Inicio 10:00, fin 9:00 | Rechazada: "La hora de fin debe ser posterior a la hora de inicio." |
 | Límite | Inicio 10:00, fin 10:00 | Rechazada: la cita no puede durar cero minutos |
+| Zona horaria | Inicio 2023-06-01T10:00:00-05:00 y fin 2023-06-01T14:30:00Z | Rechazada: el fin ocurre antes del inicio |
 | Válido | Inicio 10:00, fin 11:00 | Aceptada |
 
 ## Regla 3. No se aceptan más inscripciones que los cupos del evento
