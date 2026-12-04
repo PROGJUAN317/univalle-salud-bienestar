@@ -25,14 +25,16 @@ Las reglas viven en `backend/src/services/` como funciones puras, con sus prueba
 
 | Caso | Situación | Resultado esperado |
 |---|---|---|
-| Límite | 20 cupos y 19 inscritos; se inscribe una persona más | Aceptada: ocupa el último cupo |
-| Rechazo | 20 inscritos; se inscribe la persona 21 | Rechazada: "Este evento ya no tiene cupos disponibles." |
-| Válido | Un inscrito cancela y queda un cupo; otra persona se inscribe | Aceptada: el cupo liberado vuelve a estar disponible |
+| Límite | 20 cupos y 19 inscritos activos; se inscribe una persona más | Aceptada: ocupa el último cupo |
+| Rechazo | 20 inscritos activos; se intenta una inscripción más | Rechazada: "Este evento ya no tiene cupos disponibles." |
+| Entrada inválida | Los cupos no son un entero positivo o el conteo de inscritos activos no es un entero no negativo | Rechazada con un mensaje que indica qué dato corregir |
 
 ## Regla 4. Una persona no puede inscribirse dos veces al mismo evento
 
 | Caso | Situación | Resultado esperado |
 |---|---|---|
-| Rechazo | Ana ya está inscrita y vuelve a intentarlo | Rechazada: "Ya estás inscrita en este evento." |
+| Rechazo | Ana tiene dos intentos activos para el mismo evento y vuelve a intentarlo | Rechazada: "Ya tienes una inscripción activa en este evento." |
 | Válido | Ana se inscribe en otro evento distinto | Aceptada |
 | Límite | Ana cancela su inscripción y se inscribe de nuevo, con cupos disponibles | Aceptada |
+
+Las reglas devuelven `{ validar, mensaje }` cuando rechazan una operación. La regla de cupos recibe el conteo de inscripciones activas; el cálculo de ese conteo depende del repositorio de inscripciones.
