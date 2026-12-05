@@ -88,6 +88,67 @@ describe('esquema de citas', () => {
     });
   });
 
+  describe('exclusión de citas', () => {
+    test('rechaza la misma hora para el mismo profesional (exclusion_violation)', async () => {
+      await enTransaccion(async (client) => {
+        const datos = await datosBase(client);
+        await insertarCita(client, datos);
+        await expect(insertarCita(client, datos)).rejects.toMatchObject({ code: '23P01' });
+      });
+    });
+
+    test('rechaza un solape parcial para el mismo profesional (exclusion_violation)', async () => {
+      await enTransaccion(async (client) => {
+        const datos = await datosBase(client);
+        await insertarCita(client, datos);
+        await expect(insertarCita(client, {
+          ...datos,
+          inicio: '2026-12-07T10:30:00-05:00',
+          fin: '2026-12-07T11:30:00-05:00',
+        })).rejects.toMatchObject({ code: '23P01' });
+      });
+    });
+
+    test('acepta citas pegadas para el mismo profesional', async () => {
+      await enTransaccion(async (client) => {
+        const datos = await datosBase(client);
+        await insertarCita(client, datos);
+        await expect(insertarCita(client, {
+          ...datos,
+          inicio: '2026-12-07T11:00:00-05:00',
+          fin: '2026-12-07T12:00:00-05:00',
+        })).resolves.toBeDefined();
+      });
+    });
+
+    test('una cita cancelada no bloquea el mismo horario', async () => {
+      await enTransaccion(async (client) => {
+        const datos = await datosBase(client);
+        const canceladorId = await crearPaciente(client, 3);
+        await insertarCita(client, {
+          ...datos,
+          estado: 'cancelada',
+          cancelada_por_id: canceladorId,
+          cancelada_en: '2026-12-06T09:00:00-05:00',
+          motivo_cancelacion: 'Solicitud del paciente',
+        });
+        await expect(insertarCita(client, datos)).resolves.toBeDefined();
+      });
+    });
+
+    test('acepta la misma hora para profesionales distintos', async () => {
+      await enTransaccion(async (client) => {
+        const datos = await datosBase(client);
+        const otroProfesionalId = await crearProfesional(client, 3);
+        await insertarCita(client, datos);
+        await expect(insertarCita(client, {
+          ...datos,
+          profesional_id: otroProfesionalId,
+        })).resolves.toBeDefined();
+      });
+    });
+  });
+
   test('rechaza un fin anterior al inicio (check_violation)', async () => {
     await enTransaccion(async (client) => {
       const datos = await datosBase(client);
