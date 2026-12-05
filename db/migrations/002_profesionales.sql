@@ -1,5 +1,4 @@
 -- 002_profesionales.sql
--- (aquí va qué guarda la tabla y la lista de decisiones, escrita por ti)
 
 CREATE TABLE profesionales (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
