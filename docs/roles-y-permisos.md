@@ -10,17 +10,76 @@
 - **Titularidad:** determina a quién pertenecen los datos concretos de una cita o inscripción. Tener
   permiso para una acción no autoriza a consultar ni modificar los datos de cualquier persona.
 
-La autorización completa se resolverá en dos capas:
+La autorización completa se resuelve en dos capas:
 
 1. `puede(rol, accion)` verifica si el rol permite la acción general. Esta capa se implementa en
    `backend/src/services/permisos.js`.
-2. `puedeSobre(usuario, accion, recurso)` verificará si la persona puede realizar la acción sobre
-   ese recurso según su titularidad. Esta segunda capa no forma parte del PR 5a.
+2. `puedeSobre(usuario, accion, recurso)` verifica si la persona puede realizar la acción sobre
+   ese recurso según su titularidad.
 
 El middleware `autorizar(accion)` se monta después de `autenticar` y aplica la primera capa usando
 el rol vigente de `req.usuario`. Si falta la persona autenticada, responde 401. Si la acción no está
 configurada o el rol no tiene el permiso, responde 403.
 
+## Forma de los recursos
+
+Los servicios deben pasar a `puedeSobre(usuario, accion, recurso)` un objeto con estos campos:
+
+- **Cita:** `{ paciente_id, profesional_usuario_id }`. `paciente_id` identifica al titular de la cita
+  y `profesional_usuario_id` identifica al usuario profesional asignado.
+- **Inscripción:** `{ usuario_id }`. `usuario_id` identifica al titular de la inscripción.
+
+Los nombres son `snake_case` y deben coincidir con las columnas de la base de datos. Los
+identificadores pueden llegar como números o como texto; su tipo no cambia la identidad. No se debe
+pasar el objeto completo de la fila si no se necesita para decidir la titularidad.
+
+`mismoId(a, b)` compara los identificadores después de convertirlos a texto. Si alguno es `null` o
+`undefined`, devuelve `false`; dos valores ausentes nunca se consideran el mismo identificador.
+
+## Decisión sobre un recurso
+
+`puedeSobre(usuario, accion, recurso)` primero exige que `puede(usuario.rol, accion)` permita la
+acción. Luego aplica estas reglas:
+
+- Para `citas:consultar`, `citas:reprogramar` y `citas:cancelar`, permite al titular (`paciente_id`)
+  o al profesional asignado (`profesional_usuario_id`).
+- Para `citas:cronograma`, permite al profesional asignado. El administrador puede actuar sobre
+  cualquier recurso para una acción que tenga permitida.
+- Para `inscripciones:consultar` e `inscripciones:cancelar`, permite al titular (`usuario_id`).
+- El administrador puede actuar sobre cualquier recurso para una acción que tenga permitida; esto
+  no convierte al administrador en titular.
+- Una acción sin regla de titularidad, una acción desconocida o un recurso ausente se deniega.
+
+Cuando el recurso existe pero pertenece a otra persona, la ruta o el servicio debe responder **404,
+no 403**, igual que cuando el recurso no existe. Así no se revela si el registro ajeno está presente.
+
+## Resolución del titular de una operación
+
+`resolverTitular(usuario, titularSolicitadoId)` determina el titular y el origen antes de que el
+servicio guarde la cita o inscripción:
+
+1. El `usuario.id` autenticado debe ser un entero positivo o una cadena que cumpla
+   `/^[1-9]\d*$/`; si no, falla con 401 `SESION_NO_VALIDA`.
+2. Solo `undefined` significa que no se solicitó otro titular y resuelve a
+   `{ titularId: usuario.id, origen: 'autogestion' }`.
+3. Si se proporcionó un titular, debe ser un entero positivo o una cadena que cumpla
+   `/^[1-9]\d*$/`. `null`, cadena vacía, espacios, ceros, negativos, decimales, cadenas con ceros
+   iniciales y otros tipos producen 400 `TITULAR_INVALIDO` con
+   `El titular indicado no es válido.` para todos los roles.
+4. Si el ID solicitado es el propio, resuelve como `autogestion`.
+5. Si es ajeno, solo el administrador puede continuar; los demás reciben 403 `TITULAR_NO_PERMITIDO`
+   y `No puedes actuar en nombre de otra persona.`. Para el administrador resuelve
+   `{ titularId: titularSolicitadoId, origen: 'administrativa' }`.
+
+Este control evita la suplantación: el servicio debe usar el titular resuelto, no confiar en un ID
+de titular enviado libremente por un paciente o profesional. La función no consulta la base ni
+comprueba si el titular existe o está activo; eso corresponde al servicio de citas o eventos.
+
+## Evitar autoasignación profesional
+
+`validarNoAutoAsignacion(titularId, profesionalUsuarioId)` compara ambos IDs con `mismoId`. Si
+pertenecen a la misma persona, devuelve `validar: false` y
+`No puedes agendar una cita contigo mismo como profesional.`.
 ## Matriz de permisos por acción
 
 | Acción | Paciente | Profesional | Administrador |
