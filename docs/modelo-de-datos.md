@@ -23,6 +23,35 @@ Personas que usan la plataforma. Un mismo modelo para los tres roles.
 
 **Unicidad:** el par (`tipo_documento`, `numero_documento`) no se repite, y el correo tampoco.
 
+## Tabla `citas` (migración 003)
+
+Citas de pacientes con profesionales de salud. Conservan quién creó y, si aplica, quién canceló la cita.
+
+| Columna | Tipo | Detalle |
+| --- | --- | --- |
+| `id` | `BIGINT` | Llave primaria generada |
+| `paciente_id` | `BIGINT` | Referencia a `usuarios(id)`. Obligatorio |
+| `profesional_id` | `BIGINT` | Referencia a `profesionales(id)`. Obligatorio |
+| `inicio` | `TIMESTAMPTZ` | Inicio de la cita. Obligatorio |
+| `fin` | `TIMESTAMPTZ` | Fin de la cita. Obligatorio; debe ser exactamente una hora después del inicio |
+| `motivo` | `TEXT` | Opcional; máximo 500 caracteres |
+| `estado` | `TEXT` | `activa` por defecto o `cancelada` |
+| `origen` | `TEXT` | Obligatorio, sin valor por defecto: `autogestion` o `administrativa` |
+| `creada_por_id` | `BIGINT` | Referencia a `usuarios(id)`. Obligatorio; en autogestión debe ser el paciente |
+| `cancelada_por_id` | `BIGINT` | Referencia a `usuarios(id)`. Obligatorio si está cancelada; vacío si está activa |
+| `cancelada_en` | `TIMESTAMPTZ` | Obligatoria si está cancelada; vacía si está activa |
+| `motivo_cancelacion` | `TEXT` | Obligatorio si está cancelada; vacío si está activa |
+| `creado_en` | `TIMESTAMPTZ` | Por defecto `now()` |
+
+Restricciones: `citas_paciente_fk`, `citas_profesional_fk`, `citas_creada_por_fk`, `citas_cancelada_por_fk`, `citas_fin_posterior_inicio`, `citas_duracion_una_hora`, `citas_motivo_longitud_maxima`, `citas_estado_valido`, `citas_origen_valido`, `citas_cancelacion_completa`, `citas_cancelacion_vacia_activa`, `citas_autogestion_paciente` y `citas_sin_cruce`.
+
+### Decisiones
+
+- **Duración fija de una hora:** la base rechaza citas con cualquier otra duración.
+- **Sin cruces por profesional:** `citas_sin_cruce` usa `btree_gist` y rangos `[inicio, fin)`, así dos citas pegadas se aceptan. Solo bloquean las citas activas.
+- **El horario de atención se valida en el servicio:** la base no limita las citas a 10:00–19:00 ni a lunes–sábado.
+- **La cancelación conserva el registro:** las citas canceladas no se borran y deben guardar quién las canceló, cuándo y el motivo.
+
 ## `eventos` (migración 004)
 
 Eventos de Bienestar Universitario a los que se inscriben las personas.
