@@ -21,6 +21,31 @@ El middleware `autorizar(accion)` se monta después de `autenticar` y aplica la 
 el rol vigente de `req.usuario`. Si falta la persona autenticada, responde 401. Si la acción no está
 configurada o el rol no tiene el permiso, responde 403.
 
+## Protección estándar de rutas de negocio
+
+Toda ruta de negocio autenticada debe usar `protegida(accion)`. La fábrica enlaza las dependencias de
+autenticación una vez y devuelve el helper que se expande a los middlewares en este orden:
+`autenticar` → `exigirContrasenaActualizada` → `autorizar(accion)`.
+
+En un módulo de rutas:
+
+```js
+const { crearProtegida } = require('../middlewares/protegida');
+
+const protegida = crearProtegida({ usuariosRepository, config, logger });
+
+router.get('/citas', ...protegida('citas:consultar'), controlador);
+```
+
+Así la petición recibe primero 401 si la sesión no es válida; luego 403
+`CAMBIO_CONTRASENA_REQUERIDO` si debe cambiar la contraseña; y finalmente 403 `SIN_PERMISO` si el
+rol no puede realizar la acción. No montes `autorizar` directamente en una ruta de negocio: hacerlo
+omitiría el cambio obligatorio.
+
+`GET /api/auth/yo` y `PATCH /api/auth/contrasena` son excepciones intencionales: se autentican, pero
+no usan `protegida`, para permitir consultar el perfil y completar el cambio. Las rutas públicas de
+registro e inicio de sesión tampoco requieren autenticación.
+
 ## Forma de los recursos
 
 Los servicios deben pasar a `puedeSobre(usuario, accion, recurso)` un objeto con estos campos:
