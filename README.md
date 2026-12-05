@@ -25,14 +25,14 @@ Las reglas de negocio y sus casos de prueba están en [`docs/reglas-de-negocio.m
 | Registros | pino |
 | Pruebas / calidad | Jest, Supertest, ESLint |
 | CI/CD y artefacto | GitHub Actions, imagen Docker en GitHub Container Registry |
-| Frontend | HTML, CSS, JavaScript y Materialize (servido por Express) |
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS 4 (compilado a `frontend/dist` y servido por Express) |
 
 ## Estructura
 
 ```
 backend/    API: routes → services (reglas de negocio) → repositories (SQL)
 db/         migraciones SQL numeradas y datos de ejemplo
-frontend/   sitio web (HTML/CSS/JS)
+frontend/   sitio web (React + Vite); ver docs/integracion-frontend.md
 docs/       decisiones, riesgos, reglas de negocio, CI/CD, seguimiento de rúbricas
 .github/    plantilla de Pull Request, plantillas de Issues y workflow de CI
 ```
@@ -61,9 +61,17 @@ docker compose run --rm app node backend/scripts/migrate.js   # crear el esquema
 cd backend
 npm ci
 npm run migrate      # crea el esquema
-npm run seed         # datos de ejemplo (opcional)
-npm run dev          # http://localhost:3000
+npm run seed         # datos de ejemplo (opcional): cuentas demo, ver docs/integracion-frontend.md
+npm run dev          # API en http://localhost:3000
+
+# En otra terminal, el frontend con recarga en caliente (reenvía /api al backend):
+cd frontend
+npm ci
+npm run dev          # http://localhost:5173
 ```
+
+Para probar el sitio tal como va a producción: `cd frontend && npm run build` y abrir http://localhost:3000
+(Express sirve `frontend/dist`).
 
 Estado del servicio: `GET /api/salud` responde 200 si la aplicación y la base de datos funcionan, y 503 si la base falla.
 
@@ -73,6 +81,9 @@ Estado del servicio: `GET /api/salud` responde 200 si la aplicación y la base d
 cd backend
 npm run lint   # control de calidad
 npm test       # pruebas automáticas
+
+cd ../frontend
+npm test       # pruebas unitarias del frontend
 ```
 
 Las pruebas de integración que usan base de datos requieren `DATABASE_URL` apuntando a una base de prueba vacía.
