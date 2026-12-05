@@ -24,6 +24,12 @@ function esFechaCalendarioValida(fecha) {
   return Number.isFinite(fechaUtc.getTime()) && fechaUtc.toISOString().slice(0, 10) === fecha;
 }
 
+const contrasenaSchema = z
+  .string({ error: 'Escribe una contraseña de al menos 8 caracteres.' })
+  .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+  .refine((contrasena) => /\p{L}/u.test(contrasena), 'La contraseña debe incluir al menos una letra.')
+  .refine((contrasena) => /\d/.test(contrasena), 'La contraseña debe incluir al menos un número.');
+
 const registroSchema = z.object({
   tipo_documento: z.enum(tiposDocumento, {
     error: 'Elige CC, TI, CE o PA como tipo de documento.',
@@ -53,11 +59,14 @@ const registroSchema = z.object({
   vinculo: z.enum(vinculos, {
     error: 'Elige estudiante o trabajador como vínculo.',
   }),
-  contrasena: z
-    .string({ error: 'Escribe una contraseña de al menos 8 caracteres.' })
-    .min(8, 'La contraseña debe tener al menos 8 caracteres.')
-    .refine((contrasena) => /\p{L}/u.test(contrasena), 'La contraseña debe incluir al menos una letra.')
-    .refine((contrasena) => /\d/.test(contrasena), 'La contraseña debe incluir al menos un número.'),
+  contrasena: contrasenaSchema,
+});
+
+const cambioContrasenaSchema = z.object({
+  contrasena_actual: z
+    .string({ error: 'Escribe tu contraseña actual.' })
+    .min(1, 'Escribe tu contraseña actual.'),
+  contrasena_nueva: contrasenaSchema,
 });
 
 const loginSchema = z.object({
@@ -70,4 +79,4 @@ const loginSchema = z.object({
   contrasena: z.string({ error: 'Escribe tu contraseña.' }).min(1, 'Escribe tu contraseña.'),
 });
 
-module.exports = { loginSchema, registroSchema };
+module.exports = { cambioContrasenaSchema, loginSchema, registroSchema };

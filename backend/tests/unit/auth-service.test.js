@@ -15,10 +15,14 @@ function crearDependencias({
   existe = false,
   crear = jest.fn(),
   usuario = null,
+  hashPorId = { contrasena_hash: 'hash-guardado' },
+  actualizarContrasena = jest.fn().mockResolvedValue({ id: '42' }),
 } = {}) {
   const usuarios = {
     existePorDocumentoOCorreo: jest.fn().mockResolvedValue(existe),
     buscarPorDocumento: jest.fn().mockResolvedValue(usuario),
+    buscarHashContrasenaPorId: jest.fn().mockResolvedValue(hashPorId),
+    actualizarContrasena,
     crear,
   };
   const bcryptjs = {
@@ -98,6 +102,89 @@ describe('servicio de autenticación: registro', () => {
     const { auth } = crearDependencias({ existe: true });
 
     await expect(auth.registrar(datosRegistro)).rejects.toBeInstanceOf(AppError);
+  });
+
+  describe('cambiarContrasena', () => {
+    const cambio = {
+      id: '42',
+      contrasena_actual: 'claveActual1',
+      contrasena_nueva: 'claveNueva2',
+    };
+
+    test('verifica la contraseña actual, guarda el hash nuevo y no devuelve datos', async () => {
+      const { auth, usuarios, bcryptjs } = crearDependencias();
+      bcryptjs.compare.mockResolvedValue(true);
+
+      await expect(auth.cambiarContrasena(cambio)).resolves.toBeUndefined();
+
+      expect(usuarios.buscarHashContrasenaPorId).toHaveBeenCalledWith('42');
+      expect(bcryptjs.compare).toHaveBeenCalledTimes(1);
+      expect(bcryptjs.compare).toHaveBeenCalledWith('claveActual1', 'hash-guardado');
+      expect(bcryptjs.hash).toHaveBeenCalledWith('claveNueva2', 12);
+      expect(usuarios.actualizarContrasena).toHaveBeenCalledWith({
+        id: '42',
+        contrasena_hash: 'hash-bcrypt-prueba',
+      });
+    });
+
+    test('rechaza la contraseña actual incorrecta con 400 y no actualiza', async () => {
+      const { auth, usuarios, bcryptjs } = crearDependencias();
+
+      await expect(auth.cambiarContrasena(cambio)).rejects.toMatchObject({
+        status: 400,
+        codigo: 'CONTRASENA_ACTUAL_INCORRECTA',
+        message: 'La contraseña actual no es correcta.',
+      });
+      expect(bcryptjs.hash).not.toHaveBeenCalled();
+      expect(usuarios.actualizarContrasena).not.toHaveBeenCalled();
+    });
+
+    test('rechaza una contraseña nueva igual a la actual después de verificar la actual', async () => {
+      const { auth, usuarios, bcryptjs } = crearDependencias();
+      bcryptjs.compare.mockResolvedValue(true);
+
+      await expect(
+        auth.cambiarContrasena({
+          ...cambio,
+          contrasena_nueva: cambio.contrasena_actual,
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        codigo: 'CONTRASENA_NUEVA_IGUAL',
+        message: 'La nueva contraseña debe ser distinta de la actual.',
+      });
+      expect(bcryptjs.compare).toHaveBeenCalledTimes(1);
+      expect(bcryptjs.hash).not.toHaveBeenCalled();
+      expect(usuarios.actualizarContrasena).not.toHaveBeenCalled();
+    });
+
+    test('si la contraseña actual es incorrecta, no revela si la nueva coincide', async () => {
+      const { auth, usuarios, bcryptjs } = crearDependencias();
+
+      await expect(
+        auth.cambiarContrasena({
+          ...cambio,
+          contrasena_nueva: cambio.contrasena_actual,
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        codigo: 'CONTRASENA_ACTUAL_INCORRECTA',
+      });
+      expect(bcryptjs.compare).toHaveBeenCalledTimes(1);
+      expect(bcryptjs.hash).not.toHaveBeenCalled();
+      expect(usuarios.actualizarContrasena).not.toHaveBeenCalled();
+    });
+
+    test('devuelve 401 si la cuenta desapareció entre autenticación y actualización', async () => {
+      const { auth } = crearDependencias({
+        hashPorId: null,
+      });
+
+      await expect(auth.cambiarContrasena(cambio)).rejects.toMatchObject({
+        status: 401,
+        codigo: 'SESION_NO_VALIDA',
+      });
+    });
   });
 
   describe('verificarCredenciales', () => {

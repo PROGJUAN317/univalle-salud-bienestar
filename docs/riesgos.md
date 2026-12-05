@@ -10,7 +10,8 @@
 | R3 | Se filtran datos personales o credenciales en el repositorio o en los registros | Baja | Alto | 3 |
 | R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
 | R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
-| R6 | Los límites de login usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
+| R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
+| R7 | Un JWT anterior al cambio de contraseña permanece válido hasta expirar | Media | Alto | 7 |
 
 ## Decisión para el riesgo prioritario (R1)
 
@@ -32,4 +33,5 @@ la migración es más compleja de explicar.
 - **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`), datos de ejemplo ficticios.
 - **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
 - **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.
-- **R6:** el contador de intentos está en memoria, se reinicia con el servidor y no se comparte entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
+- **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
+- **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
