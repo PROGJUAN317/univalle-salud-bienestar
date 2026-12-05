@@ -4,14 +4,22 @@ WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 
-# ---- Etapa 2: imagen final (más pequeña, sin dependencias de desarrollo) ----
+# ---- Etapa 2: compilar el frontend (React + Vite) ----
+FROM node:20-alpine AS front
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# ---- Etapa 3: imagen final (más pequeña, sin dependencias de desarrollo) ----
 FROM node:20-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/backend/node_modules ./backend/node_modules
 COPY backend/ ./backend/
 COPY db/ ./db/
-COPY frontend/ ./frontend/
+COPY --from=front /app/frontend/dist ./frontend/dist
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
