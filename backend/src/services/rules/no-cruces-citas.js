@@ -1,27 +1,51 @@
-function noCrucesCitas(nuevaCita, citasExistentes) {
+function noCrucesCitas(nuevaCita, citasExistentes, opciones = {}) {
     if (!nuevaCita || !Array.isArray(citasExistentes)) {
-        return { validar: false, motivo: 'Datos inválidos.' };
+        return { validar: false, mensaje: "Proporciona una cita y una lista de citas existentes válidas." };
     }
 
-    const inicioNueva = new Date(`${nuevaCita.fecha}T${nuevaCita.hora}`);
-    const finNueva = new Date(`${nuevaCita.fecha}T${nuevaCita.horaFin}`);
+    if (nuevaCita.profesional_id === null || nuevaCita.profesional_id === undefined) {
+        return { validar: false, mensaje: "La cita debe incluir el id del profesional." };
+    }
 
-    // Se usa < y > estrictos para permitir citas pegadas (ej. 8:00-9:00 y 9:00-10:00)
-    const hayCruce = citasExistentes.some((cita) => {
-        if (cita.estado === "cancelada" || cita.IdProfesional !== nuevaCita.IdProfesional) {
-            return false;
+    if (!esInstanteValido(nuevaCita.inicio) || !esInstanteValido(nuevaCita.fin)) {
+        return { validar: false, mensaje: "Corrige la fecha y hora de inicio y fin de la cita." };
+    }
+
+    const inicioNuevo = new Date(nuevaCita.inicio);
+    const finNuevo = new Date(nuevaCita.fin);
+    const excluirCitaId = opciones && opciones.excluirCitaId;
+
+    for (const cita of citasExistentes) {
+        if (!cita || typeof cita !== "object") {
+            return { validar: false, mensaje: "Corrige la lista de citas existentes: cada cita debe ser válida." };
         }
-        const inicioExistente = new Date(`${cita.fecha}T${cita.hora}`);
-        const finExistente = new Date(`${cita.fecha}T${cita.horaFin}`);
 
-        return inicioNueva < finExistente && finNueva > inicioExistente;
-    });
+        if (cita.id !== null && cita.id !== undefined &&
+            excluirCitaId !== null && excluirCitaId !== undefined &&
+            String(cita.id) === String(excluirCitaId)) {
+            continue;
+        }
 
-    if (hayCruce) {
-        return { validar: false, motivo: "El profesional ya tiene una cita en ese horario. Elige otro horario." };
+        if (cita.estado === "cancelada" || String(cita.profesional_id) !== String(nuevaCita.profesional_id)) {
+            continue;
+        }
+
+        if (!esInstanteValido(cita.inicio) || !esInstanteValido(cita.fin)) {
+            return { validar: false, mensaje: "Corrige las fechas y horas de inicio y fin de las citas existentes." };
+        }
+
+        const inicioExistente = new Date(cita.inicio);
+        const finExistente = new Date(cita.fin);
+        if (inicioNuevo < finExistente && finNuevo > inicioExistente) {
+            return { validar: false, mensaje: "El profesional ya tiene una cita en ese horario. Elige otro horario." };
+        }
     }
 
     return { validar: true };
+}
+
+function esInstanteValido(valor) {
+    return typeof valor === "string" && valor.trim() !== "" && !Number.isNaN(new Date(valor).getTime());
 }
 
 module.exports = { noCrucesCitas };
