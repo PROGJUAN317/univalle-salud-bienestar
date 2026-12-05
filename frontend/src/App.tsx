@@ -1,0 +1,76 @@
+import { useEffect, useMemo, useState } from "react";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import AppShell from "@/components/AppShell";
+import type { Page, Role } from "@/lib/types";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Welcome from "@/pages/Welcome";
+import AdminPanel from "@/pages/admin/AdminPanel";
+import Professionals from "@/pages/admin/Professionals";
+import Appointments from "@/pages/citas/Appointments";
+import Representation from "@/pages/citas/Representation";
+import Schedule from "@/pages/citas/Schedule";
+import ScheduleGrid from "@/pages/citas/ScheduleGrid";
+import Events from "@/pages/eventos/Events";
+
+const paginaInicial: Record<Role, Page> = { paciente: "inicio", profesional: "cronograma", administrador: "panel" };
+
+/** Pantallas con sesión iniciada. Para agregar una pantalla: nuevo valor en `Page` (lib/types.ts),
+ *  entrada en `nav` (lib/nav.ts) y un `if` aquí. */
+function Aplicacion() {
+  const { usuario } = useAuth();
+  const role = usuario!.rol;
+  const [seleccion, setPage] = useState<Page | null>(null);
+  const page = seleccion ?? paginaInicial[role];
+
+  const content = useMemo(() => {
+    if (role === "administrador" && page === "panel") return <AdminPanel setPage={setPage} />;
+    if (page === "inicio") return <Welcome setPage={setPage} />;
+    if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
+    if (page === "citas") return <Appointments onReschedule={() => setPage("agendar")} />;
+    if (page === "eventos") return <Events />;
+    if (page === "cronograma") return <ScheduleGrid />;
+    if (page === "profesionales") return <Professionals />;
+    if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;
+    if (page === "admin-eventos") return <Events admin />;
+    return <Welcome setPage={setPage} />;
+  }, [page, role]);
+
+  return <AppShell page={page} setPage={setPage}>{content}</AppShell>;
+}
+
+function Raiz() {
+  const { estado } = useAuth();
+  const [vista, setVista] = useState<"login" | "registro">("login");
+  const [tras, setTras] = useState<{ aviso: string; documento: { tipo_documento: string; numero_documento: string } } | null>(null);
+
+  if (estado === "cargando") return <main className="auth-page" aria-busy="true"><p className="muted" style={{ margin: "auto" }}>Cargando…</p></main>;
+  if (estado === "autenticado") return <Aplicacion />;
+  if (vista === "registro") {
+    return <Register onBack={() => setVista("login")} onDone={(aviso, documento) => { setTras({ aviso, documento }); setVista("login"); }} />;
+  }
+  return <Login aviso={tras?.aviso} inicial={tras?.documento} onRegister={() => { setTras(null); setVista("registro"); }} />;
+}
+
+export default function App() {
+  // Luz que sigue al cursor (diseño original): actualiza --cursor-x/--cursor-y en <html>.
+  useEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    const followPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        root.style.setProperty("--cursor-x", `${event.clientX}px`);
+        root.style.setProperty("--cursor-y", `${event.clientY}px`);
+      });
+    };
+    window.addEventListener("pointermove", followPointer, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", followPointer);
+    };
+  }, []);
+
+  return <AuthProvider><Raiz /></AuthProvider>;
+}
