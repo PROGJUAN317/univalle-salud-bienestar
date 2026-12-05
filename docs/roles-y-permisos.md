@@ -80,7 +80,6 @@ comprueba si el titular existe o está activo; eso corresponde al servicio de ci
 `validarNoAutoAsignacion(titularId, profesionalUsuarioId)` compara ambos IDs con `mismoId`. Si
 pertenecen a la misma persona, devuelve `validar: false` y
 `No puedes agendar una cita contigo mismo como profesional.`.
-
 ## Matriz de permisos por acción
 
 | Acción | Paciente | Profesional | Administrador |
