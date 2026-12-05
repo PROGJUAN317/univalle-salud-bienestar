@@ -1,21 +1,21 @@
 function cuposEvento(eventos, inscritosActivos) {
-    if (!eventos || typeof eventos !== "object") {
-        return { validar: false, motivo: "El evento especificado no existe." };
+    if (!eventos || typeof eventos !== "object" || Array.isArray(eventos)) {
+        return { validar: false, mensaje: "El evento especificado no existe." };
     }
 
     if (!Number.isInteger(eventos.cupos) || eventos.cupos <= 0) {
-        return {validar: false, motivo: "Este evento no tiene cupos disponibles."};
+        return { validar: false, mensaje: "Los cupos del evento deben ser un entero mayor que cero." };
     }
 
     if (!Number.isInteger(inscritosActivos) || inscritosActivos < 0) {
-        return {validar: false, motivo: "El número de inscritos activos no es válido."};
+        return { validar: false, mensaje: "El número de inscritos activos debe ser un entero mayor o igual a cero." };
     }
 
     if (inscritosActivos >= eventos.cupos) {
-         return {validar: false, motivo: "Este evento ya no tiene cupos disponibles."};
+        return { validar: false, mensaje: "Este evento ya no tiene cupos disponibles." };
     }
 
-    return {validar: true};
+    return { validar: true };
 }
 
 module.exports = { cuposEvento };
