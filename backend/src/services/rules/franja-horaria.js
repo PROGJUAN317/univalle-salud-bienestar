@@ -36,11 +36,12 @@ function validarFranja(inicio) {
         };
     }
 
-    if (hora < 10 || hora > 19) {
-        return {
-            validar: false,
-            mensaje: "La hora de inicio debe estar entre las 10:00 y las 19:00, hora de Bogotá.",
-        };
+    if (hora < 10) {
+        return { validar: false, mensaje: "La hora de inicio debe ser a las 10:00 o después, hora de Bogotá." };
+    }
+
+    if (hora > 19) {
+        return { validar: false, mensaje: "La hora de inicio debe ser a las 19:00 o antes, hora de Bogotá." };
     }
 
     return { validar: true };
