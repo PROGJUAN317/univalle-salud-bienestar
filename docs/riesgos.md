@@ -17,9 +17,11 @@
 
 **Problema.** Validar la regla solo en el código no basta: dos peticiones simultáneas pueden leer "horario libre" y guardar ambas.
 
-**Decisión (propuesta).** Además de la regla en `services/`, hacer que la base de datos la garantice:
-una restricción de exclusión de PostgreSQL (`btree_gist` con rango de tiempo) para citas, y una restricción
-única (persona, evento) para inscripciones; los cupos se descuentan dentro de una transacción.
+**Decisión.** El servicio comprueba los cruces antes de insertar y la restricción de exclusión
+`citas_sin_cruce` garantiza en PostgreSQL que dos reservas simultáneas no ocupen el mismo horario.
+El repositorio traduce el error `23P01` a `ConflictoDeHorario`. La [decisión 0005](./decisiones/0005-concurrencia-de-citas.md)
+documenta esta medida; la [prueba de concurrencia](../backend/tests/integration/citas-concurrencia.test.js)
+aporta evidencia de que la base rechaza las reservas duplicadas.
 
 **Beneficio.** Aun con peticiones simultáneas, la base impide el conflicto.
 
