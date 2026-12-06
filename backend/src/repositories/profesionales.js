@@ -8,4 +8,14 @@ async function crear(cliente, { usuario_id, especialidad }) {
   return rows[0];
 }
 
-module.exports = { crear };
+async function buscarPorId(db, id) {
+  const { rows } = await db.query(
+    `SELECT id, usuario_id, especialidad, activo
+     FROM profesionales
+     WHERE id = $1`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+module.exports = { crear, buscarPorId };
