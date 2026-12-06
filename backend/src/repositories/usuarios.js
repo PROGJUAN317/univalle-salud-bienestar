@@ -1,4 +1,22 @@
 function crearRepositorioUsuarios(db) {
+  async function bloquearCreacionPrimerAdmin() {
+    await db.query(
+      `SELECT pg_advisory_xact_lock(
+         hashtextextended('univalle-salud-bienestar:crear-primer-admin', 0)
+       )`
+    );
+  }
+
+  async function existeAdministrador() {
+    const { rows } = await db.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM usuarios
+         WHERE rol = 'administrador'
+       ) AS existe`
+    );
+    return rows[0].existe;
+  }
+
   async function buscarUsuarioAutenticadoPorId(id) {
     const { rows } = await db.query(
       `SELECT id, nombre_completo, correo, tipo_documento, numero_documento,
@@ -62,11 +80,12 @@ function crearRepositorioUsuarios(db) {
   }
 
   async function crear(usuario) {
-    await db.query(
+    const { rows } = await db.query(
       `INSERT INTO usuarios (
          tipo_documento, numero_documento, nombre_completo, fecha_nacimiento,
          correo, contrasena_hash, rol, vinculo, activo, debe_cambiar_contrasena
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id`,
       [
         usuario.tipo_documento,
         usuario.numero_documento,
@@ -80,9 +99,12 @@ function crearRepositorioUsuarios(db) {
         usuario.debe_cambiar_contrasena,
       ]
     );
+    return rows[0];
   }
 
   return {
+    bloquearCreacionPrimerAdmin,
+    existeAdministrador,
     buscarUsuarioAutenticadoPorId,
     buscarPorDocumento,
     buscarHashContrasenaPorId,

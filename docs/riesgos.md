@@ -7,7 +7,7 @@
 |---|---|---|---|---|
 | R1 | Dos personas reservan el mismo horario o el último cupo **al mismo tiempo** y ambas pasan la validación | Media | Alto | **1** |
 | R2 | La base (Neon) o el servicio (Render) están "dormidos" durante la sustentación y la primera petición tarda o falla | Alta | Medio | 2 |
-| R3 | Se filtran datos personales o credenciales en el repositorio o en los registros | Baja | Alto | 3 |
+| R3 | Se filtran datos personales o credenciales en el repositorio, los registros o al entregar una contraseña temporal | Baja | Alto | 3 |
 | R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
 | R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
 | R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
@@ -32,8 +32,29 @@ la migración es más compleja de explicar.
 ## Notas de los demás riesgos
 
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
-- **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`), datos de ejemplo ficticios.
+- **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`) y datos de ejemplo ficticios. La contraseña temporal de un profesional viaja una sola vez en la respuesta de creación con `Cache-Control: no-store`; el administrador debe entregarla por un canal seguro. No hay recuperación por correo; ver [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
 - **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
 - **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
+
+## Riesgo residual: acceso a la base de datos
+
+Quien tenga la cadena `DATABASE_URL` de Neon puede modificar directamente toda la base de datos,
+con o sin el script de creación del primer administrador. El script no reemplaza los controles de
+acceso a Neon ni impide que alguien con esas credenciales escriba SQL directamente.
+
+Controles aplicados para reducir errores durante la creación inicial:
+
+1. La creación se realiza con un script manual de una sola vez; no hay una ruta HTTP para crear
+   administradores.
+2. Los datos se leen de variables de entorno, no se incorporan al código ni se imprimen.
+3. El script se niega a crear otro administrador si ya existe uno, incluso si está inactivo, y usa
+   un bloqueo transaccional para serializar ejecuciones simultáneas.
+4. La cuenta nueva queda con `debe_cambiar_contrasena = true`; las rutas de negocio la bloquean
+   hasta que cambie la contraseña.
+5. El registro público fuerza el rol `paciente`, aunque el cuerpo solicite otro rol; lo comprueba
+   la [prueba del registro público](../backend/tests/integration/auth.test.js).
+
+Después de usar el script, se deben borrar las variables `PRIMER_ADMIN_*` del `.env`. Estos
+controles reducen errores de operación, pero no protegen la base si se filtra la cadena de conexión.

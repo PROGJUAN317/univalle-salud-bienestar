@@ -300,3 +300,72 @@ bloqueo: la persona debe poder ver su perfil y cambiar la contraseña. El mismo 
 después del cambio. Los tokens emitidos antes del cambio no se revocan y permanecen válidos hasta
 expirar, como se explica en [riesgos](./riesgos.md) y en el
 [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md).
+
+## Crear profesionales
+
+`POST /api/profesionales` requiere una sesión y la acción `profesionales:gestionar`; solo puede
+usarla un administrador que ya haya cambiado su contraseña. Recibe `tipo_documento`,
+`numero_documento`, `nombre_completo`, `correo`, `fecha_nacimiento` y `especialidad`
+(`psicologia` u `odontologia`). Los campos desconocidos, incluidos `rol`, `vinculo`, `contrasena` y
+`activo`, se descartan. El servidor asigna el rol `profesional`, el vínculo `trabajador`, activa la
+cuenta y exige cambiar la contraseña.
+
+- **201 — profesional creado**
+
+  La respuesta establece `Cache-Control: no-store` e incluye el profesional y su contraseña
+  temporal:
+
+  ```json
+  {
+    "profesional": {
+      "id": "8",
+      "usuario_id": "42",
+      "nombre_completo": "Ana Prueba",
+      "especialidad": "psicologia"
+    },
+    "contrasena_temporal": "Abcdef234567"
+  }
+  ```
+
+  La contraseña temporal aparece solo en esta respuesta; en la base se guarda únicamente su hash y
+  no se registra. El administrador debe entregarla al profesional por un canal seguro. No hay
+  recuperación por correo. El profesional debe cambiarla antes de usar rutas de negocio. La decisión
+  y la alternativa del enlace de invitación se registran en el
+  [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
+
+- **400 — datos inválidos:** responde `DATOS_INVALIDOS` con detalles de los campos por corregir.
+- **401 — sesión no válida:** usa el contrato de sesión descrito en `GET /api/auth/yo`.
+- **403 — acceso bloqueado:** responde `CAMBIO_CONTRASENA_REQUERIDO` si el administrador aún debe
+  cambiar su contraseña, o `SIN_PERMISO` si el rol no puede gestionar profesionales.
+- **409 — documento o correo existentes:** responde `CUENTA_EXISTENTE`, con el mismo mensaje que el
+  registro; no indica cuál dato está duplicado.
+
+## Crear el primer administrador
+
+No existe una ruta HTTP para crear administradores. El primer administrador se crea manualmente,
+una sola vez, con el script `crear-primer-admin`. El script valida los mismos datos del registro,
+crea una cuenta activa con vínculo `trabajador` y exige cambiar la contraseña antes de usar rutas
+de negocio. Si ya existe un administrador, el script se niega a crear otro.
+
+Antes de ejecutarlo, confirma que `DATABASE_URL` apunta a tu rama de desarrollo de Neon, nunca a
+`production`. En el `.env` de la raíz, completa temporalmente estas variables:
+
+- `PRIMER_ADMIN_TIPO_DOCUMENTO`
+- `PRIMER_ADMIN_NUMERO_DOCUMENTO`
+- `PRIMER_ADMIN_NOMBRE_COMPLETO`
+- `PRIMER_ADMIN_CORREO`
+- `PRIMER_ADMIN_FECHA_NACIMIENTO`
+- `PRIMER_ADMIN_CONTRASENA`
+
+Desde PowerShell, en la raíz del proyecto:
+
+```powershell
+Set-Location .\backend
+npm run --silent crear-primer-admin
+```
+
+El éxito imprime `Administrador creado`. Ante un rechazo, imprime el motivo sin mostrar la
+contraseña ni el hash y termina con un código distinto de cero. Después de cada intento, borra del
+`.env` las seis variables `PRIMER_ADMIN_*`. Si debes corregir los datos y volver a intentarlo,
+cárgalas solo para ese intento y vuelve a borrarlas al terminar. El script no modifica el archivo
+`.env` por sí mismo.

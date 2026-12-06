@@ -1,9 +1,13 @@
 const bcrypt = require('bcryptjs');
 const { AppError } = require('../middlewares/errors');
+const { crearRepositorioUsuarios } = require('../repositories/usuarios');
+const { registroSchema } = require('../schemas/auth');
+const { CODIGO_CUENTA_EXISTENTE, errorCuentaExistente } = require('./errores-cuenta');
 
-const MENSAJE_CUENTA_EXISTENTE =
-  'Ya existe una cuenta con el documento o el correo ingresados. Si ya te registraste, inicia sesión.';
-const CODIGO_CUENTA_EXISTENTE = 'CUENTA_EXISTENTE';
+const MENSAJE_PRIMER_ADMIN_YA_EXISTE =
+  'Ya existe una cuenta con rol administrador; no se creó otra.';
+const MENSAJE_IDENTIDAD_PRIMER_ADMIN_EXISTENTE =
+  'El documento o el correo ya pertenece a una cuenta. No se promovió a administrador.';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Documento o contraseña incorrectos.';
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 const CODIGOS_CAMBIO_CONTRASENA = Object.freeze({
@@ -30,16 +34,63 @@ function perfilPublico(fila) {
   };
 }
 
-function errorCuentaExistente() {
-  return new AppError(MENSAJE_CUENTA_EXISTENTE, 409, CODIGO_CUENTA_EXISTENTE);
-}
-
 function errorCredencialesInvalidas() {
   return new AppError(
     MENSAJE_CREDENCIALES_INVALIDAS,
     401,
     CODIGO_CREDENCIALES_INVALIDAS
   );
+}
+
+async function crearPrimerAdmin(cliente, datos) {
+  const datosValidados = registroSchema.parse({
+    ...datos,
+    vinculo: 'trabajador',
+  });
+  const usuarios = crearRepositorioUsuarios(cliente);
+
+  await usuarios.bloquearCreacionPrimerAdmin();
+  if (await usuarios.existeAdministrador()) {
+    throw new AppError(MENSAJE_PRIMER_ADMIN_YA_EXISTE, 409, 'PRIMER_ADMIN_YA_EXISTE');
+  }
+
+  const identificadores = {
+    tipo_documento: datosValidados.tipo_documento,
+    numero_documento: datosValidados.numero_documento,
+    correo: datosValidados.correo,
+  };
+  if (await usuarios.existePorDocumentoOCorreo(identificadores)) {
+    throw new AppError(
+      MENSAJE_IDENTIDAD_PRIMER_ADMIN_EXISTENTE,
+      409,
+      CODIGO_CUENTA_EXISTENTE
+    );
+  }
+
+  const contrasenaHash = await bcrypt.hash(datosValidados.contrasena, COSTO_BCRYPT);
+  try {
+    await usuarios.crear({
+      tipo_documento: datosValidados.tipo_documento,
+      numero_documento: datosValidados.numero_documento,
+      nombre_completo: datosValidados.nombre_completo,
+      fecha_nacimiento: datosValidados.fecha_nacimiento,
+      correo: datosValidados.correo,
+      contrasena_hash: contrasenaHash,
+      rol: 'administrador',
+      vinculo: 'trabajador',
+      activo: true,
+      debe_cambiar_contrasena: true,
+    });
+  } catch (error) {
+    if (error.code === '23505') {
+      throw new AppError(
+        MENSAJE_IDENTIDAD_PRIMER_ADMIN_EXISTENTE,
+        409,
+        CODIGO_CUENTA_EXISTENTE
+      );
+    }
+    throw error;
+  }
 }
 
 function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
@@ -127,4 +178,9 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
   return { cambiarContrasena, registrar, verificarCredenciales };
 }
 
-module.exports = { CODIGOS_CAMBIO_CONTRASENA, crearServicioAuth, perfilPublico };
+module.exports = {
+  CODIGOS_CAMBIO_CONTRASENA,
+  crearPrimerAdmin,
+  crearServicioAuth,
+  perfilPublico,
+};

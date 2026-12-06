@@ -127,6 +127,14 @@ pertenecen a la misma persona, devuelve `validar: false` y
 | `auditoria:consultar` | No | No | Sí |
 | `metricas:consultar` | No | No | Sí |
 
+## Uso actual de `profesionales:gestionar`
+
+La ruta `POST /api/profesionales` usa esta acción mediante `protegida('profesionales:gestionar')`.
+Solo el rol `administrador` puede crear profesionales. La ruta asigna el rol y el vínculo
+`trabajador` en el servidor; el cuerpo no puede elegirlos. La cuenta queda con cambio obligatorio
+de contraseña. La entrega de la contraseña temporal está documentada en el
+[ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
+
 ## Límites de la matriz
 
 - Los permisos comunes permiten intentar la operación, pero no conceden acceso general a datos de
