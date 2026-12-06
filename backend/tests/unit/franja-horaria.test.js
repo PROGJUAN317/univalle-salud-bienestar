@@ -1,4 +1,4 @@
-const { validarFranja } = require('../../src/services/rules/franja-horaria');
+const { validarFranja, calcularFin } = require('../../src/services/rules/franja-horaria');
 
 describe('validarFranja', () => {
     test.each([
@@ -67,5 +67,34 @@ describe('validarFranja', () => {
         ];
 
         expect(new Set(mensajes).size).toBe(mensajes.length);
+    });
+});
+
+describe('calcularFin', () => {
+    test.each([
+        ['10:00', '2026-12-07T10:00:00-05:00'],
+        ['19:00', '2026-12-07T19:00:00-05:00'],
+    ])('suma una hora al inicio de las %s', (_caso, valorInicio) => {
+        const inicio = new Date(valorInicio);
+        const fin = calcularFin(inicio);
+
+        expect(fin.getTime()).toBe(inicio.getTime() + 60 * 60 * 1000);
+    });
+
+    test('no modifica el Date original', () => {
+        const inicio = new Date('2026-12-07T10:00:00-05:00');
+        const tiempoOriginal = inicio.getTime();
+
+        calcularFin(inicio);
+
+        expect(inicio.getTime()).toBe(tiempoOriginal);
+    });
+
+    test('devuelve un objeto Date distinto', () => {
+        const inicio = new Date('2026-12-07T10:00:00-05:00');
+        const fin = calcularFin(inicio);
+
+        expect(fin).toBeInstanceOf(Date);
+        expect(fin).not.toBe(inicio);
     });
 });

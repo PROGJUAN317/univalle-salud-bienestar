@@ -47,4 +47,9 @@ function validarFranja(inicio) {
     return { validar: true };
 }
 
-module.exports = { validarFranja };
+function calcularFin(inicio) {
+    const fecha = new Date(inicio);
+    return new Date(fecha.getTime() + 60 * 60 * 1000);
+}
+
+module.exports = { validarFranja, calcularFin };
