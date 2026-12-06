@@ -1,0 +1,24 @@
+export type Role = "paciente" | "profesional" | "administrador";
+export type Page =
+  | "inicio"
+  | "registro"
+  | "agendar"
+  | "citas"
+  | "eventos"
+  | "cronograma"
+  | "panel"
+  | "profesionales"
+  | "representacion"
+  | "admin-eventos";
+
+/** Perfil público que devuelve GET /api/auth/yo (ocho campos, ver docs/autenticacion.md). */
+export type Usuario = {
+  id: number | string;
+  nombre_completo: string;
+  correo: string;
+  tipo_documento: "CC" | "TI" | "CE" | "PA";
+  numero_documento: string;
+  rol: Role;
+  vinculo: "estudiante" | "trabajador";
+  debe_cambiar_contrasena: boolean;
+};

@@ -76,7 +76,8 @@ function createApp({
   }));
 
   // Aquí se registrarán las rutas de la API: app.use('/api/citas', ...), etc.
-  app.use(express.static(path.resolve(__dirname, '../../frontend')));
+  // El frontend (React + Vite) se compila a frontend/dist; en desarrollo se usa `npm run dev` en frontend/.
+  app.use(express.static(path.resolve(__dirname, '../../frontend/dist')));
   app.use(notFound);
   app.use(errorHandler({ logger }));
   return app;

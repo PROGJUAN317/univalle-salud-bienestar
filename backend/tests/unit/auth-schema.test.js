@@ -1,4 +1,4 @@
-const { registroSchema } = require('../../src/schemas/auth');
+const { cambioContrasenaSchema, registroSchema } = require('../../src/schemas/auth');
 
 const datosValidos = {
   tipo_documento: 'CC',
@@ -107,5 +107,36 @@ describe('registroSchema', () => {
         'Escribe una contraseña de al menos 8 caracteres.',
       ])
     );
+  });
+});
+
+describe('cambioContrasenaSchema', () => {
+  test('requiere la contraseña actual y la nueva', () => {
+    const resultado = cambioContrasenaSchema.safeParse({});
+
+    expect(resultado.success).toBe(false);
+    expect(resultado.error.issues.map((issue) => issue.path[0])).toEqual(
+      expect.arrayContaining(['contrasena_actual', 'contrasena_nueva'])
+    );
+  });
+
+  test('aplica a la nueva contraseña exactamente la política del registro', () => {
+    for (const [contrasena, valida] of [
+      ['clave123', true],
+      ['clave12', false],
+      ['claveabc', false],
+    ]) {
+      const resultadoRegistro = registroSchema.safeParse({
+        ...datosValidos,
+        contrasena,
+      });
+      const resultadoCambio = cambioContrasenaSchema.safeParse({
+        contrasena_actual: 'anterior123',
+        contrasena_nueva: contrasena,
+      });
+
+      expect(resultadoRegistro.success).toBe(valida);
+      expect(resultadoCambio.success).toBe(valida);
+    }
   });
 });
