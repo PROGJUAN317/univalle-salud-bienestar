@@ -47,4 +47,18 @@ async function buscarPorId(db, id) {
   return rows[0] || null;
 }
 
-module.exports = { crear, buscarPorId };
+async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
+  const { rows } = await db.query(
+    `SELECT id, profesional_id, inicio, fin, estado
+     FROM citas
+     WHERE profesional_id = $1
+       AND estado = 'activa'
+       AND inicio < $3
+       AND fin > $2
+     ORDER BY inicio`,
+    [profesionalId, desde, hasta]
+  );
+  return rows;
+}
+
+module.exports = { crear, buscarPorId, listarActivasDelProfesional };
