@@ -19,7 +19,7 @@
 
 **Decisión.** El servicio comprueba los cruces antes de insertar y la restricción de exclusión
 `citas_sin_cruce` garantiza en PostgreSQL que dos reservas simultáneas no ocupen el mismo horario.
-El repositorio traduce el error `23P01` a `ConflictoDeHorario`. La [decisión 0005](./decisiones/0005-concurrencia-de-citas.md)
+El repositorio traduce el error `23P01` a `ConflictoDeHorario`. La [decisión 0013](./decisiones/0013-concurrencia-de-citas.md)
 documenta esta medida; la [prueba de concurrencia](../backend/tests/integration/citas-concurrencia.test.js)
 aporta evidencia de que la base rechaza las reservas duplicadas.
 
