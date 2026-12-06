@@ -3,9 +3,29 @@ function validarFranja(inicio) {
         return { validar: false, mensaje: "Debe ingresar una fecha y hora de inicio." };
     }
 
+    const tieneZonaExplicita = typeof inicio === "string"
+        && /(?:Z|[+-]\d{2}:\d{2})$/i.test(inicio);
+    if (
+        typeof inicio === "string"
+        && /^\d{4}-\d{2}-\d{2}T/.test(inicio)
+        && !tieneZonaExplicita
+    ) {
+        return {
+            validar: false,
+            mensaje: "Incluye la zona horaria en la fecha y hora, por ejemplo Z o -05:00.",
+        };
+    }
+
     const fecha = new Date(inicio);
     if (Number.isNaN(fecha.getTime())) {
         return { validar: false, mensaje: "La fecha y hora de inicio no es válida." };
+    }
+
+    if (typeof inicio === "string" && !tieneZonaExplicita) {
+        return {
+            validar: false,
+            mensaje: "Incluye la zona horaria en la fecha y hora, por ejemplo Z o -05:00.",
+        };
     }
 
     const partes = new Map(

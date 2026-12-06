@@ -1,4 +1,23 @@
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
 const { validarFranja, calcularFin } = require('../../src/services/rules/franja-horaria');
+
+function validarEnZonaDelServidor(zona) {
+    const rutaRegla = path.resolve(__dirname, '../../src/services/rules/franja-horaria');
+    const codigo = `
+        const { validarFranja } = require(${JSON.stringify(rutaRegla)});
+        process.stdout.write(JSON.stringify({
+            sinZona: validarFranja('2026-12-07T10:00:00'),
+            conZona: validarFranja('2026-12-07T10:00:00-05:00'),
+        }));
+    `;
+    const salida = execFileSync(process.execPath, ['-e', codigo], {
+        encoding: 'utf8',
+        env: { ...process.env, TZ: zona },
+    });
+
+    return JSON.parse(salida);
+}
 
 describe('validarFranja', () => {
     test.each([
@@ -7,8 +26,32 @@ describe('validarFranja', () => {
         ['sábado a las 10:00', '2026-12-12T10:00:00-05:00'],
         ['sábado a las 19:00 en hora de Bogotá', '2026-12-05T19:00:00-05:00'],
         ['el mismo instante escrito en UTC', '2026-12-06T00:00:00Z'],
+        ['10:00 en Bogotá escrito como 15:00 UTC', '2026-12-07T15:00:00Z'],
+        ['10:00 en Bogotá escrito con desfase +09:00', '2026-12-08T00:00:00+09:00'],
     ])('acepta %s', (_caso, inicio) => {
         expect(validarFranja(inicio)).toEqual({ validar: true });
+    });
+
+    test('rechaza una fecha ISO sin zona horaria explícita', () => {
+        expect(validarFranja('2026-12-07T10:00:00')).toEqual({
+            validar: false,
+            mensaje: 'Incluye la zona horaria en la fecha y hora, por ejemplo Z o -05:00.',
+        });
+    });
+
+    test('produce el mismo resultado con distintas zonas horarias del servidor', () => {
+        const resultados = ['UTC', 'America/Bogota', 'Asia/Tokyo']
+            .map(validarEnZonaDelServidor);
+
+        expect(resultados).toEqual(
+            Array.from({ length: 3 }, () => ({
+                sinZona: {
+                    validar: false,
+                    mensaje: 'Incluye la zona horaria en la fecha y hora, por ejemplo Z o -05:00.',
+                },
+                conZona: { validar: true },
+            }))
+        );
     });
 
     test('acepta un objeto Date', () => {
