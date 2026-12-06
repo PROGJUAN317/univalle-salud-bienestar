@@ -18,12 +18,14 @@ export class ApiError extends Error {
   status: number;
   codigo: string;
   detalles: DetalleError[];
-  constructor(status: number, codigo: string, mensaje: string, detalles: DetalleError[] = []) {
+  reintentarEn: number | undefined;
+  constructor(status: number, codigo: string, mensaje: string, detalles: DetalleError[] = [], reintentarEn?: number) {
     super(mensaje);
     this.name = "ApiError";
     this.status = status;
     this.codigo = codigo;
     this.detalles = detalles;
+    this.reintentarEn = reintentarEn;
   }
   /** Mensaje del servidor para un campo concreto (errores 400 DATOS_INVALIDOS). */
   mensajeDe(campo: string): string | undefined {
@@ -51,6 +53,17 @@ let alExpirarSesion: Oyente | null = null;
 export const onSesionExpirada = (fn: Oyente | null) => { alExpirarSesion = fn; };
 
 const CODIGOS_SESION_INVALIDA = new Set(["SESION_EXPIRADA", "SESION_NO_VALIDA"]);
+
+function segundosParaReintento(valor: string | null): number | undefined {
+  if (!valor?.trim()) return undefined;
+
+  const segundos = Number(valor);
+  if (Number.isFinite(segundos) && segundos >= 0) return Math.ceil(segundos);
+
+  const fecha = Date.parse(valor);
+  if (!Number.isFinite(fecha)) return undefined;
+  return Math.max(0, Math.ceil((fecha - Date.now()) / 1000));
+}
 
 async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   const cabeceras: Record<string, string> = { Accept: "application/json" };
@@ -80,6 +93,7 @@ async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Pro
       e?.codigo ?? "ERROR_DESCONOCIDO",
       e?.mensaje ?? "Ocurrió un error inesperado. Intenta de nuevo.",
       e?.detalles ?? [],
+      respuesta.status === 429 ? segundosParaReintento(respuesta.headers.get("Retry-After")) : undefined,
     );
     // Un 401 de sesión inválida/vencida en una ruta protegida cierra la sesión local.
     // (El 401 CREDENCIALES_INVALIDAS del login NO entra aquí: es un error de formulario.)
