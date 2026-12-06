@@ -80,11 +80,12 @@ function crearRepositorioUsuarios(db) {
   }
 
   async function crear(usuario) {
-    await db.query(
+    const { rows } = await db.query(
       `INSERT INTO usuarios (
          tipo_documento, numero_documento, nombre_completo, fecha_nacimiento,
          correo, contrasena_hash, rol, vinculo, activo, debe_cambiar_contrasena
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id`,
       [
         usuario.tipo_documento,
         usuario.numero_documento,
@@ -98,6 +99,7 @@ function crearRepositorioUsuarios(db) {
         usuario.debe_cambiar_contrasena,
       ]
     );
+    return rows[0];
   }
 
   return {

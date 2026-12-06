@@ -2,10 +2,8 @@ const bcrypt = require('bcryptjs');
 const { AppError } = require('../middlewares/errors');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { registroSchema } = require('../schemas/auth');
+const { CODIGO_CUENTA_EXISTENTE, errorCuentaExistente } = require('./errores-cuenta');
 
-const MENSAJE_CUENTA_EXISTENTE =
-  'Ya existe una cuenta con el documento o el correo ingresados. Si ya te registraste, inicia sesión.';
-const CODIGO_CUENTA_EXISTENTE = 'CUENTA_EXISTENTE';
 const MENSAJE_PRIMER_ADMIN_YA_EXISTE =
   'Ya existe una cuenta con rol administrador; no se creó otra.';
 const MENSAJE_IDENTIDAD_PRIMER_ADMIN_EXISTENTE =
@@ -34,10 +32,6 @@ function perfilPublico(fila) {
     vinculo: fila.vinculo,
     debe_cambiar_contrasena: fila.debe_cambiar_contrasena,
   };
-}
-
-function errorCuentaExistente() {
-  return new AppError(MENSAJE_CUENTA_EXISTENTE, 409, CODIGO_CUENTA_EXISTENTE);
 }
 
 function errorCredencialesInvalidas() {
