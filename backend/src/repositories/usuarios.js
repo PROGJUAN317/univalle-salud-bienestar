@@ -1,4 +1,22 @@
 function crearRepositorioUsuarios(db) {
+  async function bloquearCreacionPrimerAdmin() {
+    await db.query(
+      `SELECT pg_advisory_xact_lock(
+         hashtextextended('univalle-salud-bienestar:crear-primer-admin', 0)
+       )`
+    );
+  }
+
+  async function existeAdministrador() {
+    const { rows } = await db.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM usuarios
+         WHERE rol = 'administrador'
+       ) AS existe`
+    );
+    return rows[0].existe;
+  }
+
   async function buscarUsuarioAutenticadoPorId(id) {
     const { rows } = await db.query(
       `SELECT id, nombre_completo, correo, tipo_documento, numero_documento,
@@ -83,6 +101,8 @@ function crearRepositorioUsuarios(db) {
   }
 
   return {
+    bloquearCreacionPrimerAdmin,
+    existeAdministrador,
     buscarUsuarioAutenticadoPorId,
     buscarPorDocumento,
     buscarHashContrasenaPorId,

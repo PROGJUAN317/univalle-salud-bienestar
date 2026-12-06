@@ -37,3 +37,24 @@ la migración es más compleja de explicar.
 - **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
+
+## Riesgo residual: acceso a la base de datos
+
+Quien tenga la cadena `DATABASE_URL` de Neon puede modificar directamente toda la base de datos,
+con o sin el script de creación del primer administrador. El script no reemplaza los controles de
+acceso a Neon ni impide que alguien con esas credenciales escriba SQL directamente.
+
+Controles aplicados para reducir errores durante la creación inicial:
+
+1. La creación se realiza con un script manual de una sola vez; no hay una ruta HTTP para crear
+   administradores.
+2. Los datos se leen de variables de entorno, no se incorporan al código ni se imprimen.
+3. El script se niega a crear otro administrador si ya existe uno, incluso si está inactivo, y usa
+   un bloqueo transaccional para serializar ejecuciones simultáneas.
+4. La cuenta nueva queda con `debe_cambiar_contrasena = true`; las rutas de negocio la bloquean
+   hasta que cambie la contraseña.
+5. El registro público fuerza el rol `paciente`, aunque el cuerpo solicite otro rol; lo comprueba
+   la [prueba del registro público](../backend/tests/integration/auth.test.js).
+
+Después de usar el script, se deben borrar las variables `PRIMER_ADMIN_*` del `.env`. Estos
+controles reducen errores de operación, pero no protegen la base si se filtra la cadena de conexión.
