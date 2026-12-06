@@ -4,7 +4,9 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
+const profesionalesRouter = require('./routes/profesionales');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
+const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
 const LIMITES_LOGIN_POR_DEFECTO = {
@@ -19,6 +21,7 @@ function createApp({
   logger,
   authRateLimits = {},
   usuariosRepository = crearRepositorioUsuarios(db),
+  servicioProfesionales = crearServicioProfesionales({ db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -74,8 +77,14 @@ function createApp({
     config,
     rateLimits: { ...LIMITES_LOGIN_POR_DEFECTO, ...authRateLimits },
   }));
+  app.use('/api/profesionales', profesionalesRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioProfesionales,
+  }));
 
-  // Aquí se registrarán las rutas de la API: app.use('/api/citas', ...), etc.
+  // Aquí se registrarán las demás rutas de negocio.
   // El frontend (React + Vite) se compila a frontend/dist; en desarrollo se usa `npm run dev` en frontend/.
   app.use(express.static(path.resolve(__dirname, '../../frontend/dist')));
   app.use(notFound);
