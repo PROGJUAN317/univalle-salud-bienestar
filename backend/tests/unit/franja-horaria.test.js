@@ -60,6 +60,10 @@ describe('validarFranja', () => {
         expect(validarFranja(inicio)).toEqual({ validar: true });
     });
 
+    test('acepta el 29 de febrero de un año bisiesto', () => {
+        expect(validarFranja('2028-02-29T10:00:00-05:00')).toEqual({ validar: true });
+    });
+
     test.each([
         [
             '20:00',
@@ -86,8 +90,31 @@ describe('validarFranja', () => {
             '2026-12-07T10:00:00.500-05:00',
             'La hora de inicio debe estar en punto, sin minutos, segundos ni milisegundos.',
         ],
+        [
+            'con segundos distintos de cero',
+            '2026-12-07T10:00:30-05:00',
+            'La hora de inicio debe estar en punto, sin minutos, segundos ni milisegundos.',
+        ],
     ])('rechaza %s con un mensaje claro', (_caso, inicio, mensaje) => {
         expect(validarFranja(inicio)).toEqual({ validar: false, mensaje });
+    });
+
+    test.each([
+        ['30 de febrero', '2026-02-30T10:00:00-05:00'],
+        ['31 de abril', '2026-04-31T10:00:00-05:00'],
+        ['29 de febrero en año no bisiesto', '2027-02-29T10:00:00-05:00'],
+    ])('rechaza una fecha inexistente: %s', (_caso, inicio) => {
+        expect(validarFranja(inicio)).toEqual({
+            validar: false,
+            mensaje: 'La fecha de inicio no existe; verifica el día del mes y el año bisiesto.',
+        });
+    });
+
+    test('rechaza la hora 24:00 sin normalizarla al día siguiente', () => {
+        expect(validarFranja('2026-12-07T24:00:00-05:00')).toEqual({
+            validar: false,
+            mensaje: 'La hora de inicio debe estar entre 00:00:00 y 23:59:59.',
+        });
     });
 
     test.each([
