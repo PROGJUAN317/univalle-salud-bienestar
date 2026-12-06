@@ -300,3 +300,33 @@ bloqueo: la persona debe poder ver su perfil y cambiar la contraseña. El mismo 
 después del cambio. Los tokens emitidos antes del cambio no se revocan y permanecen válidos hasta
 expirar, como se explica en [riesgos](./riesgos.md) y en el
 [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md).
+
+## Crear el primer administrador
+
+No existe una ruta HTTP para crear administradores. El primer administrador se crea manualmente,
+una sola vez, con el script `crear-primer-admin`. El script valida los mismos datos del registro,
+crea una cuenta activa con vínculo `trabajador` y exige cambiar la contraseña antes de usar rutas
+de negocio. Si ya existe un administrador, el script se niega a crear otro.
+
+Antes de ejecutarlo, confirma que `DATABASE_URL` apunta a tu rama de desarrollo de Neon, nunca a
+`production`. En el `.env` de la raíz, completa temporalmente estas variables:
+
+- `PRIMER_ADMIN_TIPO_DOCUMENTO`
+- `PRIMER_ADMIN_NUMERO_DOCUMENTO`
+- `PRIMER_ADMIN_NOMBRE_COMPLETO`
+- `PRIMER_ADMIN_CORREO`
+- `PRIMER_ADMIN_FECHA_NACIMIENTO`
+- `PRIMER_ADMIN_CONTRASENA`
+
+Desde PowerShell, en la raíz del proyecto:
+
+```powershell
+Set-Location .\backend
+npm run --silent crear-primer-admin
+```
+
+El éxito imprime `Administrador creado`. Ante un rechazo, imprime el motivo sin mostrar la
+contraseña ni el hash y termina con un código distinto de cero. Después de cada intento, borra del
+`.env` las seis variables `PRIMER_ADMIN_*`. Si debes corregir los datos y volver a intentarlo,
+cárgalas solo para ese intento y vuelve a borrarlas al terminar. El script no modifica el archivo
+`.env` por sí mismo.
