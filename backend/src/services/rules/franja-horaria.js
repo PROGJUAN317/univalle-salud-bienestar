@@ -1,0 +1,49 @@
+function validarFranja(inicio) {
+    if (inicio === null || inicio === undefined || inicio === "") {
+        return { validar: false, mensaje: "Debe ingresar una fecha y hora de inicio." };
+    }
+
+    const fecha = new Date(inicio);
+    if (Number.isNaN(fecha.getTime())) {
+        return { validar: false, mensaje: "La fecha y hora de inicio no es válida." };
+    }
+
+    const partes = new Map(
+        new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/Bogota",
+            weekday: "long",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23",
+        })
+            .formatToParts(fecha)
+            .map(({ type, value }) => [type, value])
+    );
+    const diaSemana = partes.get("weekday");
+    const hora = Number(partes.get("hour"));
+    const minutos = Number(partes.get("minute"));
+    const segundos = Number(partes.get("second"));
+
+    if (diaSemana === "Sunday") {
+        return { validar: false, mensaje: "Las citas solo se pueden programar de lunes a sábado." };
+    }
+
+    if (minutos !== 0 || segundos !== 0 || fecha.getTime() % 1000 !== 0) {
+        return {
+            validar: false,
+            mensaje: "La hora de inicio debe estar en punto, sin minutos, segundos ni milisegundos.",
+        };
+    }
+
+    if (hora < 10 || hora > 19) {
+        return {
+            validar: false,
+            mensaje: "La hora de inicio debe estar entre las 10:00 y las 19:00, hora de Bogotá.",
+        };
+    }
+
+    return { validar: true };
+}
+
+module.exports = { validarFranja };
