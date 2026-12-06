@@ -6,6 +6,14 @@ const MENSAJE_CUENTA_EXISTENTE =
 const CODIGO_CUENTA_EXISTENTE = 'CUENTA_EXISTENTE';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Documento o contraseña incorrectos.';
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
+const CODIGOS_CAMBIO_CONTRASENA = Object.freeze({
+  ACTUAL_INCORRECTA: 'CONTRASENA_ACTUAL_INCORRECTA',
+  NUEVA_IGUAL: 'CONTRASENA_NUEVA_IGUAL',
+});
+const MENSAJE_CONTRASENA_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta.';
+const MENSAJE_CONTRASENA_NUEVA_IGUAL = 'La nueva contraseña debe ser distinta de la actual.';
+const CODIGO_SESION_NO_VALIDA = 'SESION_NO_VALIDA';
+const MENSAJE_SESION_NO_VALIDA = 'Sesión no válida. Inicia sesión de nuevo.';
 const COSTO_BCRYPT = 12;
 const HASH_FALSO = bcrypt.hashSync('credencial-falsa-no-utilizable', COSTO_BCRYPT);
 
@@ -80,7 +88,43 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
     return { id: usuario.id };
   }
 
-  return { registrar, verificarCredenciales };
+  async function cambiarContrasena({ id, contrasena_actual, contrasena_nueva }) {
+    const usuario = await usuarios.buscarHashContrasenaPorId(id);
+    if (!usuario) {
+      throw new AppError(MENSAJE_SESION_NO_VALIDA, 401, CODIGO_SESION_NO_VALIDA);
+    }
+
+    const contrasenaActualValida = await bcryptjs.compare(
+      contrasena_actual,
+      usuario.contrasena_hash
+    );
+    if (!contrasenaActualValida) {
+      throw new AppError(
+        MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
+        400,
+        CODIGOS_CAMBIO_CONTRASENA.ACTUAL_INCORRECTA
+      );
+    }
+
+    if (contrasena_nueva === contrasena_actual) {
+      throw new AppError(
+        MENSAJE_CONTRASENA_NUEVA_IGUAL,
+        400,
+        CODIGOS_CAMBIO_CONTRASENA.NUEVA_IGUAL
+      );
+    }
+
+    const contrasenaHash = await bcryptjs.hash(contrasena_nueva, COSTO_BCRYPT);
+    const actualizado = await usuarios.actualizarContrasena({
+      id,
+      contrasena_hash: contrasenaHash,
+    });
+    if (!actualizado) {
+      throw new AppError(MENSAJE_SESION_NO_VALIDA, 401, CODIGO_SESION_NO_VALIDA);
+    }
+  }
+
+  return { cambiarContrasena, registrar, verificarCredenciales };
 }
 
-module.exports = { crearServicioAuth, perfilPublico };
+module.exports = { CODIGOS_CAMBIO_CONTRASENA, crearServicioAuth, perfilPublico };

@@ -22,6 +22,29 @@ function crearRepositorioUsuarios(db) {
     return rows[0] || null;
   }
 
+  async function buscarHashContrasenaPorId(id) {
+    const { rows } = await db.query(
+      `SELECT contrasena_hash
+       FROM usuarios
+       WHERE id = $1
+       LIMIT 1`,
+      [id]
+    );
+    return rows[0] || null;
+  }
+
+  async function actualizarContrasena({ id, contrasena_hash }) {
+    const { rows } = await db.query(
+      `UPDATE usuarios
+       SET contrasena_hash = $1,
+           debe_cambiar_contrasena = FALSE
+       WHERE id = $2
+       RETURNING id`,
+      [contrasena_hash, id]
+    );
+    return rows[0] || null;
+  }
+
   async function existePorDocumentoOCorreo({ tipo_documento, numero_documento, correo }) {
     const { rows } = await db.query(
       `SELECT
@@ -62,6 +85,8 @@ function crearRepositorioUsuarios(db) {
   return {
     buscarUsuarioAutenticadoPorId,
     buscarPorDocumento,
+    buscarHashContrasenaPorId,
+    actualizarContrasena,
     existePorDocumentoOCorreo,
     crear,
   };

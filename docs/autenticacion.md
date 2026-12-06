@@ -180,8 +180,9 @@ contiene únicamente `id`, `rol`, `activo` y `debe_cambiar_contrasena`, y no deb
   ```
 
   No se devuelven `fecha_nacimiento`, `activo`, `creado_en`, `contrasena_hash` ni `telefono`.
-  La ruta sigue disponible si `debe_cambiar_contrasena` es `true`; el PR 6 decidirá qué otras
-  operaciones se restringen en ese estado.
+  La ruta sigue disponible si `debe_cambiar_contrasena` es `true`, para que la interfaz pueda
+  consultar el perfil y guiar el cambio obligatorio. Las rutas de negocio se protegen con el helper
+  `protegida(accion)`, descrito en [roles y permisos](./roles-y-permisos.md).
 
 - **401 — sesión no válida**
 
@@ -207,3 +208,95 @@ contiene únicamente `id`, `rol`, `activo` y `debe_cambiar_contrasena`, y no deb
     }
   }
   ```
+
+## `PATCH /api/auth/contrasena`
+
+Cambia la contraseña de la persona autenticada. Requiere `Authorization: Bearer <JWT>` y acepta:
+
+```json
+{
+  "contrasena_actual": "ClaveActual9",
+  "contrasena_nueva": "ClaveNueva8"
+}
+```
+
+`contrasena_actual` es obligatoria. `contrasena_nueva` sigue la misma política del registro: mínimo
+ocho caracteres, al menos una letra y al menos un número. La nueva debe ser distinta de la actual.
+El servidor verifica primero la contraseña actual, guarda únicamente el hash nuevo y pone
+`debe_cambiar_contrasena` en `false` en una sola sentencia `UPDATE`. No devuelve ni registra
+contraseñas o hashes, y no emite otro token.
+
+- **200 — contraseña actualizada**
+
+  ```json
+  { "mensaje": "Contraseña actualizada." }
+  ```
+
+  La respuesta establece `Cache-Control: no-store`.
+
+- **400 — datos inválidos**
+
+  Responde `DATOS_INVALIDOS` con detalles para campos ausentes o una contraseña nueva que no cumple
+  la política.
+
+- **400 — contraseña actual incorrecta**
+
+  ```json
+  {
+    "error": {
+      "codigo": "CONTRASENA_ACTUAL_INCORRECTA",
+      "mensaje": "La contraseña actual no es correcta."
+    }
+  }
+  ```
+
+  Es 400, no 401: la sesión sigue siendo válida y el frontend reserva 401 para una sesión vencida o
+  no válida.
+
+- **400 — nueva contraseña igual a la actual**
+
+  ```json
+  {
+    "error": {
+      "codigo": "CONTRASENA_NUEVA_IGUAL",
+      "mensaje": "La nueva contraseña debe ser distinta de la actual."
+    }
+  }
+  ```
+
+  Este error se comprueba solo después de verificar la contraseña actual, para no revelar la
+  comparación cuando la actual es incorrecta.
+
+- **401 — sesión no válida o expirada**
+
+  Usa el mismo contrato de sesión descrito en `GET /api/auth/yo`.
+
+- **429 — demasiados fallos de contraseña actual**
+
+  ```json
+  {
+    "error": {
+      "codigo": "LIMITE_DE_CAMBIO_CONTRASENA",
+      "mensaje": "Demasiados intentos. Intenta de nuevo más tarde."
+    }
+  }
+  ```
+
+  La respuesta incluye `Retry-After` en segundos. Se permiten cinco fallos de contraseña actual
+  por combinación de usuario autenticado e IP durante quince minutos. Solo
+  `CONTRASENA_ACTUAL_INCORRECTA` cuenta como fallo; los errores de formato, de política y de nueva
+  contraseña igual no consumen el límite. El contador está en memoria por instancia, se reinicia al
+  reiniciar el proceso y no se comparte entre instancias.
+
+## Cambio obligatorio de contraseña
+
+Después de autenticar, las rutas de negocio protegidas con `protegida(accion)` comprueban
+`req.usuario.debe_cambiar_contrasena`. Si vale `true`, responden 403 con
+`CAMBIO_CONTRASENA_REQUERIDO` y `Debes cambiar tu contraseña antes de continuar.`. El orden de
+errores es 401 por sesión, 403 por cambio pendiente y 403 por permiso.
+
+`GET /api/auth/yo` y `PATCH /api/auth/contrasena` requieren autenticación, pero no aplican este
+bloqueo: la persona debe poder ver su perfil y cambiar la contraseña. El mismo JWT sigue sirviendo
+después del cambio. Los tokens emitidos antes del cambio no se revocan y permanecen válidos hasta
+expirar, como se explica en [riesgos](./riesgos.md) y en el
+[ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md).
