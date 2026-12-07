@@ -23,6 +23,16 @@ function notFound(_req, res) {
 
 function errorHandler({ logger }) {
   return function handleError(err, req, res, _next) {
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json(
+        crearRespuestaError('JSON_INVALIDO', 'El cuerpo de la petición no es un JSON válido.')
+      );
+    }
+    if (err.type === 'entity.too.large') {
+      return res.status(413).json(
+        crearRespuestaError('CUERPO_DEMASIADO_GRANDE', 'El cuerpo de la petición es demasiado grande.')
+      );
+    }
     if (err instanceof ZodError) {
       const detalles = err.issues.map((i) => ({ campo: i.path.join('.'), mensaje: i.message }));
       return res.status(400).json(
