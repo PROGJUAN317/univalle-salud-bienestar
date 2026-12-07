@@ -14,6 +14,8 @@ const MENSAJE_REGISTRO_EXITOSO = 'Cuenta creada. Ahora puedes iniciar sesión.';
 const MENSAJE_LIMITE_LOGIN = 'Demasiados intentos. Intenta de nuevo en unos minutos.';
 const CODIGO_LIMITE_CAMBIO_CONTRASENA = 'LIMITE_DE_CAMBIO_CONTRASENA';
 const MENSAJE_LIMITE_CAMBIO_CONTRASENA = 'Demasiados intentos. Intenta de nuevo más tarde.';
+const VENTANA_LIMITE_REGISTRO_MS = 15 * 60 * 1000;
+const LIMITE_REGISTRO_POR_IP = 10;
 const VENTANA_LIMITE_CAMBIO_CONTRASENA_MS = 15 * 60 * 1000;
 
 function normalizarParte(valor) {
@@ -36,6 +38,21 @@ function responderLimiteLogin(ventanaMs) {
       crearRespuestaError('LIMITE_DE_LOGIN', MENSAJE_LIMITE_LOGIN)
     );
   };
+}
+
+function responderLimiteRegistro(req, res) {
+  const resetTime = req.rateLimit && req.rateLimit.resetTime;
+  const segundosHastaReintento =
+    resetTime instanceof Date
+      ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+      : Math.ceil(VENTANA_LIMITE_REGISTRO_MS / 1000);
+
+  res.set('Retry-After', String(segundosHastaReintento)).status(429).json(
+    crearRespuestaError(
+      'LIMITE_DE_REGISTROS',
+      'Has alcanzado el límite de intentos de registro. Intenta de nuevo más tarde.'
+    )
+  );
 }
 
 function responderLimiteCambioContrasena(req, res) {
@@ -80,18 +97,12 @@ module.exports = function authRouter({ usuariosRepository, config, rateLimits })
     handler: responderLimiteLogin(rateLimits.ventanaMs),
   });
   const limiteRegistro = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 5,
+    windowMs: VENTANA_LIMITE_REGISTRO_MS,
+    limit: LIMITE_REGISTRO_POR_IP,
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (_req, res) => {
-      res.status(429).json(
-        crearRespuestaError(
-          'LIMITE_DE_REGISTROS',
-          'Has alcanzado el límite de intentos de registro. Intenta de nuevo más tarde.'
-        )
-      );
-    },
+    handler: responderLimiteRegistro,
   });
   const limiteCambioContrasena = rateLimit({
     windowMs: VENTANA_LIMITE_CAMBIO_CONTRASENA_MS,

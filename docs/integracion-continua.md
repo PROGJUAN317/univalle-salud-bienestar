@@ -12,6 +12,9 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) se ejecuta
 4. Ejecuta `npm run lint`. ESLint aplica, entre otras reglas, `no-console`.
 5. Ejecuta `npm run migrate` contra el PostgreSQL temporal para aplicar las migraciones SQL disponibles.
 6. Ejecuta `npm test`. Si un paso falla o el job supera 15 minutos, el job falla.
+7. En el directorio `frontend`, ejecuta `npm ci` para instalar las dependencias del frontend.
+8. En `frontend`, ejecuta `npm test` para las pruebas unitarias.
+9. En `frontend`, ejecuta `npm run build` para comprobar los tipos y compilar.
 
 ### Job `artefacto-docker`
 
@@ -33,6 +36,6 @@ Las ejecuciones de una misma rama de Pull Request se agrupan y una ejecución nu
 | Control | Riesgo que ayuda a reducir | Estado actual |
 |---|---|---|
 | ESLint, regla `no-console` | Evita llamadas directas a `console` que podrían exponer datos sensibles en registros; se debe usar el logger configurado. | Se ejecuta en el job `test`. |
-| Pruebas de reglas de negocio | Deben detectar conflictos entre citas activas del mismo profesional y el exceso de cupos de eventos. | **Brecha actual:** no hay pruebas automatizadas de esas reglas en `backend/tests`. La suite presente cubre la salud de la API y una ruta inexistente, no citas ni cupos. |
+| Pruebas de reglas de negocio | Detectan cruces de citas activas del mismo profesional y el agotamiento de cupos de eventos. | **Cubierto por pruebas unitarias:** [`no-cruces-citas.test.js`](../backend/tests/unit/no-cruces-citas.test.js) verifica cruces, límites pegados y citas canceladas; [`cupos-evento.test.js`](../backend/tests/unit/cupos-evento.test.js) verifica que no se excedan los cupos. Las pruebas de integración también cubren persistencia y concurrencia de citas. |
 
-Las reglas de negocio y sus casos esperados están descritos en [`reglas-de-negocio.md`](./reglas-de-negocio.md). Cuando se implementen las reglas y sus pruebas, estas deben ejecutarse mediante `npm test` en CI.
+Las reglas de negocio y sus casos esperados están descritos en [`reglas-de-negocio.md`](./reglas-de-negocio.md). Las pruebas unitarias y de integración se ejecutan mediante `npm test` en CI; las de integración usan el PostgreSQL temporal del job `test`.

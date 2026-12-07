@@ -1,4 +1,4 @@
-# 0005. Concurrencia de citas: restricción de exclusión en PostgreSQL
+# 0013. Concurrencia de citas: restricción de exclusión en PostgreSQL
 
 **Problema.** Validar el horario solo en el servicio no basta: dos peticiones simultáneas pueden leer que está libre y guardar ambas.
 

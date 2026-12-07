@@ -7,11 +7,12 @@
 |---|---|---|---|---|
 | R1 | Dos personas reservan el mismo horario o el último cupo **al mismo tiempo** y ambas pasan la validación | Media | Alto | **1** |
 | R2 | La base (Neon) o el servicio (Render) están "dormidos" durante la sustentación y la primera petición tarda o falla | Alta | Medio | 2 |
-| R3 | Se filtran datos personales o credenciales en el repositorio o en los registros | Baja | Alto | 3 |
+| R3 | Se filtran datos personales o credenciales en el repositorio, los registros o al entregar una contraseña temporal | Baja | Alto | 3 |
 | R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
 | R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
 | R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
 | R7 | Un JWT anterior al cambio de contraseña permanece válido hasta expirar | Media | Alto | 7 |
+| R8 | Una IP puede crear muchas cuentas válidas porque los registros exitosos no consumen el límite | Media | Medio | 8 |
 
 ## Decisión para el riesgo prioritario (R1)
 
@@ -19,7 +20,7 @@
 
 **Decisión.** El servicio comprueba los cruces antes de insertar y la restricción de exclusión
 `citas_sin_cruce` garantiza en PostgreSQL que dos reservas simultáneas no ocupen el mismo horario.
-El repositorio traduce el error `23P01` a `ConflictoDeHorario`. La [decisión 0005](./decisiones/0005-concurrencia-de-citas.md)
+El repositorio traduce el error `23P01` a `ConflictoDeHorario`. La [decisión 0013](./decisiones/0013-concurrencia-de-citas.md)
 documenta esta medida; la [prueba de concurrencia](../backend/tests/integration/citas-concurrencia.test.js)
 aporta evidencia de que la base rechaza las reservas duplicadas.
 
@@ -32,11 +33,12 @@ la migración es más compleja de explicar.
 ## Notas de los demás riesgos
 
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
-- **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`), datos de ejemplo ficticios.
+- **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`) y datos de ejemplo ficticios. La contraseña temporal de un profesional viaja una sola vez en la respuesta de creación con `Cache-Control: no-store`; el administrador debe entregarla por un canal seguro. No hay recuperación por correo; ver [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
 - **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
-- **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.
+- **R5:** el registro distingue una cuenta existente (409) de una creación exitosa (201); diez respuestas fallidas por IP en quince minutos limitan la velocidad de enumeración. Los 400 y 409 cuentan; los éxitos 201 no.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
+- **R8:** al ignorar éxitos, una IP puede automatizar muchas altas válidas. El registro exige correo institucional, unicidad de documento y correo, y siempre crea pacientes: no permite elevar el rol desde la petición. Se acepta para la escala y las demostraciones de este alcance; verificación de correo o CAPTCHA queda para una necesidad de producción.
 
 ## Riesgo residual: acceso a la base de datos
 
