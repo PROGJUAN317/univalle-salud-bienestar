@@ -182,16 +182,18 @@ describeConBase('POST /api/auth/registro', () => {
     });
   });
 
-  test('responde 429 después de cinco intentos de registro en quince minutos por IP', async () => {
+  test('responde 429 después de diez intentos fallidos de registro en quince minutos por IP', async () => {
     const { app } = crearApp({ query: jest.fn() });
     const respuestas = [];
-    for (let intento = 0; intento < 6; intento += 1) {
+    for (let intento = 0; intento < 11; intento += 1) {
       respuestas.push(await request(app).post('/api/auth/registro').send({}));
     }
 
-    expect(respuestas.slice(0, 5).every((respuesta) => respuesta.status === 400)).toBe(true);
-    expect(respuestas[5].status).toBe(429);
-    expect(respuestas[5].body).toEqual({
+    expect(respuestas.slice(0, 10).every((respuesta) => respuesta.status === 400)).toBe(true);
+    expect(respuestas[10].status).toBe(429);
+    expect(respuestas[10].headers['retry-after']).toMatch(/^\d+$/);
+    expect(Number(respuestas[10].headers['retry-after'])).toBeGreaterThan(0);
+    expect(respuestas[10].body).toEqual({
       error: {
         codigo: 'LIMITE_DE_REGISTROS',
         mensaje: 'Has alcanzado el límite de intentos de registro. Intenta de nuevo más tarde.',
