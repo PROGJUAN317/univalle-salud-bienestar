@@ -1,124 +1,81 @@
 const { AppError } = require('../middlewares/errors');
 const eventosRepo = require('../repositories/eventos');
 const inscripcionesRepo = require('../repositories/inscripciones');
+const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
-const { puede, puedeSobre, resolverTitular } = require('./permisos');
 const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
 
-// Los ids son BIGINT: un texto que no sea entero positivo haría fallar la consulta con un 500.
-function esIdValido(id) {
-  return (typeof id === 'number' && Number.isInteger(id) && id > 0) ||
-    (typeof id === 'string' && /^[1-9]\d*$/.test(id));
-}
+const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
 
-const sinPermiso = () =>
-  new AppError('No tienes permiso para realizar esta acción.', 403, 'SIN_PERMISO');
-const eventoNoEncontrado = () =>
-  new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
-const inscripcionNoEncontrada = () =>
-  new AppError('La inscripción no existe.', 404, 'INSCRIPCION_NO_ENCONTRADA');
-const inscripcionYaCancelada = () =>
-  new AppError('Esta inscripción ya estaba cancelada.', 409, 'INSCRIPCION_YA_CANCELADA');
-
-function inscripcionDuplicada(origen) {
-  const mensaje = origen === 'administrativa'
-    ? 'Esta persona ya tiene una inscripción activa en este evento.'
-    : 'Ya tienes una inscripción activa en este evento.';
-  return new AppError(mensaje, 409, 'INSCRIPCION_DUPLICADA');
-}
-
-function crearServicioInscripciones({ pool, ahora = () => new Date() }) {
-  async function enTransaccion(trabajo) {
-    const client = await pool.connect();
+// Los repositorios se reciben como dependencias para poder simularlos en las pruebas unitarias.
+function crearServicioInscripciones({
+  pool,
+  eventos = eventosRepo,
+  inscripciones = inscripcionesRepo,
+  usuariosDe = crearRepositorioUsuarios,
+  ahora = () => new Date(),
+}) {
+  // Recibe ya resueltos el titular, quién ejecuta y el origen: los permisos y resolverTitular
+  // se aplican en la ruta, antes de llamar aquí.
+  async function inscribirse({ eventoId, titularId, ejecutadaPorId, origen }) {
     try {
-      await client.query('BEGIN');
-      const resultado = await trabajo(client);
-      await client.query('COMMIT');
-      return resultado;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
+      return await ejecutarEnTransaccion(pool, async (client) => {
+        // 1. El bloqueo hace esperar a una inscripción simultánea hasta que esta termine;
+        //    así la segunda cuenta ya con este cupo ocupado (garantía de la regla 3).
+        const evento = await eventos.bloquearPorId(client, eventoId);
 
-  // Bloquea el evento antes de contar: una segunda inscripción simultánea espera a que
-  // termine la primera y cuenta ya con su cupo ocupado (regla 3).
-  async function inscribirse(usuario, { eventoId, titularId } = {}) {
-    const { titularId: titular, origen } = resolverTitular(usuario, titularId);
-    if (!puede(usuario.rol, 'eventos:inscribirse')) throw sinPermiso();
-    if (!esIdValido(eventoId)) throw eventoNoEncontrado();
-
-    try {
-      return await enTransaccion(async (client) => {
-        if (origen === 'administrativa') {
-          const persona = await crearRepositorioUsuarios(client).buscarUsuarioAutenticadoPorId(titular);
-          if (!persona || !persona.activo) {
-            throw new AppError('La persona indicada no existe o no está activa.', 404, 'TITULAR_NO_ENCONTRADO');
-          }
-        }
-
-        const evento = await eventosRepo.bloquearPorId(client, eventoId);
-        if (!evento) throw eventoNoEncontrado();
-        if (evento.estado !== 'activo') {
+        // 2 a 4. El evento existe, no está cancelado y no ha ocurrido (decisiones 1 y 2).
+        // fecha_hora es timestamptz: la comparación es sobre el instante, igual en America/Bogota.
+        // Un evento que empieza justo ahora ya ocurrió.
+        if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
+        if (evento.estado === 'cancelado') {
           throw new AppError('Este evento fue cancelado.', 409, 'EVENTO_NO_DISPONIBLE');
         }
         if (evento.fecha_hora <= ahora()) {
           throw new AppError('Este evento ya ocurrió.', 409, 'EVENTO_NO_DISPONIBLE');
         }
 
-        // Se revisa antes que los cupos: a quien ya está inscrito le sirve más este mensaje.
-        const existente = await inscripcionesRepo.buscarActivaPorEventoYUsuario(client, {
+        // 5. El titular está activo.
+        const titular = await usuariosDe(client).buscarUsuarioAutenticadoPorId(titularId);
+        if (!titular || !titular.activo) {
+          throw new AppError('La persona indicada no existe o no está activa.', 404, 'TITULAR_NO_ENCONTRADO');
+        }
+
+        // 6. Regla 4: no tiene ya una inscripción activa en este evento.
+        const existente = await inscripciones.buscarActivaPorEventoYUsuario(client, {
           evento_id: eventoId,
-          usuario_id: titular,
+          usuario_id: titularId,
         });
         const unica = inscripcionUnica(
-          { evento_id: eventoId, usuario_id: titular },
+          { evento_id: eventoId, usuario_id: titularId },
           existente ? [existente] : []
         );
-        if (!unica.validar) throw inscripcionDuplicada(origen);
+        if (!unica.validar) throw new AppError(unica.mensaje, 409, 'INSCRIPCION_DUPLICADA');
 
-        const activas = await inscripcionesRepo.contarActivasPorEvento(client, eventoId);
+        // 7. Regla 3: las inscripciones activas son menos que los cupos.
+        const activas = await inscripciones.contarActivasPorEvento(client, eventoId);
         const cupos = cuposEvento(evento, activas);
         if (!cupos.validar) throw new AppError(cupos.mensaje, 409, 'CUPOS_AGOTADOS');
 
-        return inscripcionesRepo.crear(client, {
+        // 8. Insertar; ejecutarEnTransaccion confirma.
+        return inscripciones.crear(client, {
           evento_id: eventoId,
-          usuario_id: titular,
+          usuario_id: titularId,
           origen,
-          inscrita_por_id: usuario.id,
+          inscrita_por_id: ejecutadaPorId,
         });
       });
     } catch (error) {
-      // Respaldo del índice único, por si la comprobación anterior no alcanzó a verla.
-      if (error instanceof inscripcionesRepo.InscripcionDuplicada) throw inscripcionDuplicada(origen);
+      // Segunda defensa de la regla 4: el índice único de la base responde con el mismo mensaje.
+      if (error instanceof inscripcionesRepo.InscripcionDuplicada) {
+        throw new AppError(MENSAJE_DUPLICADA, 409, 'INSCRIPCION_DUPLICADA');
+      }
       throw error;
     }
   }
 
-  // Una inscripción ajena responde 404, igual que una inexistente, para no revelar que existe.
-  async function cancelar(usuario, inscripcionId) {
-    if (!usuario || !puede(usuario.rol, 'inscripciones:cancelar')) throw sinPermiso();
-    if (!esIdValido(inscripcionId)) throw inscripcionNoEncontrada();
-
-    const inscripcion = await inscripcionesRepo.buscarPorId(pool, inscripcionId);
-    if (!inscripcion || !puedeSobre(usuario, 'inscripciones:cancelar', inscripcion)) {
-      throw inscripcionNoEncontrada();
-    }
-    if (inscripcion.estado !== 'activa') throw inscripcionYaCancelada();
-
-    // El repositorio devuelve null si otra petición la canceló entre la lectura y este paso.
-    const cancelada = await inscripcionesRepo.cancelar(pool, {
-      id: inscripcionId,
-      cancelada_por_id: usuario.id,
-    });
-    if (!cancelada) throw inscripcionYaCancelada();
-    return cancelada;
-  }
-
-  return { inscribirse, cancelar };
+  return { inscribirse };
 }
 
 module.exports = { crearServicioInscripciones };
