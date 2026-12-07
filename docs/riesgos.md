@@ -30,6 +30,27 @@ aporta evidencia de que la base rechaza las reservas duplicadas.
 permita la extensión `btree_gist`); el error de la base debe traducirse a un mensaje comprensible;
 la migración es más compleja de explicar.
 
+### Parte de cupos de eventos
+
+**Problema.** Si dos personas piden el último cupo a la vez, ambas cuentan "19 de 20" y las dos
+entran. Si una persona envía dos veces la misma inscripción, las dos peticiones ven que no tiene
+ninguna activa.
+
+**Decisión.** El servicio `inscribirse` bloquea la fila del evento con `SELECT ... FOR UPDATE` antes
+de contar los cupos, así que una segunda inscripción al mismo evento espera, vuelve a contar y se
+rechaza (regla 3). Para la regla 4, la comprobación previa da el mensaje claro y el índice único
+parcial `inscripciones_activa_unica` es la garantía; su error `23505` se responde con el mismo
+mensaje. La [decisión 0015](./decisiones/0015-concurrencia-de-cupos.md) compara las alternativas y la
+[prueba de concurrencia](../backend/tests/integration/inscripciones-concurrencia.test.js) lanza
+inscripciones simultáneas en conexiones distintas: entra una sola y falla si se quita el bloqueo.
+
+**Beneficio.** Ni el cupo ni la inscripción única se pueden superar con peticiones simultáneas, aun
+con varias instancias del servidor, y sin extensiones ni columnas nuevas.
+
+**Costos y limitaciones.** Las inscripciones a un mismo evento se atienden de una en una mientras
+dura la transacción; toda operación futura que cambie las inscripciones activas debe bloquear
+también el evento.
+
 ## Notas de los demás riesgos
 
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
