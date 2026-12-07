@@ -66,7 +66,9 @@ siempre crea el rol `paciente`, deja la cuenta activa y establece `debe_cambiar_
 
 - **429 — límite de intentos**
 
-  Se permiten cinco intentos por dirección IP en quince minutos. Al superar el límite:
+  Se permiten diez intentos fallidos por dirección IP en quince minutos. Las respuestas 400 por
+  datos inválidos y 409 por cuenta existente cuentan como fallidas; las respuestas exitosas 201 no
+  consumen el límite. La respuesta 429 incluye `Retry-After` en segundos:
 
   ```json
   {
@@ -76,6 +78,10 @@ siempre crea el rol `paciente`, deja la cuenta activa y establece `debe_cambiar_
     }
   }
   ```
+
+  El límite reduce la velocidad de enumeración de cuentas: tanto los datos inválidos como una cuenta
+  existente consumen un intento. No impide que una IP cree muchas cuentas válidas; el riesgo
+  residual y sus mitigaciones se describen en [riesgos](./riesgos.md).
 
 La restricción única de la base de datos protege documento y correo, incluso cuando dos peticiones
 intentan registrar los mismos datos simultáneamente.
