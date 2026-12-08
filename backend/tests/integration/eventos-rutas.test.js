@@ -1,4 +1,4 @@
-/* Prueba de interacción de GET /api/eventos y GET /api/eventos/:id con la base real
+/* Prueba de interacción de las rutas de eventos (GET y POST) con la base real
    (ruta → servicio → repositorios → PostgreSQL). Los casos de negocio están en tests/unit.
    La aplicación usa el pool directamente, así que los datos se confirman de verdad:
    cada ejecución usa documentos únicos y borra lo que creó al terminar.
@@ -20,7 +20,7 @@ jest.setTimeout(30000);
 
 const config = { nodeEnv: 'test', trustProxyHops: 0, jwtSecret: 'secreto-ficticio-para-pruebas-de-eventos' };
 
-describeConBase('GET /api/eventos con la base real', () => {
+describeConBase('Rutas de eventos con la base real', () => {
   const prefijo = `6${crypto.randomInt(10 ** 8).toString().padStart(8, '0')}`;
   const usuarioIds = [];
   const eventoIds = [];
@@ -120,6 +120,42 @@ describeConBase('GET /api/eventos con la base real', () => {
 
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.evento).toMatchObject({ id: eventoId, cupos: 2, cupos_ocupados: 1, cupos_restantes: 1 });
+  });
+
+  test('el administrador crea un evento y luego aparece con todos sus cupos libres', async () => {
+    const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+    const creacion = await request(app)
+      .post('/api/eventos')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ nombre: `Charla ${prefijo}`, fecha_hora: '2099-05-04T09:30', cupos: '15', creado_por_id: pacienteId });
+
+    expect(creacion.status).toBe(201);
+    const { evento } = creacion.body;
+    eventoIds.push(evento.id);
+    expect(evento).toMatchObject({
+      nombre: `Charla ${prefijo}`,
+      fecha_hora: '2099-05-04T14:30:00.000Z',
+      cupos: 15,
+      estado: 'activo',
+      creado_por_id: adminId,
+    });
+
+    const detalle = await get(`/api/eventos/${evento.id}`);
+    expect(detalle.body.evento).toMatchObject({ cupos_ocupados: 0, cupos_restantes: 15 });
+  });
+
+  test('un paciente no puede crear eventos y no se guarda nada', async () => {
+    const nombre = `Prohibido ${prefijo}`;
+
+    const respuesta = await request(app)
+      .post('/api/eventos')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nombre, fecha_hora: '2099-05-04T09:30', cupos: 15 });
+
+    expect(respuesta.status).toBe(403);
+    const { rows } = await pool.query('SELECT id FROM eventos WHERE nombre = $1', [nombre]);
+    expect(rows).toEqual([]);
   });
 
   test('un evento que no existe responde 404', async () => {

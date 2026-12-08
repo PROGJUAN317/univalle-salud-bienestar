@@ -94,4 +94,4 @@ function crearServicioEventos({
   return { crearEvento, listarEventos, obtenerEvento };
 }
 
-module.exports = { crearServicioEventos };
+module.exports = { crearServicioEventos, MENSAJES };
