@@ -67,12 +67,29 @@ describe("límite de intentos en los formularios", () => {
 
     expect(boton.hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("alert").textContent).toBe("Espera antes de intentarlo de nuevo.");
-    expect(screen.getByRole("status").textContent).toBe("Podrás intentarlo de nuevo en 2 segundos.");
+    expect(screen.getByRole("status").textContent).toBe("Por seguridad, espera antes de intentar de nuevo.");
+    expect(
+      screen
+        .getByText("Podrás intentarlo de nuevo en 2 segundos.")
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
 
     await avanzarMilisegundos(1000);
-    expect(screen.getByRole("status").textContent).toBe("Podrás intentarlo de nuevo en 1 segundos.");
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Por seguridad, espera antes de intentar de nuevo.",
+    );
+
+    expect(
+      screen
+        .getByText("Podrás intentarlo de nuevo en 1 segundos.")
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
+
     await avanzarMilisegundos(1000);
+
     expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/Podrás intentarlo de nuevo en/)).toBeNull();
     expect(boton.hasAttribute("disabled")).toBe(false);
   });
 
@@ -90,12 +107,29 @@ describe("límite de intentos en los formularios", () => {
 
     expect(boton.hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("alert").textContent).toBe("Espera antes de intentarlo de nuevo.");
-    expect(screen.getByRole("status").textContent).toBe("Podrás intentarlo de nuevo en 2 segundos.");
+    expect(screen.getByRole("status").textContent).toBe("Por seguridad, espera antes de intentar de nuevo.");
+    expect(
+      screen
+        .getByText("Podrás intentarlo de nuevo en 2 segundos.")
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
 
     await avanzarMilisegundos(1000);
-    expect(screen.getByRole("status").textContent).toBe("Podrás intentarlo de nuevo en 1 segundos.");
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Por seguridad, espera antes de intentar de nuevo.",
+    );
+
+    expect(
+      screen
+        .getByText("Podrás intentarlo de nuevo en 1 segundos.")
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
+
     await avanzarMilisegundos(1000);
+
     expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/Podrás intentarlo de nuevo en/)).toBeNull();
     expect(boton.hasAttribute("disabled")).toBe(false);
   });
 });

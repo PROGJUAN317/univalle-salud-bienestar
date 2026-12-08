@@ -158,7 +158,16 @@ export default function Register({ onBack, onDone }: Props) {
               <p className="error-note" role="alert">{general}</p>
             )
           )}
-          {reintentarEn > 0 && <p role="status">Podrás intentarlo de nuevo en {reintentarEn} segundos.</p>}
+          {reintentarEn > 0 && (
+            <div>
+              <p role="status">
+                Por seguridad, espera antes de intentar de nuevo.
+              </p>
+              <p aria-hidden="true">
+                Podrás intentarlo de nuevo en {reintentarEn} segundos.
+              </p>
+           </div>
+          )}
           <div className="form-actions"><button type="button" className="btn secondary" onClick={onBack}>Cancelar</button><button className="btn primary" disabled={enviando || reintentarEn > 0}>{enviando ? "Creando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Crear mi cuenta <Icon name="arrow" /></>}</button></div>
         </form>
       </section>

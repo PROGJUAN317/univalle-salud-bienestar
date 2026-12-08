@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Children, cloneElement, isValidElement,useEffect, useId, useRef } from "react";
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -35,16 +36,157 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function Field({ label, help, error, children }: { label: string; help?: string; error?: string; children: ReactNode }) {
-  return <label className="field"><span>{label}</span>{children}{error ? <small className="error-text" role="alert">{error}</small> : help && <small>{help}</small>}</label>;
+export function Field({
+  label,
+  help,
+  error,
+  children,
+}: {
+  label: string;
+  help?: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  const fieldId = useId();
+  const messageId = error
+    ? `${fieldId}-error`
+    : help
+      ? `${fieldId}-help`
+      : undefined;
+
+  const describedChildren = Children.map(children, (child) => {
+    if (!isValidElement<HTMLAttributes<HTMLElement>>(child)) {
+      return child;
+    }
+
+    const existingDescription = child.props["aria-describedby"];
+    const describedBy = [existingDescription, messageId]
+      .filter(Boolean)
+      .join(" ");
+
+    return cloneElement(child, {
+      "aria-describedby": describedBy || undefined,
+      "aria-invalid": error ? true : child.props["aria-invalid"],
+    });
+  });
+
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {describedChildren}
+      {error ? (
+        <small id={messageId} className="error-text" role="alert">
+          {error}
+        </small>
+      ) : help ? (
+        <small id={messageId}>{help}</small>
+      ) : null}
+    </label>
+  );
 }
 
 export function PageTitle({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
   return <div className="page-title"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div>{action}</div>;
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return <div className="modal-backdrop" role="presentation"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-head"><h2 id="modal-title">{title}</h2><button className="icon-button" aria-label="Cerrar" onClick={onClose}><Icon name="close" /></button></div>{children}</section></div>;
+const SELECTOR_FOCOS =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+
+export function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const focoAnterior =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const primerControl =
+      dialog.querySelector<HTMLElement>(SELECTOR_FOCOS);
+
+    (primerControl ?? dialog).focus();
+
+    return () => {
+      if (focoAnterior?.isConnected) focoAnterior.focus();
+    };
+  }, []);
+
+  function manejarTeclado(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const controles = Array.from(
+      dialog.querySelectorAll<HTMLElement>(SELECTOR_FOCOS),
+    ).filter(
+      (control) =>
+        control.tabIndex >= 0 &&
+        !control.closest('[hidden], [aria-hidden="true"]'),
+    );
+
+    if (controles.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+
+    const primero = controles[0];
+    const ultimo = controles[controles.length - 1];
+    const focoActual = document.activeElement;
+
+    if (event.shiftKey && focoActual === primero) {
+      event.preventDefault();
+      ultimo.focus();
+    } else if (!event.shiftKey && focoActual === ultimo) {
+      event.preventDefault();
+      primero.focus();
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        ref={dialogRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        tabIndex={-1}
+        onKeyDown={manejarTeclado}
+      >
+        <div className="modal-head">
+          <h2 id="modal-title">{title}</h2>
+          <button
+            className="icon-button"
+            aria-label="Cerrar"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
 }
 
 export function EstadoCarga({ mensaje = "Cargando…" }: { mensaje?: string }) {
