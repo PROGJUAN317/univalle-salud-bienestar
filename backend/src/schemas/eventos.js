@@ -20,4 +20,12 @@ const crearEventoSchema = z.object({
   cupos: z.preprocess(cuposDesdeTexto, z.number({ error: MENSAJES.cupos })),
 });
 
-module.exports = { eventoIdSchema, crearEventoSchema };
+// titular_id es opcional y se pasa sin revisar a resolverTitular, que lo valida con sus
+// propios mensajes (400 TITULAR_INVALIDO, 403 TITULAR_NO_PERMITIDO). Aquí solo se exige
+// que el cuerpo sea un objeto; los demás campos (usuario_id, origen…) se descartan.
+const inscribirseSchema = z.object(
+  { titular_id: z.unknown().optional() },
+  { error: 'El cuerpo de la petición debe ser un objeto.' }
+);
+
+module.exports = { eventoIdSchema, crearEventoSchema, inscribirseSchema };
