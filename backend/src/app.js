@@ -5,8 +5,10 @@ const rateLimit = require('express-rate-limit');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const profesionalesRouter = require('./routes/profesionales');
+const eventosRouter = require('./routes/eventos');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
+const { crearServicioEventos } = require('./services/eventos');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
 const LIMITES_LOGIN_POR_DEFECTO = {
@@ -22,6 +24,7 @@ function createApp({
   authRateLimits = {},
   usuariosRepository = crearRepositorioUsuarios(db),
   servicioProfesionales = crearServicioProfesionales({ db }),
+  servicioEventos = crearServicioEventos({ db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -82,6 +85,13 @@ function createApp({
     config,
     logger,
     servicioProfesionales,
+  }));
+
+  app.use('/api/eventos', eventosRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioEventos,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.
