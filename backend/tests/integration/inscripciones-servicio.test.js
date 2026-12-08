@@ -90,4 +90,49 @@ describeConBase('Servicio de inscripciones con la base real', () => {
     const { rows } = await pool.query('SELECT usuario_id FROM inscripciones WHERE evento_id = $1', [eventoId]);
     expect(rows).toEqual([{ usuario_id: anaId }]);
   });
+
+  test('cancelar conserva la fila, libera el cupo y permite volver a inscribirse', async () => {
+    const eventoId = await crearEvento(1);
+    const anaId = await crearUsuario('paciente');
+    const luisId = await crearUsuario('paciente');
+
+    const deAna = await inscribir(eventoId, anaId);
+    const cancelada = await servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId });
+    expect(cancelada).toMatchObject({ id: deAna.id, estado: 'cancelada', cancelada_por_id: anaId });
+    expect(cancelada.cancelada_en).toBeInstanceOf(Date);
+
+    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId }))
+      .rejects.toMatchObject({ codigo: 'INSCRIPCION_YA_CANCELADA' });
+
+    // El cupo quedó libre para otra persona; luego Luis cancela y Ana vuelve a inscribirse.
+    const deLuis = await inscribir(eventoId, luisId);
+    await servicio.cancelarInscripcion({ inscripcionId: deLuis.id, canceladaPorId: luisId });
+    await expect(inscribir(eventoId, anaId)).resolves.toMatchObject({ estado: 'activa' });
+
+    const { rows } = await pool.query(
+      'SELECT usuario_id, estado FROM inscripciones WHERE evento_id = $1 ORDER BY creada_en, id',
+      [eventoId]
+    );
+    expect(rows).toEqual([
+      { usuario_id: anaId, estado: 'cancelada' },
+      { usuario_id: luisId, estado: 'cancelada' },
+      { usuario_id: anaId, estado: 'activa' },
+    ]);
+  });
+
+  test('con el evento cancelado, la inscripción no se modifica', async () => {
+    const eventoId = await crearEvento(5);
+    const anaId = await crearUsuario('paciente');
+    const deAna = await inscribir(eventoId, anaId);
+    await pool.query(`UPDATE eventos SET estado = 'cancelado' WHERE id = $1`, [eventoId]);
+
+    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId }))
+      .rejects.toMatchObject({ status: 409, message: 'Este evento fue cancelado.' });
+
+    const { rows } = await pool.query(
+      'SELECT estado, cancelada_por_id, cancelada_en FROM inscripciones WHERE id = $1',
+      [deAna.id]
+    );
+    expect(rows).toEqual([{ estado: 'activa', cancelada_por_id: null, cancelada_en: null }]);
+  });
 });

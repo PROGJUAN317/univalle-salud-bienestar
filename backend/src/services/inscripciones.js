@@ -7,6 +7,7 @@ const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
 
 const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
+const MENSAJE_YA_CANCELADA = 'Esta inscripción ya fue cancelada.';
 
 // Los repositorios se reciben como dependencias para poder simularlos en las pruebas unitarias.
 function crearServicioInscripciones({
@@ -75,7 +76,37 @@ function crearServicioInscripciones({
     }
   }
 
-  return { inscribirse };
+  // Recibe ya resuelto quién cancela: que la inscripción sea suya o que sea administrador
+  // se comprueba en la ruta, antes de llamar aquí. No borra la fila: la marca como cancelada.
+  async function cancelarInscripcion({ inscripcionId, canceladaPorId }) {
+    return ejecutarEnTransaccion(pool, async (client) => {
+      const inscripcion = await inscripciones.buscarPorId(client, inscripcionId);
+      if (!inscripcion) {
+        throw new AppError('La inscripción no existe.', 404, 'INSCRIPCION_NO_ENCONTRADA');
+      }
+      if (inscripcion.estado === 'cancelada') {
+        throw new AppError(MENSAJE_YA_CANCELADA, 409, 'INSCRIPCION_YA_CANCELADA');
+      }
+
+      // Cancelar libera un cupo, así que bloquea el evento igual que inscribirse (decisión 0015).
+      const evento = await eventos.bloquearPorId(client, inscripcion.evento_id);
+      // Decisión 2: con el evento cancelado, la inscripción se conserva tal cual.
+      if (evento.estado === 'cancelado') {
+        throw new AppError('Este evento fue cancelado.', 409, 'EVENTO_NO_DISPONIBLE');
+      }
+
+      // El repositorio solo cancela si sigue activa: null significa que otra petición
+      // la canceló mientras esta esperaba el bloqueo.
+      const cancelada = await inscripciones.cancelar(client, {
+        id: inscripcionId,
+        cancelada_por_id: canceladaPorId,
+      });
+      if (!cancelada) throw new AppError(MENSAJE_YA_CANCELADA, 409, 'INSCRIPCION_YA_CANCELADA');
+      return cancelada;
+    });
+  }
+
+  return { inscribirse, cancelarInscripcion };
 }
 
 module.exports = { crearServicioInscripciones };
