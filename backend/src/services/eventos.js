@@ -1,5 +1,6 @@
 const { AppError } = require('../middlewares/errors');
 const eventosRepo = require('../repositories/eventos');
+const inscripcionesRepo = require('../repositories/inscripciones');
 
 // Fecha y hora obligatorias; la zona (Z o ±HH:MM) es opcional.
 const FORMATO_FECHA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
@@ -26,8 +27,41 @@ function interpretarFechaHora(valor) {
   return Number.isNaN(fecha.getTime()) ? null : fecha;
 }
 
-// El repositorio se recibe como dependencia para poder simularlo en las pruebas unitarias.
-function crearServicioEventos({ db, eventos = eventosRepo, ahora = () => new Date() }) {
+// Lo que ve cualquier persona con sesión: sin quién creó el evento ni cuándo.
+// cupos_restantes nunca es negativo, aunque la base tuviera más inscripciones que cupos.
+function aPublico(evento, cuposOcupados) {
+  return {
+    id: evento.id,
+    nombre: evento.nombre,
+    descripcion: evento.descripcion,
+    fecha_hora: evento.fecha_hora,
+    cupos: evento.cupos,
+    estado: evento.estado,
+    cupos_ocupados: cuposOcupados,
+    cupos_restantes: Math.max(evento.cupos - cuposOcupados, 0),
+  };
+}
+
+// Los repositorios se reciben como dependencias para poder simularlos en las pruebas unitarias.
+function crearServicioEventos({
+  db,
+  eventos = eventosRepo,
+  inscripciones = inscripcionesRepo,
+  ahora = () => new Date(),
+}) {
+  // Incluye los eventos cancelados con su estado, para que la interfaz los marque.
+  async function listarEventos() {
+    const lista = await eventos.listar(db);
+    return lista.map((evento) => aPublico(evento, evento.cupos_ocupados));
+  }
+
+  async function obtenerEvento(id) {
+    const evento = await eventos.buscarPorId(db, id);
+    if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
+    const ocupados = await inscripciones.contarActivasPorEvento(db, id);
+    return aPublico(evento, ocupados);
+  }
+
   // Recibe ya resuelto quién crea el evento: que sea administrador se comprueba en la ruta.
   async function crearEvento({ nombre, descripcion, fecha_hora, cupos, creadoPorId }) {
     const nombreLimpio = typeof nombre === 'string' ? nombre.trim() : '';
@@ -57,7 +91,7 @@ function crearServicioEventos({ db, eventos = eventosRepo, ahora = () => new Dat
     });
   }
 
-  return { crearEvento };
+  return { crearEvento, listarEventos, obtenerEvento };
 }
 
 module.exports = { crearServicioEventos };

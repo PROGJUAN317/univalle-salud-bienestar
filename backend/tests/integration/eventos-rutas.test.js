@@ -1,0 +1,131 @@
+/* Prueba de interacción de GET /api/eventos y GET /api/eventos/:id con la base real
+   (ruta → servicio → repositorios → PostgreSQL). Los casos de negocio están en tests/unit.
+   La aplicación usa el pool directamente, así que los datos se confirman de verdad:
+   cada ejecución usa documentos únicos y borra lo que creó al terminar.
+   Requiere que `npm run migrate` haya creado el esquema de prueba. */
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const { Pool } = require('pg');
+const request = require('supertest');
+const { createApp } = require('../../src/app');
+const { env } = require('../../src/config/env');
+
+const hayBase = Boolean(env.databaseUrl);
+if (!hayBase && process.env.CI) {
+  throw new Error('En CI debe existir DATABASE_URL para las pruebas de rutas de eventos.');
+}
+const describeConBase = hayBase ? describe : describe.skip;
+
+jest.setTimeout(30000);
+
+const config = { nodeEnv: 'test', trustProxyHops: 0, jwtSecret: 'secreto-ficticio-para-pruebas-de-eventos' };
+
+describeConBase('GET /api/eventos con la base real', () => {
+  const prefijo = `6${crypto.randomInt(10 ** 8).toString().padStart(8, '0')}`;
+  const usuarioIds = [];
+  const eventoIds = [];
+  let siguienteUsuario = 0;
+  let pool;
+  let app;
+  let token;
+  let adminId;
+  let pacienteId;
+
+  async function crearUsuario(rol) {
+    const numero = `${prefijo}${String(siguienteUsuario++).padStart(3, '0')}`;
+    const { rows } = await pool.query(
+      `INSERT INTO usuarios (
+         tipo_documento, numero_documento, nombre_completo, fecha_nacimiento,
+         correo, contrasena_hash, rol, vinculo
+       ) VALUES ('CC', $1, 'Persona Prueba', '1990-01-01', $2, 'hash-de-prueba', $3, 'estudiante')
+       RETURNING id`,
+      [numero, `eventos.${numero}@example.test`, rol]
+    );
+    usuarioIds.push(rows[0].id);
+    return rows[0].id;
+  }
+
+  async function crearEvento({ cupos, estado = 'activo' }) {
+    const { rows } = await pool.query(
+      `INSERT INTO eventos (nombre, fecha_hora, cupos, estado, creado_por_id)
+       VALUES ('Taller de prueba', '2099-01-01T10:00:00-05:00', $1, $2, $3) RETURNING id`,
+      [cupos, estado, adminId]
+    );
+    eventoIds.push(rows[0].id);
+    return rows[0].id;
+  }
+
+  async function inscribir(eventoId, usuarioId, estado = 'activa') {
+    const cancelada = estado === 'cancelada';
+    await pool.query(
+      `INSERT INTO inscripciones (
+         evento_id, usuario_id, estado, origen, inscrita_por_id, cancelada_por_id, cancelada_en
+       ) VALUES ($1, $2, $3, 'autogestion', $2, $4, $5)`,
+      [eventoId, usuarioId, estado, cancelada ? usuarioId : null, cancelada ? new Date() : null]
+    );
+  }
+
+  function get(ruta) {
+    return request(app).get(ruta).set('Authorization', `Bearer ${token}`);
+  }
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: env.databaseUrl });
+    app = createApp({ db: pool, config, logger: { info: jest.fn(), error: jest.fn() } });
+    adminId = await crearUsuario('administrador');
+    pacienteId = await crearUsuario('paciente');
+    token = jwt.sign({ sub: String(pacienteId) }, config.jwtSecret, { algorithm: 'HS256' });
+  });
+
+  afterAll(async () => {
+    if (eventoIds.length) {
+      await pool.query('DELETE FROM inscripciones WHERE evento_id = ANY($1)', [eventoIds]);
+      await pool.query('DELETE FROM eventos WHERE id = ANY($1)', [eventoIds]);
+    }
+    if (usuarioIds.length) {
+      await pool.query('DELETE FROM usuarios WHERE id = ANY($1)', [usuarioIds]);
+    }
+    await pool.end();
+  });
+
+  test('la lista cuenta solo las inscripciones activas y muestra los cancelados con su estado', async () => {
+    const tallerId = await crearEvento({ cupos: 3 });
+    const canceladoId = await crearEvento({ cupos: 10, estado: 'cancelado' });
+    const otroId = await crearUsuario('paciente');
+    await inscribir(tallerId, pacienteId);
+    await inscribir(tallerId, otroId, 'cancelada');
+
+    const respuesta = await get('/api/eventos');
+
+    expect(respuesta.status).toBe(200);
+    const porId = Object.fromEntries(respuesta.body.eventos.map((evento) => [evento.id, evento]));
+    expect(porId[tallerId]).toEqual({
+      id: tallerId,
+      nombre: 'Taller de prueba',
+      descripcion: null,
+      fecha_hora: '2099-01-01T15:00:00.000Z',
+      cupos: 3,
+      estado: 'activo',
+      cupos_ocupados: 1,
+      cupos_restantes: 2,
+    });
+    expect(porId[canceladoId]).toMatchObject({ estado: 'cancelado', cupos_ocupados: 0, cupos_restantes: 10 });
+  });
+
+  test('el detalle de un evento trae los mismos cupos que la lista', async () => {
+    const eventoId = await crearEvento({ cupos: 2 });
+    await inscribir(eventoId, pacienteId);
+
+    const respuesta = await get(`/api/eventos/${eventoId}`);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.evento).toMatchObject({ id: eventoId, cupos: 2, cupos_ocupados: 1, cupos_restantes: 1 });
+  });
+
+  test('un evento que no existe responde 404', async () => {
+    const respuesta = await get('/api/eventos/999999999');
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body.error).toEqual({ codigo: 'EVENTO_NO_ENCONTRADO', mensaje: 'El evento no existe.' });
+  });
+});
