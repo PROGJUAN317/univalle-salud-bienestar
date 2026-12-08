@@ -46,3 +46,56 @@ export function PageTitle({ eyebrow, title, description, action }: { eyebrow: st
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <div className="modal-backdrop" role="presentation"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-head"><h2 id="modal-title">{title}</h2><button className="icon-button" aria-label="Cerrar" onClick={onClose}><Icon name="close" /></button></div>{children}</section></div>;
 }
+
+export function EstadoCarga({ mensaje = "Cargando…" }: { mensaje?: string }) {
+  return (
+    <div className="estado-carga" role="status" aria-busy="true">
+      {mensaje}
+    </div>
+  );
+}
+
+export function EstadoVacio({
+  titulo,
+  mensaje,
+  compacto = false,
+  children,
+}: {
+  titulo?: string;
+  mensaje: string;
+  compacto?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={compacto ? "empty-inline" : "empty-state"}>
+      {children}
+      {titulo && <h3>{titulo}</h3>}
+      <p>{mensaje}</p>
+    </div>
+  );
+}
+
+export function EstadoError({
+  mensaje,
+  onReintentar,
+}: {
+  mensaje: string;
+  onReintentar: () => void;
+}) {
+  return (
+    <div className="error-state" role="alert">
+      <p>{mensaje}</p>
+      <button className="btn secondary" type="button" onClick={onReintentar}>
+        Reintentar
+      </button>
+    </div>
+  );
+}
+
+export function EstadoSesionTerminada() {
+  return (
+    <div className="session-ended" role="alert">
+      <p>Tu sesión terminó. Ingresa de nuevo.</p>
+    </div>
+  );
+}

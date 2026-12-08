@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Field, Icon, Logo } from "@/components/ui";
+import { EstadoError, Field, Icon, Logo } from "@/components/ui";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { fechaActualBogota, validarRegistro } from "@/lib/validadores";
@@ -23,6 +23,7 @@ export default function Register({ onBack, onDone }: Props) {
   const [f, setF] = useState(VACIO);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState("");
+  const [generalReintentable, setGeneralReintentable] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [reintentarEn, setReintentarEn] = useState(0);
   const set = (campo: keyof typeof VACIO) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [campo]: e.target.value }));
@@ -44,6 +45,7 @@ export default function Register({ onBack, onDone }: Props) {
     e.preventDefault();
     if (enviando || reintentarEn > 0) return;
     setGeneral("");
+    setGeneralReintentable(false);
     const locales: Record<string, string> = validarRegistro({
       tipo_documento: f.tipo_documento,
       numero_documento: f.numero_documento,
@@ -78,20 +80,35 @@ export default function Register({ onBack, onDone }: Props) {
       if (err instanceof ApiError) {
         if (err.status === 400 && err.detalles.length) {
           const porCampo: Record<string, string> = {};
-          for (const detalle of err.detalles) porCampo[detalle.campo] ??= detalle.mensaje;
+
+          for (const detalle of err.detalles) {
+            porCampo[detalle.campo] ??= detalle.mensaje;
+          }
+
           setErrores(porCampo);
           setGeneral("");
+          setGeneralReintentable(false);
           enfocarPrimerError(porCampo);
         } else {
           setErrores({});
           setGeneral(err.message);
-          if (err.status === 429) setReintentarEn(err.reintentarEn ?? 0);
+
+          const reintentable =
+            err.status === 0 || (err.status >= 500 && err.status < 600);
+
+          setGeneralReintentable(reintentable);
+
+          if (err.status === 429) {
+            setReintentarEn(err.reintentarEn ?? 0);
+         }
         }
       } else {
         setGeneral("Ocurrió un error inesperado. Intenta de nuevo.");
+        setGeneralReintentable(false);
       }
+
       setEnviando(false);
-    }
+   }
   }
 
   return (
@@ -130,7 +147,17 @@ export default function Register({ onBack, onDone }: Props) {
               <input name="contrasena2" aria-invalid={Boolean(errores.contrasena2)} required type="password" value={f.contrasena2} onChange={set("contrasena2")} autoComplete="new-password" placeholder="Escríbela de nuevo" />
             </Field>
           </div>
-          {general && <p className="error-note" role="alert">{general}</p>}
+        
+          {general && (
+            generalReintentable ? (
+              <EstadoError
+                mensaje={general}
+                onReintentar={() => formulario.current?.requestSubmit()}
+              />
+            ) : (
+              <p className="error-note" role="alert">{general}</p>
+            )
+          )}
           {reintentarEn > 0 && <p role="status">Podrás intentarlo de nuevo en {reintentarEn} segundos.</p>}
           <div className="form-actions"><button type="button" className="btn secondary" onClick={onBack}>Cancelar</button><button className="btn primary" disabled={enviando || reintentarEn > 0}>{enviando ? "Creando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Crear mi cuenta <Icon name="arrow" /></>}</button></div>
         </form>
