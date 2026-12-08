@@ -20,6 +20,20 @@ async function buscarPorId(db, id) {
   return rows[0] || null;
 }
 
+// Igual que buscarPorId, pero bloquea la fila hasta que termine la transacción. Así dos
+// inscripciones simultáneas no pueden contar los mismos cupos libres (regla 3).
+// Solo tiene efecto dentro de una transacción.
+async function bloquearPorId(db, id) {
+  const { rows } = await db.query(
+    `SELECT id, nombre, descripcion, fecha_hora, cupos, estado, creado_por_id, creado_en
+     FROM eventos
+     WHERE id = $1
+     FOR UPDATE`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
 // Cuenta las inscripciones activas en la misma consulta. COUNT devuelve BIGINT, que pg
 // entrega como texto; se convierte a entero porque la regla de cupos exige un número.
 async function listar(db) {
@@ -34,4 +48,4 @@ async function listar(db) {
   return rows;
 }
 
-module.exports = { crear, buscarPorId, listar };
+module.exports = { crear, buscarPorId, bloquearPorId, listar };
