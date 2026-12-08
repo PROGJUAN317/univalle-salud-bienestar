@@ -42,7 +42,8 @@ rechaza (regla 3). Para la regla 4, la comprobación previa da el mensaje claro 
 parcial `inscripciones_activa_unica` es la garantía; su error `23505` se responde con el mismo
 mensaje. La [decisión 0015](./decisiones/0015-concurrencia-de-cupos.md) compara las alternativas y la
 [prueba de concurrencia](../backend/tests/integration/inscripciones-concurrencia.test.js) lanza
-inscripciones simultáneas en conexiones distintas: entra una sola y falla si se quita el bloqueo.
+inscripciones simultáneas en conexiones distintas, con una espera que fuerza el cruce: entra una sola.
+Otra prueba de la misma suite quita el bloqueo y comprueba que entonces sí hay sobrecupo.
 
 **Beneficio.** Ni el cupo ni la inscripción única se pueden superar con peticiones simultáneas, aun
 con varias instancias del servidor, y sin extensiones ni columnas nuevas.
