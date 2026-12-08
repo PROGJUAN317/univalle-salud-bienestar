@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Field, Icon, Logo } from "@/components/ui";
+import { EstadoError, EstadoSesionTerminada, Field, Icon, Logo } from "@/components/ui";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { validarLogin } from "@/lib/validadores";
@@ -20,11 +20,12 @@ type Props = {
 };
 
 export default function Login({ onRegister, aviso, inicial }: Props) {
-  const { iniciarSesion } = useAuth();
+  const { iniciarSesion, sesionTerminada } = useAuth();
   const formulario = useRef<HTMLFormElement>(null);
   const [tipo, setTipo] = useState(inicial?.tipo_documento ?? "CC");
   const [numero, setNumero] = useState(inicial?.numero_documento ?? "");
   const [contrasena, setContrasena] = useState("");
+  const [errorReintentable, setErrorReintentable] = useState(false);
   const [error, setError] = useState("");
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
@@ -46,6 +47,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    setErrorReintentable(false);
     if (enviando || reintentarEn > 0) return;
     const locales = validarLogin({ tipo_documento: tipo, numero_documento: numero, contrasena });
     setErrores(locales);
@@ -57,22 +59,36 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
     try {
       await iniciarSesion(tipo, numero, contrasena);
       // Al quedar autenticado, App muestra la aplicación; no hay que navegar a mano.
-    } catch (err) {
+        } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 400 && err.detalles.length) {
           const porCampo: Record<string, string> = {};
-          for (const detalle of err.detalles) porCampo[detalle.campo] ??= detalle.mensaje;
+          for (const detalle of err.detalles) {
+            porCampo[detalle.campo] ??= detalle.mensaje;
+          }
+
           setErrores(porCampo);
           setError("");
+          setErrorReintentable(false);
           enfocarPrimerError(porCampo);
         } else {
           setErrores({});
           setError(err.message);
-          if (err.status === 429) setReintentarEn(err.reintentarEn ?? 0);
+
+          const reintentable =
+            err.status === 0 || (err.status >= 500 && err.status < 600);
+
+          setErrorReintentable(reintentable);
+
+          if (err.status === 429) {
+            setReintentarEn(err.reintentarEn ?? 0);
+          }
         }
       } else {
         setError("Ocurrió un error inesperado. Intenta de nuevo.");
+        setErrorReintentable(false);
       }
+
       setEnviando(false);
     }
   }
@@ -94,6 +110,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
           <p className="eyebrow">Bienvenido de nuevo</p>
           <h1>Inicia sesión</h1>
           <p className="muted">Ingresa tus datos para continuar.</p>
+          {sesionTerminada && <EstadoSesionTerminada />}
           {aviso && <p className="feedback-note" role="status" style={{ margin: "16px 0 0" }}>{aviso}</p>}
           <div className="form-grid">
             <Field label="Tipo de documento" error={errores.tipo_documento}>
@@ -109,7 +126,16 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
               <input name="contrasena" aria-invalid={Boolean(errores.contrasena)} required type="password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
             </Field>
           </div>
-          {error && <p className="error-note" role="alert">{error}</p>}
+          {error && (
+            errorReintentable ? (
+              <EstadoError
+                mensaje={error}
+                onReintentar={() => formulario.current?.requestSubmit()}
+              />
+            ) : (
+              <p className="error-note" role="alert">{error}</p>
+            )
+          )}
           {reintentarEn > 0 && <p role="status">Podrás intentarlo de nuevo en {reintentarEn} segundos.</p>}
           <button className="btn primary full" type="submit" disabled={enviando || reintentarEn > 0}>{enviando ? "Ingresando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Ingresar <Icon name="arrow" /></>}</button>
           <a className="help-contact" href="mailto:bienestar.tulua@correounivalle.edu.co">

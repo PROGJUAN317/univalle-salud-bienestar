@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import AppShell from "@/components/AppShell";
+import { EstadoCarga } from "@/components/ui";
 import type { Page, Role } from "@/lib/types";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -44,7 +45,13 @@ function Raiz() {
   const [vista, setVista] = useState<"login" | "registro">("login");
   const [tras, setTras] = useState<{ aviso: string; documento: { tipo_documento: string; numero_documento: string } } | null>(null);
 
-  if (estado === "cargando") return <main className="auth-page" aria-busy="true"><p className="muted" style={{ margin: "auto" }}>Cargando…</p></main>;
+  if (estado === "cargando") {
+    return (
+      <main className="auth-page auth-loading-page">
+        <EstadoCarga mensaje="Cargando…" />
+      </main>
+    );
+  }
   if (estado === "autenticado") return <Aplicacion />;
   if (vista === "registro") {
     return <Register onBack={() => setVista("login")} onDone={(aviso, documento) => { setTras({ aviso, documento }); setVista("login"); }} />;

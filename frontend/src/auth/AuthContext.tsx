@@ -16,6 +16,7 @@ type Estado = "cargando" | "anonimo" | "autenticado";
 
 type AuthValor = {
   estado: Estado;
+  sesionTerminada: boolean;
   /** Persona con sesión iniciada. Solo es null cuando estado !== "autenticado". */
   usuario: Usuario | null;
   /** Lanza ApiError si las credenciales son inválidas o hay límite de intentos. */
@@ -32,31 +33,43 @@ const AuthContext = createContext<AuthValor | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<Estado>(() => (sesion.leer() ? "cargando" : "anonimo"));
   const [usuario, setUsuario] = useState<Usuario | null>(null);
-
+  const [sesionTerminada, setSesionTerminada] = useState(false);
   const cerrarSesion = useCallback(() => {
     sesion.borrar();
     setUsuario(null);
     setEstado("anonimo");
+    setSesionTerminada(false);
+  }, []);
+
+  const manejarSesionExpirada = useCallback(() => {
+    sesion.borrar();
+    setUsuario(null);
+    setEstado("anonimo");
+    setSesionTerminada(true);
   }, []);
 
   const cargarPerfil = useCallback(async () => {
     const { usuario } = await api.get<{ usuario: Usuario }>("/auth/yo");
     setUsuario(usuario);
     setEstado("autenticado");
+    setSesionTerminada(false);
     return usuario;
   }, []);
 
   // Al abrir o recargar la página: si hay token guardado, se valida pidiendo el perfil.
   useEffect(() => {
     if (!sesion.leer()) return;
-    cargarPerfil().catch(cerrarSesion);
+
+    cargarPerfil().catch(() => {
+      if (sesion.leer()) cerrarSesion();
+    });
   }, [cargarPerfil, cerrarSesion]);
 
   // Si cualquier petición protegida recibe 401 de sesión vencida, se vuelve al login.
   useEffect(() => {
-    onSesionExpirada(cerrarSesion);
+    onSesionExpirada(manejarSesionExpirada);
     return () => onSesionExpirada(null);
-  }, [cerrarSesion]);
+  }, [manejarSesionExpirada]);
 
   const iniciarSesion: AuthValor["iniciarSesion"] = useCallback(async (tipo_documento, numero_documento, contrasena) => {
     const { token } = await api.post<{ token: string }>("/auth/login", { tipo_documento, numero_documento, contrasena });
@@ -64,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       return await cargarPerfil();
     } catch (error) {
-      cerrarSesion();
+      if (sesion.leer()) cerrarSesion();
       throw error;
     }
   }, [cargarPerfil, cerrarSesion]);
@@ -77,8 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refrescarPerfil = useCallback(async () => { await cargarPerfil(); }, [cargarPerfil]);
 
   const valor = useMemo(
-    () => ({ estado, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil }),
-    [estado, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil],
+    () => ({ estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil }),
+    [estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil],
   );
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }
