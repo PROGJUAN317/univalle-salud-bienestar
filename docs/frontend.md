@@ -84,3 +84,64 @@ Las respuestas de error siguen esta forma:
 
 `detalles` puede omitirse. `Retry-After` se interpreta únicamente para respuestas `429`; el cliente
 acepta el valor en segundos y la fecha HTTP estándar, convirtiendo esta última a segundos restantes.
+
+# Requisitos y comandos del frontend
+
+## Requisitos previos
+
+Para trabajar con el frontend se requiere:
+
+- Node.js versión 20 o superior (`>=20`).
+- npm, incluido con Node.js.
+
+## Instalación de dependencias
+
+Desde la carpeta `frontend`, ejecutar:
+
+```bash
+npm install
+```
+
+## Ejecución en desarrollo
+
+Para iniciar el servidor de desarrollo:
+
+```bash
+npm run dev
+```
+
+## Verificación de tipos
+
+Para comprobar los tipos de TypeScript:
+
+```bash
+npm run typecheck
+```
+
+## Ejecución de pruebas
+
+Para ejecutar las pruebas automatizadas con Vitest:
+
+```bash
+npm test
+```
+
+La prueba `src/recursos-locales.test.ts` comprueba que los archivos `src/index.css` e `index.html` no contengan referencias a direcciones HTTP o HTTPS externas. Esta verificación ayuda a prevenir la carga de recursos desde dominios externos.
+
+## Compilación para producción
+
+Para generar la versión de producción:
+
+```bash
+npm run build
+```
+
+---
+
+# Fuentes tipográficas
+
+El frontend utiliza las fuentes **Poppins** para los títulos y **Lato** para los textos.
+
+Ambas fuentes se incorporan mediante dependencias locales de Fontsource. Sus archivos se sirven desde el propio proyecto, sin depender de solicitudes a Google Fonts ni a otros dominios externos.
+
+Esta configuración permite mantener una identidad tipográfica consistente y facilita el cumplimiento de una política de seguridad de contenido (CSP) que permita recursos del mismo origen mediante `'self'`.
