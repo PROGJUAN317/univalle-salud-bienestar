@@ -5,7 +5,10 @@ function ScheduleGrid() {
   const [selected, setSelected] = useState(true);
   const [cancel, setCancel] = useState(false);
   const days = ["Lun 12", "Mar 13", "Mié 14", "Jue 15", "Vie 16", "Sáb 17"];
-  const hours = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
+  const hours = [
+    "10:00", "11:00", "12:00", "13:00", "14:00",
+    "15:00", "16:00", "17:00", "18:00", "19:00",
+  ];
   return (
     <>
       <PageTitle eyebrow="Agenda profesional" title="Cronograma semanal" description="Consulta y administra las citas asignadas." />
