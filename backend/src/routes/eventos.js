@@ -1,10 +1,17 @@
 const { Router } = require('express');
 const { crearProtegida } = require('../middlewares/protegida');
-const { eventoIdSchema, crearEventoSchema } = require('../schemas/eventos');
+const { eventoIdSchema, crearEventoSchema, inscribirseSchema } = require('../schemas/eventos');
+const { resolverTitular } = require('../services/permisos');
 
 // Las rutas no llevan lógica de negocio: validan la entrada, llaman al servicio y responden.
 // Los cupos cambian con cada inscripción, así que las respuestas no se guardan en caché.
-module.exports = function eventosRouter({ usuariosRepository, config, logger, servicioEventos }) {
+module.exports = function eventosRouter({
+  usuariosRepository,
+  config,
+  logger,
+  servicioEventos,
+  servicioInscripciones,
+}) {
   const router = Router();
   const protegida = crearProtegida({ usuariosRepository, config, logger });
 
@@ -24,6 +31,21 @@ module.exports = function eventosRouter({ usuariosRepository, config, logger, se
     const { id } = eventoIdSchema.parse(req.params);
     const evento = await servicioEventos.obtenerEvento(id);
     res.set('Cache-Control', 'no-store').json({ evento });
+  });
+
+  // El titular sale de resolverTitular, nunca directamente del cuerpo: sin titular_id es
+  // quien tiene la sesión, y solo el administrador puede inscribir a otra persona.
+  router.post('/:id/inscripciones', ...protegida('eventos:inscribirse'), async (req, res) => {
+    const { id } = eventoIdSchema.parse(req.params);
+    const { titular_id: titularSolicitado } = inscribirseSchema.parse(req.body ?? {});
+    const { titularId, origen } = resolverTitular(req.usuario, titularSolicitado);
+    const inscripcion = await servicioInscripciones.inscribirse({
+      eventoId: id,
+      titularId,
+      ejecutadaPorId: req.usuario.id,
+      origen,
+    });
+    res.set('Cache-Control', 'no-store').status(201).json({ inscripcion });
   });
 
   return router;

@@ -9,6 +9,7 @@ const eventosRouter = require('./routes/eventos');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearServicioEventos } = require('./services/eventos');
+const { crearServicioInscripciones } = require('./services/inscripciones');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
 const LIMITES_LOGIN_POR_DEFECTO = {
@@ -26,6 +27,7 @@ function createApp({
   usuariosRepository = crearRepositorioUsuarios(db),
   servicioProfesionales = crearServicioProfesionales({ db }),
   servicioEventos = crearServicioEventos({ db }),
+  servicioInscripciones = crearServicioInscripciones({ pool: db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -92,6 +94,7 @@ function createApp({
     config,
     logger,
     servicioEventos,
+    servicioInscripciones,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.
