@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
 import { Icon, Field, PageTitle, Modal } from "@/components/ui";
 
 function ScheduleGrid() {
@@ -11,6 +12,7 @@ function ScheduleGrid() {
   ];
   return (
     <>
+      <AvisoVistaPrevia />
       <PageTitle
         eyebrow="Agenda profesional"
         title="Cronograma semanal"
@@ -101,7 +103,7 @@ function ScheduleGrid() {
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Cerrar consulta"
+                aria-label="Cerrar detalles de la cita"
                 onClick={() => setSelected(false)}
               >
                 <Icon name="close" />

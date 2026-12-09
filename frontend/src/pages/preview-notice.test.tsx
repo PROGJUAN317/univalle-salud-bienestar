@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import Welcome from "./Welcome";
+import AdminPanel from "./admin/AdminPanel";
+import Professionals from "./admin/Professionals";
+import Appointments from "./citas/Appointments";
+import Representation from "./citas/Representation";
+import Schedule from "./citas/Schedule";
+import ScheduleGrid from "./citas/ScheduleGrid";
+import Events from "./eventos/Events";
+import Login from "./Login";
+import Register from "./Register";
+
+vi.mock("@/auth/AuthContext", () => ({
+  useUsuario: () => ({
+    nombre_completo: "Ana Prueba",
+    rol: "paciente",
+  }),
+  useAuth: () => ({
+    iniciarSesion: vi.fn(),
+    registrar: vi.fn(),
+    sesionTerminada: false,
+  }),
+}));
+
+afterEach(cleanup);
+
+const pantallasConDatosDeEjemplo = [
+  ["Inicio", () => <Welcome setPage={vi.fn()} />],
+  ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
+  ["Profesionales", () => <Professionals />],
+  ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
+  ["Agendar en representación", () => <Representation onContinue={vi.fn()} />],
+  ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
+  ["Cronograma semanal", () => <ScheduleGrid />],
+  ["Eventos", () => <Events />],
+  ["Gestión de eventos", () => <Events admin />],
+] as const;
+
+describe("aviso de vista previa", () => {
+  it.each(pantallasConDatosDeEjemplo)(
+    "%s indica que sus datos son de ejemplo",
+    (_nombre, crearPantalla) => {
+      render(crearPantalla());
+
+      expect(
+        screen.getByRole("note", { name: "Aviso de datos de ejemplo" }).textContent,
+      ).toBe("Vista previa con datos de ejemplo");
+    },
+  );
+
+  it.each(pantallasConDatosDeEjemplo)(
+    "%s no tiene violaciones graves de accesibilidad",
+    async (_nombre, crearPantalla) => {
+      const { container } = render(crearPantalla());
+      const resultado = await axe(container);
+
+      expect(
+        resultado.violations.filter(
+          ({ impact }) => impact === "serious" || impact === "critical",
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["Login", () => <Login onRegister={vi.fn()} />],
+    ["Registro", () => <Register onBack={vi.fn()} onDone={vi.fn()} />],
+  ])("%s no muestra el aviso de datos de ejemplo", (_nombre, crearPantalla) => {
+    render(crearPantalla());
+
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+  });
+
+  it("la confirmación de creación profesional no muestra una contraseña fija", () => {
+    render(<Professionals />);
+    fireEvent.click(screen.getByRole("button", { name: /Crear profesional/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar profesional" }));
+
+    expect(screen.getByRole("dialog", { name: "Profesional creado" })).toBeTruthy();
+    expect(screen.queryByText(/contraseña/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copiar contraseña" })).toBeNull();
+  });
+});
