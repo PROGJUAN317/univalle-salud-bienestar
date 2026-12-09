@@ -8,7 +8,7 @@
 | R1 | Dos personas reservan el mismo horario o el último cupo **al mismo tiempo** y ambas pasan la validación | Media | Alto | **1** |
 | R2 | La base (Neon) o el servicio (Render) están "dormidos" durante la sustentación y la primera petición tarda o falla | Alta | Medio | 2 |
 | R3 | Se filtran datos personales o credenciales en el repositorio, los registros o al entregar una contraseña temporal | Baja | Alto | 3 |
-| R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
+| R4 | Una inyección de scripts podría ejecutar código y leer el token JWT almacenado en el navegador | Media | Alto | 4 |
 | R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
 | R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
 | R7 | Un JWT anterior al cambio de contraseña permanece válido hasta expirar | Media | Alto | 7 |
@@ -56,7 +56,15 @@ también el evento.
 
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
 - **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`) y datos de ejemplo ficticios. La contraseña temporal de un profesional viaja una sola vez en la respuesta de creación con `Cache-Control: no-store`; el administrador debe entregarla por un canal seguro. No hay recuperación por correo; ver [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
-- **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
+- **R4:** el frontend React/Vite carga JavaScript externo desde el mismo origen. `script-src 'self'`,
+  sin `'unsafe-inline'` ni `'unsafe-eval'`, reduce la posibilidad de ejecutar JavaScript inyectado.
+  El token JWT se guarda en `sessionStorage` (no en `localStorage`) y se adjunta a las solicitudes
+  autenticadas; si un atacante logra ejecutar código en la página, la inyección puede leer ese
+  almacenamiento, aunque una CSP estricta bloquea buena parte de los vectores de ejecución.
+  `script-src-attr 'none'` impide manejadores HTML inline y está protegido por una prueba que lee
+  `Content-Security-Policy` de la respuesta HTTP. El pendiente sigue siendo endurecer `style-src`
+  y `font-src`: de momento conservan `'unsafe-inline'`, cdnjs y Google Fonts hasta retirar esos
+  recursos. Ver [ADR 0016](./decisiones/0016-csp-estricta-para-scripts.md).
 - **R5:** el registro distingue una cuenta existente (409) de una creación exitosa (201); diez respuestas fallidas por IP en quince minutos limitan la velocidad de enumeración. Los 400 y 409 cuentan; los éxitos 201 no.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.

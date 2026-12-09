@@ -23,6 +23,7 @@ function createApp({
   config,
   logger,
   authRateLimits = {},
+  frontendDistPath = path.resolve(__dirname, '../../frontend/dist'),
   usuariosRepository = crearRepositorioUsuarios(db),
   servicioProfesionales = crearServicioProfesionales({ db }),
   servicioEventos = crearServicioEventos({ db }),
@@ -37,12 +38,11 @@ function createApp({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          // DEUDA TÉCNICA: 'unsafe-inline' porque objetivos.html y contacto.html tienen scripts
-          // en línea. Al moverlos a js/, quitar esta excepción (ver docs/riesgos.md).
-          scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://code.jquery.com'],
+          scriptSrc: ["'self'"],
+          scriptSrcAttr: ["'none'"],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          imgSrc: ["'self'", 'data:', 'https://images.unsplash.com'],
+          imgSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
         },
       },
@@ -99,7 +99,7 @@ function createApp({
 
   // Aquí se registrarán las demás rutas de negocio.
   // El frontend (React + Vite) se compila a frontend/dist; en desarrollo se usa `npm run dev` en frontend/.
-  app.use(express.static(path.resolve(__dirname, '../../frontend/dist')));
+  app.use(express.static(frontendDistPath));
   app.use(notFound);
   app.use(errorHandler({ logger }));
   return app;
