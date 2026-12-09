@@ -23,6 +23,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     chat: <><path d="M21 12a8 8 0 0 1-9 8 9 9 0 0 1-4-.9L3 21l1.7-4.2A8 8 0 1 1 21 12Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></>,
     code: <><path d="m9 18-6-6 6-6M15 6l6 6-6 6M14 4l-4 16" /></>,
     trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -239,5 +240,28 @@ export function EstadoSesionTerminada() {
     <div className="session-ended" role="alert">
       <p>Tu sesión terminó. Ingresa de nuevo.</p>
     </div>
+  );
+}
+
+export function AvisoDependencia({
+  etiqueta,
+  titulo,
+  mensaje,
+  detalle,
+}: {
+  etiqueta: string;
+  titulo: string;
+  mensaje: string;
+  detalle: string;
+}) {
+  const tituloId = useId();
+
+  return (
+    <section className="surface dependency-card" aria-labelledby={tituloId}>
+      <span className="dependency-label"><Icon name="info" size={18} />{etiqueta}</span>
+      <h2 id={tituloId}>{titulo}</h2>
+      <p>{mensaje}</p>
+      <p className="dependency-detail">{detalle}</p>
+    </section>
   );
 }

@@ -159,12 +159,12 @@ function ScheduleGrid() {
           onClose={() => setCancel(false)}
         >
           <p>
-            Cuéntale a la paciente por qué necesitas cancelar.
+            Cuéntale a la persona por qué necesitas cancelar.
           </p>
 
           <Field
             label="Motivo (obligatorio)"
-            help="Este mensaje será visible para la paciente."
+            help="Este mensaje será visible para la persona."
           >
             <textarea
               required

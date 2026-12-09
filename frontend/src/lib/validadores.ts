@@ -19,6 +19,12 @@ export type DatosLoginParaValidar = Pick<DatosRegistroParaValidar, "tipo_documen
 export type CampoRegistro = keyof DatosRegistroParaValidar;
 export type CampoLogin = keyof DatosLoginParaValidar;
 export type ErroresValidacion<T extends string> = Partial<Record<T, string>>;
+export type DatosCambioContrasena = {
+  contrasena_actual: string;
+  contrasena_nueva: string;
+  confirmar_contrasena: string;
+};
+export type CampoCambioContrasena = keyof DatosCambioContrasena;
 
 export function fechaActualBogota(ahora: Date): string {
   const partes = new Intl.DateTimeFormat("en-US", {
@@ -110,6 +116,26 @@ export function validarLogin(datos: DatosLoginParaValidar): ErroresValidacion<Ca
 
   for (const [campo, mensaje] of reglas) {
     if (mensaje) errores[campo] = mensaje;
+  }
+
+  return errores;
+}
+
+export function validarCambioContrasena(
+  datos: DatosCambioContrasena,
+): ErroresValidacion<CampoCambioContrasena> {
+  const errores: ErroresValidacion<CampoCambioContrasena> = {};
+  if (!datos.contrasena_actual) errores.contrasena_actual = "Escribe tu contraseña actual.";
+
+  const errorNueva = validarContrasenaRegistro(datos.contrasena_nueva);
+  if (errorNueva) {
+    errores.contrasena_nueva = errorNueva;
+  } else if (datos.contrasena_nueva === datos.contrasena_actual) {
+    errores.contrasena_nueva = "La nueva contraseña debe ser diferente de la actual.";
+  }
+
+  if (datos.confirmar_contrasena !== datos.contrasena_nueva) {
+    errores.confirmar_contrasena = "Las contraseñas no coinciden.";
   }
 
   return errores;

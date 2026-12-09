@@ -52,7 +52,7 @@ const pantallas = [
     renderizar: () => <ScheduleGrid />,
   },
   {
-    nombre: "Eventos para pacientes",
+    nombre: "Eventos para usuarios",
     renderizar: () => <Events />,
   },
   {

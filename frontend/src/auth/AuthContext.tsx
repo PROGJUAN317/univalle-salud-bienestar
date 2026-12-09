@@ -26,6 +26,7 @@ type AuthValor = {
   cerrarSesion: () => void;
   /** Vuelve a pedir el perfil (p. ej. tras cambiar la contraseña). */
   refrescarPerfil: () => Promise<void>;
+  cambiarContrasena: (contrasena_actual: string, contrasena_nueva: string) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthValor | null>(null);
@@ -87,11 +88,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return mensaje;
   }, []);
 
+  const cambiarContrasena: AuthValor["cambiarContrasena"] = useCallback(async (contrasena_actual, contrasena_nueva) => {
+    const { mensaje } = await api.patch<{ mensaje: string }>("/auth/contrasena", {
+      contrasena_actual,
+      contrasena_nueva,
+    });
+    setUsuario((actual) => actual ? { ...actual, debe_cambiar_contrasena: false } : actual);
+    return mensaje;
+  }, []);
+
   const refrescarPerfil = useCallback(async () => { await cargarPerfil(); }, [cargarPerfil]);
 
   const valor = useMemo(
-    () => ({ estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil }),
-    [estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil],
+    () => ({ estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil, cambiarContrasena }),
+    [estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil, cambiarContrasena],
   );
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }
