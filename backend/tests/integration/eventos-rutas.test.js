@@ -1,4 +1,4 @@
-/* Prueba de interacción de las rutas de eventos (GET y POST) con la base real
+/* Prueba de interacción de las rutas de eventos (consultar, crear e inscribirse) con la base real
    (ruta → servicio → repositorios → PostgreSQL). Los casos de negocio están en tests/unit.
    La aplicación usa el pool directamente, así que los datos se confirman de verdad:
    cada ejecución usa documentos únicos y borra lo que creó al terminar.
@@ -156,6 +156,70 @@ describeConBase('Rutas de eventos con la base real', () => {
     expect(respuesta.status).toBe(403);
     const { rows } = await pool.query('SELECT id FROM eventos WHERE nombre = $1', [nombre]);
     expect(rows).toEqual([]);
+  });
+
+  describe('POST /api/eventos/:id/inscripciones', () => {
+    function inscribirPorRuta(eventoId, comoToken, cuerpo = {}) {
+      return request(app)
+        .post(`/api/eventos/${eventoId}/inscripciones`)
+        .set('Authorization', `Bearer ${comoToken}`)
+        .send(cuerpo);
+    }
+
+    async function filasDe(eventoId) {
+      const { rows } = await pool.query(
+        `SELECT usuario_id, origen, inscrita_por_id, estado FROM inscripciones WHERE evento_id = $1 ORDER BY id`,
+        [eventoId]
+      );
+      return rows;
+    }
+
+    test('el paciente se inscribe, ocupa el último cupo y el siguiente recibe 409', async () => {
+      const eventoId = await crearEvento({ cupos: 1 });
+      const otroId = await crearUsuario('paciente');
+      const tokenOtro = jwt.sign({ sub: String(otroId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await inscribirPorRuta(eventoId, token);
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.inscripcion).toMatchObject({
+        evento_id: eventoId,
+        usuario_id: pacienteId,
+        estado: 'activa',
+        origen: 'autogestion',
+      });
+
+      const sinCupo = await inscribirPorRuta(eventoId, tokenOtro);
+      expect(sinCupo.status).toBe(409);
+      expect(sinCupo.body.error.mensaje).toBe('Este evento ya no tiene cupos disponibles.');
+
+      expect(await filasDe(eventoId)).toEqual([
+        { usuario_id: pacienteId, origen: 'autogestion', inscrita_por_id: pacienteId, estado: 'activa' },
+      ]);
+    });
+
+    test('el administrador inscribe a otra persona y queda registrado quién lo hizo', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await inscribirPorRuta(eventoId, tokenAdmin, { titular_id: pacienteId });
+
+      expect(respuesta.status).toBe(201);
+      expect(await filasDe(eventoId)).toEqual([
+        { usuario_id: pacienteId, origen: 'administrativa', inscrita_por_id: adminId, estado: 'activa' },
+      ]);
+    });
+
+    test('un paciente no puede inscribir a otra persona y no se guarda nada', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      const otroId = await crearUsuario('paciente');
+
+      const respuesta = await inscribirPorRuta(eventoId, token, { titular_id: otroId });
+
+      expect(respuesta.status).toBe(403);
+      expect(respuesta.body.error.codigo).toBe('TITULAR_NO_PERMITIDO');
+      expect(await filasDe(eventoId)).toEqual([]);
+    });
   });
 
   test('un evento que no existe responde 404', async () => {
