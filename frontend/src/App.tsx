@@ -4,15 +4,19 @@ import AppShell from "@/components/AppShell";
 import { EstadoCarga } from "@/components/ui";
 import type { Page, Role } from "@/lib/types";
 import Login from "@/pages/Login";
+import Perfil from "@/pages/Perfil";
 import Register from "@/pages/Register";
 import Welcome from "@/pages/Welcome";
 import AdminPanel from "@/pages/admin/AdminPanel";
 import Professionals from "@/pages/admin/Professionals";
 import Appointments from "@/pages/citas/Appointments";
+import Bitacora from "@/pages/admin/Bitacora";
 import Representation from "@/pages/citas/Representation";
 import Schedule from "@/pages/citas/Schedule";
 import ScheduleGrid from "@/pages/citas/ScheduleGrid";
 import Events from "@/pages/eventos/Events";
+import MisInscripciones from "@/pages/eventos/MisInscripciones";
+import Usuarios from "@/pages/admin/Usuarios";
 
 const paginaInicial: Record<Role, Page> = { paciente: "inicio", profesional: "cronograma", administrador: "panel" };
 
@@ -21,19 +25,25 @@ const paginaInicial: Record<Role, Page> = { paciente: "inicio", profesional: "cr
 function Aplicacion() {
   const { usuario } = useAuth();
   const role = usuario!.rol;
-  const [seleccion, setPage] = useState<Page | null>(null);
-  const page = seleccion ?? paginaInicial[role];
+  const [seleccion, setPage] = useState<Page | null>(() => (
+    usuario!.debe_cambiar_contrasena ? "perfil" : null
+  ));
+  const page = usuario!.debe_cambiar_contrasena ? "perfil" : seleccion ?? paginaInicial[role];
 
   const content = useMemo(() => {
     if (role === "administrador" && page === "panel") return <AdminPanel setPage={setPage} />;
+    if (page === "perfil") return <Perfil />;
     if (page === "inicio") return <Welcome setPage={setPage} />;
     if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
     if (page === "citas") return <Appointments onReschedule={() => setPage("agendar")} />;
     if (page === "eventos") return <Events />;
+    if (page === "inscripciones") return <MisInscripciones />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
     if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;
     if (page === "admin-eventos") return <Events admin />;
+    if (role === "administrador" && page === "usuarios") return <Usuarios />;
+    if (role === "administrador" && page === "bitacora") return <Bitacora />;
     return <Welcome setPage={setPage} />;
   }, [page, role]);
 

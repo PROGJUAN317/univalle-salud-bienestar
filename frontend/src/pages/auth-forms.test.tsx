@@ -60,4 +60,19 @@ describe("formularios de autenticación", () => {
     const { container } = render(<Register onBack={vi.fn()} onDone={vi.fn()} />);
     await esperarSinViolacionesGraves(container);
   });
+  it("asocia el error del número de documento con el campo en Login", () => {
+    render(<Login onRegister={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Ingresar/ }));
+
+    const campo = screen.getByPlaceholderText("Escribe tu número");
+    const error = screen.getByText(
+      "Escribe entre 4 y 20 letras o números, sin espacios ni símbolos.",
+    );
+    const descripciones =
+      campo.getAttribute("aria-describedby")?.split(" ") ?? [];
+
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(descripciones).toContain(error.id);
+  });
 });
