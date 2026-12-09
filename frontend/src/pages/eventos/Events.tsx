@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
 import { Icon, Field, PageTitle, Modal, EstadoVacio } from "@/components/ui";
 
 function Events({ admin = false }: { admin?: boolean }) {
@@ -38,6 +39,7 @@ function Events({ admin = false }: { admin?: boolean }) {
   };
   return (
     <>
+      <AvisoVistaPrevia />
       <PageTitle eyebrow="Bienestar Universitario" title={admin ? "Gestión de eventos" : "Eventos para ti"} description={admin ? "Crea, edita y consulta las actividades disponibles." : "Conecta, aprende y comparte con tu comunidad."} action={admin ? <button className="btn primary" onClick={() => setCreate(true)}><Icon name="plus" /> Crear evento</button> : undefined} />
       {!admin && eventMessage && <p className="feedback-note" role="status">{eventMessage}</p>}
       <div className="event-grid">
