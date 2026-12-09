@@ -85,6 +85,18 @@ Las respuestas de error siguen esta forma:
 `detalles` puede omitirse. `Retry-After` se interpreta únicamente para respuestas `429`; el cliente
 acepta el valor en segundos y la fecha HTTP estándar, convirtiendo esta última a segundos restantes.
 
+# Aviso de datos de ejemplo
+
+Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso
+**«Vista previa con datos de ejemplo»**. El aviso evita que la persona usuaria confunda una demostración
+con información real del servicio. Se reutiliza el componente `AvisoVistaPrevia` de
+`frontend/src/components/AvisoVistaPrevia.tsx`.
+
+El aviso se mantiene mientras la pantalla muestre datos de ejemplo, incluso si combina esos datos con
+información real, como el perfil devuelto por `GET /api/auth/yo`. Se quita únicamente cuando el contenido
+ficticio de esa pantalla se haya reemplazado por datos obtenidos de la fuente real correspondiente.
+No se muestra en Login ni Registro.
+
 # Requisitos y comandos del frontend
 
 ## Requisitos previos

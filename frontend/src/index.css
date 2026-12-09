@@ -221,6 +221,7 @@
 .appointment-card .row-actions { display: flex; gap: 6px; }
 .empty-state { min-height: 220px; border: 1px dashed var(--line); border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 8px; padding: 28px; text-align: center; color: var(--muted); }
 .empty-state h3 { color: var(--ink); }
+.preview-notice { margin: 0 0 20px; }
 .feedback-note { margin: -18px 0 22px; padding: 13px 15px; border: 1px solid #b8cef8; border-radius: 10px; background: #e8f0ff; color: #274f8a; }
 
 .estado-carga,
