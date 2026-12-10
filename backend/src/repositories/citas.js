@@ -52,6 +52,27 @@ async function cancelar(db, { id, cancelada_por_id, motivo_cancelacion }) {
   return rows[0] || null;
 }
 
+async function reprogramar(db, { id, inicio, fin }) {
+  try {
+    const { rows } = await db.query(
+      `UPDATE citas
+       SET inicio = $2,
+           fin = $3
+       WHERE id = $1
+         AND estado = 'activa'
+       RETURNING id, paciente_id, profesional_id, inicio, fin, motivo, estado, origen,
+                 creada_por_id, cancelada_por_id, cancelada_en, motivo_cancelacion, creado_en`,
+      [id, inicio, fin]
+    );
+    return rows[0] || null;
+  } catch (error) {
+    if (error.code === '23P01') {
+      throw new ConflictoDeHorario(error);
+    }
+    throw error;
+  }
+}
+
 async function buscarPorId(db, id) {
   const { rows } = await db.query(
     `SELECT id, paciente_id, profesional_id, inicio, fin, motivo, estado, origen,
@@ -77,4 +98,4 @@ async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
   return rows;
 }
 
-module.exports = { crear, cancelar, buscarPorId, listarActivasDelProfesional };
+module.exports = { crear, cancelar, reprogramar, buscarPorId, listarActivasDelProfesional };
