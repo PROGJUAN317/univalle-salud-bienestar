@@ -9,7 +9,11 @@ export type Page =
   | "panel"
   | "profesionales"
   | "representacion"
-  | "admin-eventos";
+  | "admin-eventos"
+  | "perfil"
+  | "inscripciones"
+  | "usuarios"
+  | "bitacora";
 
 /** Perfil público que devuelve GET /api/auth/yo (ocho campos, ver docs/autenticacion.md). */
 export type Usuario = {

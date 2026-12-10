@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import AppShell from "@/components/AppShell";
+import { EstadoCarga, EstadoError } from "@/components/ui";
 import type { Page, Role } from "@/lib/types";
 import Login from "@/pages/Login";
+import Perfil from "@/pages/Perfil";
 import Register from "@/pages/Register";
 import Welcome from "@/pages/Welcome";
 import AdminPanel from "@/pages/admin/AdminPanel";
 import Professionals from "@/pages/admin/Professionals";
 import Appointments from "@/pages/citas/Appointments";
+import Bitacora from "@/pages/admin/Bitacora";
 import Representation from "@/pages/citas/Representation";
 import Schedule from "@/pages/citas/Schedule";
 import ScheduleGrid from "@/pages/citas/ScheduleGrid";
 import Events from "@/pages/eventos/Events";
+import MisInscripciones from "@/pages/eventos/MisInscripciones";
+import Usuarios from "@/pages/admin/Usuarios";
 
 const paginaInicial: Record<Role, Page> = { paciente: "inicio", profesional: "cronograma", administrador: "panel" };
 
@@ -20,19 +25,25 @@ const paginaInicial: Record<Role, Page> = { paciente: "inicio", profesional: "cr
 function Aplicacion() {
   const { usuario } = useAuth();
   const role = usuario!.rol;
-  const [seleccion, setPage] = useState<Page | null>(null);
-  const page = seleccion ?? paginaInicial[role];
+  const [seleccion, setPage] = useState<Page | null>(() => (
+    usuario!.debe_cambiar_contrasena ? "perfil" : null
+  ));
+  const page = usuario!.debe_cambiar_contrasena ? "perfil" : seleccion ?? paginaInicial[role];
 
   const content = useMemo(() => {
     if (role === "administrador" && page === "panel") return <AdminPanel setPage={setPage} />;
+    if (page === "perfil") return <Perfil />;
     if (page === "inicio") return <Welcome setPage={setPage} />;
     if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
     if (page === "citas") return <Appointments onReschedule={() => setPage("agendar")} />;
     if (page === "eventos") return <Events />;
+    if (page === "inscripciones") return <MisInscripciones />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
     if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;
     if (page === "admin-eventos") return <Events admin />;
+    if (role === "administrador" && page === "usuarios") return <Usuarios />;
+    if (role === "administrador" && page === "bitacora") return <Bitacora />;
     return <Welcome setPage={setPage} />;
   }, [page, role]);
 
@@ -40,12 +51,42 @@ function Aplicacion() {
 }
 
 function Raiz() {
-  const { estado } = useAuth();
+  const { estado, errorPerfil, usuario, cerrarSesion, reintentarPerfil } = useAuth();
   const [vista, setVista] = useState<"login" | "registro">("login");
   const [tras, setTras] = useState<{ aviso: string; documento: { tipo_documento: string; numero_documento: string } } | null>(null);
 
-  if (estado === "cargando") return <main className="auth-page" aria-busy="true"><p className="muted" style={{ margin: "auto" }}>Cargando…</p></main>;
-  if (estado === "autenticado") return <Aplicacion />;
+  if (estado === "cargando") {
+    return (
+      <main className="auth-page auth-loading-page">
+        <EstadoCarga mensaje="Cargando…" />
+      </main>
+    );
+  }
+  if (estado === "error") {
+    return (
+      <main className="auth-page auth-loading-page">
+        <EstadoError
+          mensaje={errorPerfil}
+          onReintentar={() => { void reintentarPerfil(); }}
+          onCerrarSesion={cerrarSesion}
+        />
+      </main>
+    );
+  }
+  if (estado === "autenticado") {
+    const rolValido = usuario?.rol === "paciente"
+      || usuario?.rol === "profesional"
+      || usuario?.rol === "administrador";
+    if (!rolValido) {
+      return (
+        <main className="auth-page">
+          <p className="error-note" role="alert">No se pudo determinar el rol de la cuenta.</p>
+          <button className="btn primary" type="button" onClick={cerrarSesion}>Cerrar sesión</button>
+        </main>
+      );
+    }
+    return <Aplicacion />;
+  }
   if (vista === "registro") {
     return <Register onBack={() => setVista("login")} onDone={(aviso, documento) => { setTras({ aviso, documento }); setVista("login"); }} />;
   }

@@ -128,6 +128,49 @@ describeConBase('Repositorio de eventos', () => {
     });
   });
 
+  describe('bloquearPorId', () => {
+    test('válido: devuelve el evento pedido', async () => {
+      const evento = await eventos.crear(client, datos());
+      await expect(eventos.bloquearPorId(client, evento.id)).resolves.toEqual(evento);
+    });
+
+    test('rechazo: devuelve null si no existe', async () => {
+      await expect(eventos.bloquearPorId(client, '-1')).resolves.toBeNull();
+    });
+
+    test('bloquea la fila hasta que termine la transacción', async () => {
+      // Otra conexión necesita ver el evento, así que se confirma aquí y se borra al final.
+      const otro = await pool.connect();
+      const numero = `9${Date.now().toString().slice(-9)}`;
+      let creadorId;
+      let eventoId;
+      try {
+        ({ rows: [{ id: creadorId }] } = await otro.query(
+          `INSERT INTO usuarios (
+             tipo_documento, numero_documento, nombre_completo, fecha_nacimiento,
+             correo, contrasena_hash, rol, vinculo
+           ) VALUES ('CC', $1, 'Persona Prueba', '1990-01-01', $2, 'hash', 'administrador', 'trabajador')
+           RETURNING id`,
+          [numero, `bloqueo.${numero}@example.test`]
+        ));
+        ({ id: eventoId } = await eventos.crear(otro, datos({ creado_por_id: creadorId })));
+
+        await eventos.bloquearPorId(client, eventoId);
+
+        // NOWAIT falla de inmediato si otra transacción tiene la fila bloqueada.
+        await expect(
+          otro.query('SELECT id FROM eventos WHERE id = $1 FOR UPDATE NOWAIT', [eventoId])
+        ).rejects.toMatchObject({ code: '55P03' });
+      } finally {
+        await client.query('ROLLBACK');
+        await client.query('BEGIN');
+        if (eventoId) await otro.query('DELETE FROM eventos WHERE id = $1', [eventoId]);
+        if (creadorId) await otro.query('DELETE FROM usuarios WHERE id = $1', [creadorId]);
+        otro.release();
+      }
+    });
+  });
+
   describe('listar', () => {
     test('válido: cuenta por separado las inscripciones activas de cada evento', async () => {
       const uno = await eventos.crear(client, datos());

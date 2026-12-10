@@ -1,3 +1,4 @@
+import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
 import { Icon } from "@/components/ui";
 import { useUsuario } from "@/auth/AuthContext";
 import { nombreCorto } from "@/lib/nombres";
@@ -9,6 +10,7 @@ function Welcome({ setPage }: { setPage: (p: Page) => void }) {
   const hoy = new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
   return (
     <>
+      <AvisoVistaPrevia />
       <div className="welcome">
         <div><p className="eyebrow">{hoy.charAt(0).toUpperCase() + hoy.slice(1)}</p><h1>Hola, {nombreCorto(usuario.nombre_completo)}</h1><p>{isPro ? "Tienes 4 citas programadas para hoy." : "¿Cómo podemos acompañarte hoy?"}</p></div>
         <img src="/assets/bc385.svg" alt="" />

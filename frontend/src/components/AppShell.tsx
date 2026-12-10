@@ -12,6 +12,9 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
   const usuario = useUsuario();
   const role = usuario.rol;
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const elementosNav = usuario.debe_cambiar_contrasena
+    ? nav[role].filter((item) => item.id === "perfil")
+    : nav[role];
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -20,7 +23,7 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
           <span>{roleNames[role]}</span>
         </div>
         <nav className="top-nav" aria-label={`Menú de ${roleNames[role]}`}>
-          {nav[role].map((item) => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => setPage(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>)}
+          {elementosNav.map((item) => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => setPage(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>)}
         </nav>
         <div className="top-account">
           <div className="avatar">{iniciales(usuario.nombre_completo)}</div><div><strong>{nombreCorto(usuario.nombre_completo)}</strong><small>{roleNames[role]}</small></div>
@@ -29,7 +32,7 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
       </header>
       <div className="content">{children}</div>
       <nav className="bottom-nav" aria-label={`Menú móvil de ${roleNames[role]}`}>
-        {nav[role].map((item) => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => setPage(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>)}
+        {elementosNav.map((item) => <button key={item.id} className={page === item.id ? "active" : ""} onClick={() => setPage(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>)}
       </nav>
       <button className={`assistant-trigger ${assistantOpen ? "open" : ""}`} aria-label={assistantOpen ? "Cerrar asistente" : "Abrir asistente de bienestar"} aria-expanded={assistantOpen} onClick={() => setAssistantOpen(!assistantOpen)}>
         {assistantOpen ? <Icon name="close" size={22} /> : <><Icon name="chat" size={23} /><span>Pregúntale a Nexo</span></>}

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Children, cloneElement, isValidElement,useEffect, useId, useRef } from "react";
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -22,6 +23,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     chat: <><path d="M21 12a8 8 0 0 1-9 8 9 9 0 0 1-4-.9L3 21l1.7-4.2A8 8 0 1 1 21 12Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></>,
     code: <><path d="m9 18-6-6 6-6M15 6l6 6-6 6M14 4l-4 16" /></>,
     trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -35,14 +37,238 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function Field({ label, help, error, children }: { label: string; help?: string; error?: string; children: ReactNode }) {
-  return <label className="field"><span>{label}</span>{children}{error ? <small className="error-text" role="alert">{error}</small> : help && <small>{help}</small>}</label>;
+export function Field({
+  label,
+  help,
+  error,
+  children,
+}: {
+  label: string;
+  help?: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  const fieldId = useId();
+  const messageId = error
+    ? `${fieldId}-error`
+    : help
+      ? `${fieldId}-help`
+      : undefined;
+
+  const describedChildren = Children.map(children, (child) => {
+    if (!isValidElement<HTMLAttributes<HTMLElement>>(child)) {
+      return child;
+    }
+
+    const existingDescription = child.props["aria-describedby"];
+    const describedBy = [existingDescription, messageId]
+      .filter(Boolean)
+      .join(" ");
+
+    return cloneElement(child, {
+      "aria-describedby": describedBy || undefined,
+      "aria-invalid": error ? true : child.props["aria-invalid"],
+    });
+  });
+
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {describedChildren}
+      {error ? (
+        <small id={messageId} className="error-text" role="alert">
+          {error}
+        </small>
+      ) : help ? (
+        <small id={messageId}>{help}</small>
+      ) : null}
+    </label>
+  );
 }
 
 export function PageTitle({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
   return <div className="page-title"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div>{action}</div>;
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return <div className="modal-backdrop" role="presentation"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-head"><h2 id="modal-title">{title}</h2><button className="icon-button" aria-label="Cerrar" onClick={onClose}><Icon name="close" /></button></div>{children}</section></div>;
+const SELECTOR_FOCOS =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+
+export function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const focoAnterior =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const primerControl =
+      dialog.querySelector<HTMLElement>(SELECTOR_FOCOS);
+
+    (primerControl ?? dialog).focus();
+
+    return () => {
+      if (focoAnterior?.isConnected) focoAnterior.focus();
+    };
+  }, []);
+
+  function manejarTeclado(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const controles = Array.from(
+      dialog.querySelectorAll<HTMLElement>(SELECTOR_FOCOS),
+    ).filter(
+      (control) =>
+        control.tabIndex >= 0 &&
+        !control.closest('[hidden], [aria-hidden="true"]'),
+    );
+
+    if (controles.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+
+    const primero = controles[0];
+    const ultimo = controles[controles.length - 1];
+    const focoActual = document.activeElement;
+
+    if (event.shiftKey && focoActual === primero) {
+      event.preventDefault();
+      ultimo.focus();
+    } else if (!event.shiftKey && focoActual === ultimo) {
+      event.preventDefault();
+      primero.focus();
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        ref={dialogRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        tabIndex={-1}
+        onKeyDown={manejarTeclado}
+      >
+        <div className="modal-head">
+          <h2 id="modal-title">{title}</h2>
+          <button
+            className="icon-button"
+            aria-label="Cerrar"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+export function EstadoCarga({ mensaje = "Cargando…" }: { mensaje?: string }) {
+  return (
+    <div className="estado-carga" role="status" aria-busy="true">
+      {mensaje}
+    </div>
+  );
+}
+
+export function EstadoVacio({
+  titulo,
+  mensaje,
+  compacto = false,
+  children,
+}: {
+  titulo?: string;
+  mensaje: string;
+  compacto?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={compacto ? "empty-inline" : "empty-state"}>
+      {children}
+      {titulo && <h3>{titulo}</h3>}
+      <p>{mensaje}</p>
+    </div>
+  );
+}
+
+export function EstadoError({
+  mensaje,
+  onReintentar,
+  onCerrarSesion,
+}: {
+  mensaje: string;
+  onReintentar: () => void;
+  onCerrarSesion?: () => void;
+}) {
+  return (
+    <div className="error-state" role="alert">
+      <p>{mensaje}</p>
+      <button className="btn secondary" type="button" onClick={onReintentar}>
+        Reintentar
+      </button>
+      {onCerrarSesion && (
+        <button className="btn secondary" type="button" onClick={onCerrarSesion}>
+          Cerrar sesión
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function EstadoSesionTerminada() {
+  return (
+    <div className="session-ended" role="alert">
+      <p>Tu sesión terminó. Ingresa de nuevo.</p>
+    </div>
+  );
+}
+
+export function AvisoDependencia({
+  etiqueta,
+  titulo,
+  mensaje,
+  detalle,
+}: {
+  etiqueta: string;
+  titulo: string;
+  mensaje: string;
+  detalle: string;
+}) {
+  const tituloId = useId();
+
+  return (
+    <section className="surface dependency-card" aria-labelledby={tituloId}>
+      <span className="dependency-label"><Icon name="info" size={18} />{etiqueta}</span>
+      <h2 id={tituloId}>{titulo}</h2>
+      <p>{mensaje}</p>
+      <p className="dependency-detail">{detalle}</p>
+    </section>
+  );
 }

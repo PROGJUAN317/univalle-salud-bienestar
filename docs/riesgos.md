@@ -8,10 +8,11 @@
 | R1 | Dos personas reservan el mismo horario o el último cupo **al mismo tiempo** y ambas pasan la validación | Media | Alto | **1** |
 | R2 | La base (Neon) o el servicio (Render) están "dormidos" durante la sustentación y la primera petición tarda o falla | Alta | Medio | 2 |
 | R3 | Se filtran datos personales o credenciales en el repositorio, los registros o al entregar una contraseña temporal | Baja | Alto | 3 |
-| R4 | La política de seguridad del navegador (CSP) permite scripts en línea por los scripts actuales del sitio | Alta | Bajo | 4 |
+| R4 | Una inyección de scripts podría ejecutar código y leer el token JWT almacenado en el navegador | Media | Alto | 4 |
 | R5 | El registro confirma que existe una cuenta con alguno de los dos datos | Media | Medio | 5 |
 | R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
 | R7 | Un JWT anterior al cambio de contraseña permanece válido hasta expirar | Media | Alto | 7 |
+| R8 | Una IP puede crear muchas cuentas válidas porque los registros exitosos no consumen el límite | Media | Medio | 8 |
 
 ## Decisión para el riesgo prioritario (R1)
 
@@ -29,14 +30,45 @@ aporta evidencia de que la base rechaza las reservas duplicadas.
 permita la extensión `btree_gist`); el error de la base debe traducirse a un mensaje comprensible;
 la migración es más compleja de explicar.
 
+### Parte de cupos de eventos
+
+**Problema.** Si dos personas piden el último cupo a la vez, ambas cuentan "19 de 20" y las dos
+entran. Si una persona envía dos veces la misma inscripción, las dos peticiones ven que no tiene
+ninguna activa.
+
+**Decisión.** El servicio `inscribirse` bloquea la fila del evento con `SELECT ... FOR UPDATE` antes
+de contar los cupos, así que una segunda inscripción al mismo evento espera, vuelve a contar y se
+rechaza (regla 3). Para la regla 4, la comprobación previa da el mensaje claro y el índice único
+parcial `inscripciones_activa_unica` es la garantía; su error `23505` se responde con el mismo
+mensaje. La [decisión 0015](./decisiones/0015-concurrencia-de-cupos.md) compara las alternativas y la
+[prueba de concurrencia](../backend/tests/integration/inscripciones-concurrencia.test.js) lanza
+inscripciones simultáneas en conexiones distintas, con una espera que fuerza el cruce: entra una sola.
+Otra prueba de la misma suite quita el bloqueo y comprueba que entonces sí hay sobrecupo.
+
+**Beneficio.** Ni el cupo ni la inscripción única se pueden superar con peticiones simultáneas, aun
+con varias instancias del servidor, y sin extensiones ni columnas nuevas.
+
+**Costos y limitaciones.** Las inscripciones a un mismo evento se atienden de una en una mientras
+dura la transacción; toda operación futura que cambie las inscripciones activas debe bloquear
+también el evento.
+
 ## Notas de los demás riesgos
 
 - **R2:** abrir `/api/salud` unos minutos antes de presentar; plan B con `docker compose up`.
 - **R3:** `.env` en `.gitignore`, `.env.example` sin valores, registros con campos sensibles ocultos (pino `redact`) y datos de ejemplo ficticios. La contraseña temporal de un profesional viaja una sola vez en la respuesta de creación con `Cache-Control: no-store`; el administrador debe entregarla por un canal seguro. No hay recuperación por correo; ver [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
-- **R4:** al mover los scripts en línea de `objetivos.html` y `contacto.html` a `frontend/js/`, quitar `'unsafe-inline'` de `scriptSrc` en `backend/src/app.js`.
-- **R5:** el registro confirma que existe una cuenta con alguno de los dos datos; mitigación: límite de intentos y login con mensaje genérico.
+- **R4:** el frontend React/Vite carga JavaScript externo desde el mismo origen. `script-src 'self'`,
+  sin `'unsafe-inline'` ni `'unsafe-eval'`, reduce la posibilidad de ejecutar JavaScript inyectado.
+  El token JWT se guarda en `sessionStorage` (no en `localStorage`) y se adjunta a las solicitudes
+  autenticadas; si un atacante logra ejecutar código en la página, la inyección puede leer ese
+  almacenamiento, aunque una CSP estricta bloquea buena parte de los vectores de ejecución.
+  `script-src-attr 'none'` impide manejadores HTML inline y está protegido por una prueba que lee
+  `Content-Security-Policy` de la respuesta HTTP. El pendiente sigue siendo endurecer `style-src`
+  y `font-src`: de momento conservan `'unsafe-inline'`, cdnjs y Google Fonts hasta retirar esos
+  recursos. Ver [ADR 0016](./decisiones/0016-csp-estricta-para-scripts.md).
+- **R5:** el registro distingue una cuenta existente (409) de una creación exitosa (201); diez respuestas fallidas por IP en quince minutos limitan la velocidad de enumeración. Los 400 y 409 cuentan; los éxitos 201 no.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
+- **R8:** al ignorar éxitos, una IP puede automatizar muchas altas válidas. El registro exige correo institucional, unicidad de documento y correo, y siempre crea pacientes: no permite elevar el rol desde la petición. Se acepta para la escala y las demostraciones de este alcance; verificación de correo o CAPTCHA queda para una necesidad de producción.
 
 ## Riesgo residual: acceso a la base de datos
 

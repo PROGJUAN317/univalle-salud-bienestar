@@ -51,6 +51,17 @@ describe("cliente API", () => {
     expect((error as ApiError).mensajeDe("correo")).toBe("Correo inválido.");
   });
 
+  it("expone Retry-After en segundos para respuestas 429", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      error: { codigo: "LIMITE", mensaje: "Intenta más tarde." },
+    }), { status: 429, headers: { "Retry-After": "37" } }));
+
+    await expect(api.post("/auth/registro", {})).rejects.toMatchObject({
+      status: 429,
+      reintentarEn: 37,
+    });
+  });
+
   it("notifica cuando la sesión venció o ya no es válida", async () => {
     const alExpirar = vi.fn();
     onSesionExpirada(alExpirar);
