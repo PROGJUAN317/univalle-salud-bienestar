@@ -2,6 +2,41 @@ import { describe, expect, it } from "vitest";
 import { nav } from "./nav";
 
 describe("navegación S5", () => {
+  it.each([
+    ["paciente", [
+      ["inicio", "Inicio"],
+      ["agendar", "Agendar cita"],
+      ["citas", "Mis citas"],
+      ["eventos", "Eventos"],
+      ["inscripciones", "Mis inscripciones"],
+      ["perfil", "Perfil"],
+    ]],
+    ["profesional", [
+      ["inicio", "Inicio"],
+      ["cronograma", "Cronograma"],
+      ["agendar", "Agendar cita"],
+      ["eventos", "Eventos"],
+      ["inscripciones", "Mis inscripciones"],
+      ["perfil", "Perfil"],
+    ]],
+    ["administrador", [
+      ["panel", "Panel"],
+      ["representacion", "Agendar por alguien"],
+      ["citas", "Citas"],
+      ["profesionales", "Profesionales"],
+      ["admin-eventos", "Eventos"],
+      ["inscripciones", "Mis inscripciones"],
+      ["usuarios", "Usuarios"],
+      ["bitacora", "Bitácora"],
+      ["perfil", "Perfil"],
+    ]],
+  ] as const)(
+    "ofrece solo las opciones configuradas para %s",
+    (role, opcionesEsperadas) => {
+      expect(nav[role].map(({ id, label }) => [id, label])).toEqual(opcionesEsperadas);
+    },
+  );
+
   it("incluye perfil e inscripciones en los tres roles", () => {
     for (const role of ["paciente", "profesional", "administrador"] as const) {
       const ids = nav[role].map(({ id }) => id);
