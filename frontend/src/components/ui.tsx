@@ -221,9 +221,11 @@ export function EstadoVacio({
 export function EstadoError({
   mensaje,
   onReintentar,
+  onCerrarSesion,
 }: {
   mensaje: string;
   onReintentar: () => void;
+  onCerrarSesion?: () => void;
 }) {
   return (
     <div className="error-state" role="alert">
@@ -231,6 +233,11 @@ export function EstadoError({
       <button className="btn secondary" type="button" onClick={onReintentar}>
         Reintentar
       </button>
+      {onCerrarSesion && (
+        <button className="btn secondary" type="button" onClick={onCerrarSesion}>
+          Cerrar sesión
+        </button>
+      )}
     </div>
   );
 }

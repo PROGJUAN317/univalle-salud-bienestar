@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiError } from "@/lib/api";
 
@@ -44,9 +44,33 @@ describe("perfil y cambio de contraseña", () => {
   it("muestra la información de sesión sin permitir editarla", () => {
     render(<Perfil />);
 
-    expect(screen.getByDisplayValue("Ana Pérez").hasAttribute("readonly")).toBe(true);
-    expect(screen.getByDisplayValue("ana@correounivalle.edu.co").hasAttribute("readonly")).toBe(true);
-    expect(screen.getByDisplayValue("Usuario").hasAttribute("readonly")).toBe(true);
+    const informacion = within(screen.getByRole("region", { name: "Información personal" }));
+    const etiquetasEsperadas = [
+      "ID de cuenta",
+      "Cambio de contraseña requerido",
+      "Nombre completo",
+      "Correo institucional",
+      "Tipo de documento",
+      "Número de documento",
+      "Rol",
+      "Vínculo con la Universidad",
+    ];
+    const campos = informacion.getAllByRole("textbox");
+
+    expect(campos).toHaveLength(8);
+    expect(campos.map((campo) => campo.closest("label")?.querySelector("span")?.textContent)).toEqual(etiquetasEsperadas);
+    expect(etiquetasEsperadas.map((etiqueta) => (informacion.getByLabelText(etiqueta) as HTMLInputElement).value)).toEqual([
+      "1",
+      "No",
+      "Ana Pérez",
+      "ana@correounivalle.edu.co",
+      "CC",
+      "12345678",
+      "Usuario",
+      "Estudiante",
+    ]);
+    expect(campos.every((campo) => campo.hasAttribute("readonly"))).toBe(true);
+    expect(campos.every((campo) => !campo.hasAttribute("disabled"))).toBe(true);
   });
 
   it("no envía el formulario si la confirmación no coincide", () => {

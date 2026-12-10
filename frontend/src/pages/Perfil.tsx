@@ -86,6 +86,12 @@ function Perfil() {
           </div>
         </div>
         <div className="two-col">
+          <Field label="ID de cuenta">
+            <input readOnly value={usuario.id} />
+          </Field>
+          <Field label="Cambio de contraseña requerido">
+            <input readOnly value={usuario.debe_cambiar_contrasena ? "Sí" : "No"} />
+          </Field>
           <Field label="Nombre completo">
             <input readOnly value={usuario.nombre_completo} />
           </Field>

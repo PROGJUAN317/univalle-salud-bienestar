@@ -68,6 +68,15 @@ contener al menos un carácter; no se exige en el login la política de contrase
 - **429**: se muestra el mensaje del servidor y se usa `Retry-After`, en segundos, para controlar la
   cuenta regresiva.
 
+## Perfil y estado de sesión
+
+El menú usa `usuario.rol` obtenido de `/api/auth/yo`, nunca el rol del token. Si falta o es
+desconocido, la interfaz falla cerrada y muestra únicamente una alerta y «Cerrar sesión», sin menú
+ni contenido. Ante errores de `/yo` que no sean de sesión conserva la sesión y ofrece «Reintentar»
+y «Cerrar sesión»; `SESION_EXPIRADA` y `SESION_NO_VALIDA` llevan al Login con «Tu sesión terminó.
+Ingresa de nuevo.». Perfil muestra los ocho campos de `/yo`, todos de solo lectura. El esquema
+detallado está documentado en [autenticacion.md](./autenticacion.md).
+
 ## Formato de errores
 
 Las respuestas de error siguen esta forma:
