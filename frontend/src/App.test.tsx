@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import App from "@/App";
+import { api } from "@/lib/api";
 
 const fetchSimulado = vi.fn();
 const almacenamiento = new Map<string, string>();
@@ -26,6 +27,19 @@ function cargarSesion(token = "token-de-prueba") {
   });
 }
 
+function completarCambioContrasena() {
+  const campos = {
+    contrasena_actual: "ClaveActual1",
+    contrasena_nueva: "ClaveNueva2",
+    confirmar_contrasena: "ClaveNueva2",
+  };
+  for (const [nombre, valor] of Object.entries(campos)) {
+    fireEvent.change(document.querySelector(`[name="${nombre}"]`)!, {
+      target: { value: valor },
+    });
+  }
+}
+
 beforeEach(() => {
   fetchSimulado.mockReset();
   almacenamiento.clear();
@@ -45,6 +59,124 @@ afterEach(() => {
 });
 
 describe("raíz de la aplicación", () => {
+  it("muestra el 400 de contraseña actual incorrecta sin cerrar sesión", async () => {
+    cargarSesion();
+    fetchSimulado
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        usuario: { ...usuarioDePrueba, debe_cambiar_contrasena: true },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: {
+          codigo: "CONTRASENA_ACTUAL_INCORRECTA",
+          mensaje: "La contraseña actual no es correcta.",
+        },
+      }), { status: 400 }));
+
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Perfil" })).toBeTruthy();
+    completarCambioContrasena();
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar contraseña" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "La contraseña actual no es correcta.",
+    );
+    expect(screen.queryByText("Tu sesión terminó. Ingresa de nuevo.")).toBeNull();
+    expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it("muestra el mensaje del servidor cuando rechaza la política de contraseña", async () => {
+    cargarSesion();
+    fetchSimulado
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        usuario: { ...usuarioDePrueba, debe_cambiar_contrasena: true },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: {
+          codigo: "DATOS_INVALIDOS",
+          mensaje: "Hay datos por corregir.",
+          detalles: [{
+            campo: "contrasena_nueva",
+            mensaje: "La contraseña debe incluir al menos un número.",
+          }],
+        },
+      }), { status: 400 }));
+
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Perfil" })).toBeTruthy();
+    completarCambioContrasena();
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar contraseña" }));
+
+    expect(await screen.findByText("La contraseña debe incluir al menos un número.")).toBeTruthy();
+    expect(screen.getByText("Hay datos por corregir.", { exact: true })).toBeTruthy();
+    expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it("limpia el bloqueo tras cambiar la contraseña y permite navegar", async () => {
+    cargarSesion();
+    fetchSimulado
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        usuario: { ...usuarioDePrueba, debe_cambiar_contrasena: true },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        mensaje: "Contraseña actualizada.",
+      }), { status: 200 }));
+
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Perfil" })).toBeTruthy();
+    expect(screen.getByText("Para continuar usando la plataforma, cambia tu contraseña temporal.")).toBeTruthy();
+    completarCambioContrasena();
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar contraseña" }));
+
+    expect(await screen.findByText("Contraseña actualizada.")).toBeTruthy();
+    expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    const menu = screen.getByRole("navigation", { name: "Menú de Usuario" });
+    expect(menu.textContent).toContain("Agendar cita");
+    fireEvent.click(within(menu).getByRole("button", { name: "Agendar cita" }));
+
+    expect(await screen.findByRole("heading", { name: "Agenda tu cita" })).toBeTruthy();
+    expect(screen.queryByText("Para continuar usando la plataforma, cambia tu contraseña temporal.")).toBeNull();
+    expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
+  });
+
+  it("fuerza Perfil al recibir el 403 de cambio obligatorio sin cerrar sesión", async () => {
+    cargarSesion();
+    fetchSimulado
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        usuario: usuarioDePrueba,
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: {
+          codigo: "CAMBIO_CONTRASENA_REQUERIDO",
+          mensaje: "Debes cambiar tu contraseña antes de continuar.",
+        },
+      }), { status: 403 }));
+
+    const { container } = render(<App />);
+    expect(await screen.findByRole("navigation", { name: "Menú de Usuario" })).toBeTruthy();
+
+    await act(async () => {
+      await expect(api.get("/eventos")).rejects.toMatchObject({
+        esCambioContrasenaRequerido: true,
+      });
+    });
+
+    expect(await screen.findByRole("heading", { name: "Perfil" })).toBeTruthy();
+    expect(screen.getByText("Para continuar usando la plataforma, cambia tu contraseña temporal.")).toBeTruthy();
+    expect(screen.queryByText("Debes cambiar tu contraseña antes de continuar.")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Menú de Usuario" }).textContent).toContain("Perfil");
+    expect(screen.getByRole("navigation", { name: "Menú de Usuario" }).textContent).not.toContain("Agendar cita");
+    expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    const resultado = await axe(container);
+    expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+
   it("usa el rol de /yo y no el sugerido por el token", async () => {
     cargarSesion("cabecera.eyJyb2wiOiJhZG1pbmlzdHJhZG9yIn0.firma");
     fetchSimulado.mockResolvedValueOnce(new Response(JSON.stringify({

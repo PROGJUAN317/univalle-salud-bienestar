@@ -19,6 +19,7 @@ export class ApiError extends Error {
   codigo: string;
   detalles: DetalleError[];
   reintentarEn: number | undefined;
+  esCambioContrasenaRequerido: boolean;
   constructor(status: number, codigo: string, mensaje: string, detalles: DetalleError[] = [], reintentarEn?: number) {
     super(mensaje);
     this.name = "ApiError";
@@ -26,6 +27,7 @@ export class ApiError extends Error {
     this.codigo = codigo;
     this.detalles = detalles;
     this.reintentarEn = reintentarEn;
+    this.esCambioContrasenaRequerido = status === 403 && codigo === "CAMBIO_CONTRASENA_REQUERIDO";
   }
   /** Mensaje del servidor para un campo concreto (errores 400 DATOS_INVALIDOS). */
   mensajeDe(campo: string): string | undefined {
@@ -51,6 +53,10 @@ export const sesion = {
 type Oyente = () => void;
 let alExpirarSesion: Oyente | null = null;
 export const onSesionExpirada = (fn: Oyente | null) => { alExpirarSesion = fn; };
+let alRequerirCambioContrasena: Oyente | null = null;
+export const onCambioContrasenaRequerido = (fn: Oyente | null) => {
+  alRequerirCambioContrasena = fn;
+};
 
 const CODIGOS_SESION_INVALIDA = new Set(["SESION_EXPIRADA", "SESION_NO_VALIDA"]);
 
@@ -98,6 +104,7 @@ async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Pro
     // Un 401 de sesión inválida/vencida en una ruta protegida cierra la sesión local.
     // (El 401 CREDENCIALES_INVALIDAS del login NO entra aquí: es un error de formulario.)
     if (respuesta.status === 401 && CODIGOS_SESION_INVALIDA.has(error.codigo)) alExpirarSesion?.();
+    if (error.esCambioContrasenaRequerido) alRequerirCambioContrasena?.();
     throw error;
   }
   return datos as T;
