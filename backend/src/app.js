@@ -6,8 +6,10 @@ const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const profesionalesRouter = require('./routes/profesionales');
 const eventosRouter = require('./routes/eventos');
+const consultaProfesionalesRouter = require('./routes/consulta-profesionales');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
+const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
 const { crearServicioEventos } = require('./services/eventos');
 const { crearServicioInscripciones } = require('./services/inscripciones');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
@@ -26,6 +28,7 @@ function createApp({
   frontendDistPath = path.resolve(__dirname, '../../frontend/dist'),
   usuariosRepository = crearRepositorioUsuarios(db),
   servicioProfesionales = crearServicioProfesionales({ db }),
+  servicioConsultaProfesionales = crearServicioConsultaProfesionales({ db }),
   servicioEventos = crearServicioEventos({ db }),
   servicioInscripciones = crearServicioInscripciones({ pool: db }),
 }) {
@@ -95,6 +98,13 @@ function createApp({
     logger,
     servicioEventos,
     servicioInscripciones,
+  }));
+
+  app.use('/api', consultaProfesionalesRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioConsultaProfesionales,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.
