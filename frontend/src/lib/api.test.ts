@@ -86,6 +86,27 @@ describe("cliente API", () => {
     expect(alExpirar).not.toHaveBeenCalled();
   });
 
+  it("reconoce el 403 que requiere cambio de contraseña sin cerrar la sesión", async () => {
+    const alExpirar = vi.fn();
+    onSesionExpirada(alExpirar);
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        codigo: "CAMBIO_CONTRASENA_REQUERIDO",
+        mensaje: "Debes cambiar tu contraseña antes de continuar.",
+      },
+    }), { status: 403 }));
+
+    const error = await api.get("/eventos").catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 403,
+      codigo: "CAMBIO_CONTRASENA_REQUERIDO",
+      esCambioContrasenaRequerido: true,
+    });
+    expect(alExpirar).not.toHaveBeenCalled();
+  });
+
   it("presenta los errores de red con el código SIN_CONEXION", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
