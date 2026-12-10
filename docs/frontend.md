@@ -74,8 +74,17 @@ El menú usa `usuario.rol` obtenido de `/api/auth/yo`, nunca el rol del token. S
 desconocido, la interfaz falla cerrada y muestra únicamente una alerta y «Cerrar sesión», sin menú
 ni contenido. Ante errores de `/yo` que no sean de sesión conserva la sesión y ofrece «Reintentar»
 y «Cerrar sesión»; `SESION_EXPIRADA` y `SESION_NO_VALIDA` llevan al Login con «Tu sesión terminó.
-Ingresa de nuevo.». Perfil muestra los ocho campos de `/yo`, todos de solo lectura. El esquema
-detallado está documentado en [autenticacion.md](./autenticacion.md).
+Ingresa de nuevo.». Si una ruta protegida responde `403 CAMBIO_CONTRASENA_REQUERIDO`, el cliente
+conserva la sesión y marca el perfil como bloqueado por cambio obligatorio: la aplicación fuerza
+Perfil, limita el menú a esa pantalla y muestra el aviso de cambio de contraseña. No se muestra el
+mensaje del `403` como error de la pantalla anterior ni se vuelve a solicitar `/yo`. Al cambiar la
+contraseña correctamente, se quita el bloqueo y vuelve a habilitarse la navegación. Perfil muestra
+los ocho campos de `/yo`, todos de solo lectura. El esquema detallado está documentado en
+[autenticacion.md](./autenticacion.md).
+
+En `PATCH /api/auth/contrasena`, los errores `400` conservan la sesión y muestran el mensaje del
+servidor. `CONTRASENA_ACTUAL_INCORRECTA` se presenta en la alerta general de Perfil; los errores
+`DATOS_INVALIDOS` con detalles para `contrasena_nueva` también se muestran junto a ese campo.
 
 ## Formato de errores
 

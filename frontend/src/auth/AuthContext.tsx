@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, api, onSesionExpirada, sesion } from "@/lib/api";
+import { ApiError, api, onCambioContrasenaRequerido, onSesionExpirada, sesion } from "@/lib/api";
 import type { Usuario } from "@/lib/types";
 
 export type DatosRegistro = {
@@ -87,6 +87,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSesionExpirada(manejarSesionExpirada);
     return () => onSesionExpirada(null);
   }, [manejarSesionExpirada]);
+
+  const requerirCambioContrasena = useCallback(() => {
+    setUsuario((actual) => actual ? { ...actual, debe_cambiar_contrasena: true } : actual);
+  }, []);
+
+  useEffect(() => {
+    onCambioContrasenaRequerido(requerirCambioContrasena);
+    return () => onCambioContrasenaRequerido(null);
+  }, [requerirCambioContrasena]);
 
   const iniciarSesion: AuthValor["iniciarSesion"] = useCallback(async (tipo_documento, numero_documento, contrasena) => {
     const { token } = await api.post<{ token: string }>("/auth/login", { tipo_documento, numero_documento, contrasena });
