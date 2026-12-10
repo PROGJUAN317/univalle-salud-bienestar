@@ -1,6 +1,6 @@
 const path = require('path');
 const { Pool } = require('pg');
-const { crear, buscarPorId } = require('../../src/repositories/citas');
+const { crear, cancelar, buscarPorId } = require('../../src/repositories/citas');
 const { ConflictoDeHorario } = require('../../src/errors/conflicto-de-horario');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
@@ -125,6 +125,82 @@ describe('repositorio de citas', () => {
   test('buscarPorId devuelve null cuando la cita no existe', async () => {
     await enTransaccion(async (client) => {
       await expect(buscarPorId(client, '0')).resolves.toBeNull();
+    });
+  });
+
+  test('cancelar actualiza la cita sin borrar la fila', async () => {
+    await enTransaccion(async (client) => {
+      const datos = datosCita(await datosBase(client, 80));
+      const cita = await crear(client, datos);
+      const motivo = 'La persona solicitó cancelar';
+
+      const cancelada = await cancelar(client, {
+        id: cita.id,
+        cancelada_por_id: datos.creada_por_id,
+        motivo_cancelacion: motivo,
+      });
+      const encontrada = await buscarPorId(client, cita.id);
+
+      expect(cancelada).toMatchObject({
+        id: cita.id,
+        estado: 'cancelada',
+        cancelada_por_id: datos.creada_por_id,
+        motivo_cancelacion: motivo,
+      });
+      expect(cancelada.cancelada_en).toBeInstanceOf(Date);
+      expect(encontrada).toEqual(cancelada);
+    });
+  });
+
+  test('cancelar devuelve null cuando la cita no existe', async () => {
+    await enTransaccion(async (client) => {
+      await expect(cancelar(client, {
+        id: '0',
+        cancelada_por_id: '1',
+        motivo_cancelacion: 'No existe',
+      })).resolves.toBeNull();
+    });
+  });
+
+  test('cancelar devuelve null si ya estaba cancelada y conserva el motivo original', async () => {
+    await enTransaccion(async (client) => {
+      const datos = datosCita(await datosBase(client, 90));
+      const cita = await crear(client, datos);
+      const motivoOriginal = 'Motivo original';
+
+      await cancelar(client, {
+        id: cita.id,
+        cancelada_por_id: datos.creada_por_id,
+        motivo_cancelacion: motivoOriginal,
+      });
+      await expect(cancelar(client, {
+        id: cita.id,
+        cancelada_por_id: datos.creada_por_id,
+        motivo_cancelacion: 'Otro motivo',
+      })).resolves.toBeNull();
+
+      const encontrada = await buscarPorId(client, cita.id);
+      expect(encontrada.motivo_cancelacion).toBe(motivoOriginal);
+    });
+  });
+
+  test('cancelar libera el horario y conserva la cita cancelada', async () => {
+    await enTransaccion(async (client) => {
+      const datos = datosCita(await datosBase(client, 100));
+      const cita = await crear(client, datos);
+
+      await cancelar(client, {
+        id: cita.id,
+        cancelada_por_id: datos.creada_por_id,
+        motivo_cancelacion: 'Se libera la franja',
+      });
+      const nueva = await crear(client, datos);
+
+      expect(String(nueva.id)).not.toBe(String(cita.id));
+      expect(nueva.estado).toBe('activa');
+      await expect(buscarPorId(client, cita.id)).resolves.toMatchObject({
+        estado: 'cancelada',
+      });
     });
   });
 
