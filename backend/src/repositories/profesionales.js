@@ -18,4 +18,18 @@ async function buscarPorId(db, id) {
   return rows[0] || null;
 }
 
-module.exports = { crear, buscarPorId };
+async function listarActivos(db, especialidad = null) {
+  const { rows } = await db.query(
+    `SELECT p.id, u.nombre_completo, p.especialidad
+     FROM profesionales p
+     JOIN usuarios u ON u.id = p.usuario_id
+     WHERE p.activo = TRUE
+       AND u.activo = TRUE
+       AND ($1::text IS NULL OR p.especialidad = $1)
+     ORDER BY u.nombre_completo, p.id`,
+    [especialidad]
+  );
+  return rows;
+}
+
+module.exports = { crear, buscarPorId, listarActivos };
