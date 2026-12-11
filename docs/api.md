@@ -21,7 +21,8 @@ y ejecutora.
 Reprograma una cita activa dentro del alcance del usuario: el paciente titular, el profesional
 asignado o un administrador. El cuerpo requiere `inicio` como fecha y hora ISO 8601 con zona horaria;
 `motivo` es opcional y admite hasta 500 caracteres. Si quien reprograma es el profesional asignado,
-`motivo` es obligatorio. La cita conserva su identificador.
+`motivo` es obligatorio. La cita conserva su identificador. El motivo se acepta en la solicitud,
+pero actualmente no se almacena.
 
 - **200**: `{ "cita": { ... } }`
 - **400**: identificador, cuerpo o franja inválidos; si el inicio no es posterior al momento
