@@ -14,4 +14,9 @@ const listarInscripcionesSchema = z.object({
   estado: z.enum(['activa', 'cancelada'], { error: 'El estado debe ser activa o cancelada.' }).optional(),
 });
 
-module.exports = { listarInscripcionesSchema };
+// El id de la inscripción llega como texto en la URL: entero positivo, sin ceros a la izquierda.
+const inscripcionIdSchema = z.object({
+  id: z.string().regex(ID, { error: 'El identificador de la inscripción no es válido.' }),
+});
+
+module.exports = { listarInscripcionesSchema, inscripcionIdSchema };
