@@ -117,7 +117,7 @@ detalle independiente en esta entrega. Las inscripciones tampoco están conectad
 deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
 ejemplo y el aviso correspondiente.
 
-## Agendar cita: catálogo y disponibilidad (D5a)
+## Agendar cita: catálogo, disponibilidad y confirmación (D5a/D5b)
 
 La pantalla `frontend/src/pages/citas/Schedule.tsx` consulta el catálogo y los horarios mediante el
 cliente HTTP compartido. Las tres rutas requieren sesión válida, contraseña actualizada y permiso
@@ -146,11 +146,20 @@ bloquea el reintento; sin esa cabecera, no se muestra temporizador. Los `401` de
 (`SESION_NO_VALIDA` o `SESION_EXPIRADA`) vuelven al Login con «Tu sesión terminó. Ingresa de nuevo.»
 El `403 CAMBIO_CONTRASENA_REQUERIDO` lo resuelve globalmente `AuthContext`, no la pantalla.
 
-La confirmación permanece deshabilitada y explica que D5a solo consulta disponibilidad y todavía no
-registra citas. No se envía `POST /api/citas` ni se navega a «Mis citas» como si se hubiera creado
-una. Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porque su catálogo y
-disponibilidad ya proceden del backend; el aviso se mantiene en las demás pantallas con datos de
-ejemplo, según la regla general siguiente.
+La confirmación envía `POST /api/citas` con `profesional_id`, `inicio` ISO con offset `-05:00` y,
+si tiene contenido, `motivo` recortado con `.trim()`. El botón solo se habilita si la selección
+corresponde a una franja que aparece libre en la respuesta de disponibilidad y se deshabilita mientras
+se envía. En un `201`, navega a «Mis citas» mediante `onDone`; si no se proporciona esa función,
+muestra el mensaje de confirmación en la pantalla.
+
+La respuesta de error conserva el mensaje del servidor. Ante `409 CONFLICTO_HORARIO`, limpia la hora
+seleccionada y vuelve a consultar automáticamente la disponibilidad del mismo profesional y fecha;
+otros errores, incluidos `400`, `403`, `404` y `429`, no borran la selección. Cuando un `429` incluye
+`Retry-After`, se muestra la cuenta regresiva y se deshabilita el reintento hasta que termine. Los
+`401` de sesión y el `403 CAMBIO_CONTRASENA_REQUERIDO` continúan bajo el manejo global del cliente.
+Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porque el catálogo,
+disponibilidad y agendamiento usan el backend; el aviso se mantiene en las demás pantallas con datos
+de ejemplo, según la regla general siguiente.
 
 # Aviso de datos de ejemplo
 

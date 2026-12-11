@@ -8,6 +8,27 @@ export type ProfesionalConsulta = {
 export type EspecialidadesRespuesta = { especialidades: EspecialidadProfesional[] };
 export type ProfesionalesRespuesta = { profesionales: ProfesionalConsulta[] };
 export type DisponibilidadProfesionalRespuesta = { fecha: string; horarios: string[] };
+export type CrearCitaPayload = {
+  profesional_id: string;
+  inicio: string;
+  motivo?: string;
+};
+export type CitaCreada = {
+  id: string | number;
+  paciente_id: string | number;
+  profesional_id: string | number;
+  inicio: string;
+  fin: string;
+  motivo: string | null;
+  estado: "activa";
+  origen: "autogestion" | "administrativa";
+  creada_por_id: string | number;
+  cancelada_por_id: string | number | null;
+  cancelada_en: string | null;
+  motivo_cancelacion: string | null;
+  creado_en: string;
+};
+export type CrearCitaRespuesta = { cita: CitaCreada };
 export type EstadoEvento = "activo" | "cancelado";
 export type Evento = {
   id: string;
