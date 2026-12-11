@@ -204,6 +204,21 @@ cuando aplican. Ambas consultas muestran estado de carga, mensaje del servidor y
 `429` usan `Retry-After` cuando está presente. Los `401` y `403 CAMBIO_CONTRASENA_REQUERIDO` siguen
 bajo el manejo global de `api.ts`. Reprogramar y cancelar quedan fuera de D6-1.
 
+# Acciones del cronograma profesional (D6-2)
+
+En el detalle de una cita activa, el profesional asignado puede reprogramar o cancelar. Para
+reprogramar, `PATCH /api/citas/:id/reprogramar` recibe `{ inicio, motivo }`; `inicio` se construye
+con la fecha y hora elegidas y el offset fijo de Bogotá (`-05:00`), y el motivo es obligatorio
+para el profesional, con 1–500 caracteres después de recortar espacios. Una respuesta `200`
+`{ cita }` actualiza el detalle y provoca una nueva consulta del cronograma.
+
+La cancelación requiere confirmación explícita. `POST /api/citas/:id/cancelacion` recibe
+`{ motivo }`, obligatorio y de 1–500 caracteres después de recortar espacios. La respuesta `200`
+`{ cita }` refleja el estado `cancelada`, `cancelada_en` y `motivo_cancelacion`, y también recarga
+el cronograma. Ambas acciones muestran el mensaje del servidor en errores `400`, `403 SIN_PERMISO`,
+`404`, `409` y `503`; ante `429` respetan `Retry-After` cuando está presente. Los errores `401` y
+`403 CAMBIO_CONTRASENA_REQUERIDO` mantienen el manejo global de `api.ts`.
+
 # Aviso de datos de ejemplo
 
 Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso

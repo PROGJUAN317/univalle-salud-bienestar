@@ -66,6 +66,11 @@ export type CronogramaRespuesta = { citas: CronogramaCita[] };
 
 export type DetalleCitaProfesionalRespuesta = { cita: CronogramaCita };
 
+export type ReprogramarCitaPayload = { inicio: string; motivo: string };
+export type CancelarCitaPayload = { motivo: string };
+export type ReprogramarCitaRespuesta = { cita: CronogramaCita };
+export type CancelarCitaRespuesta = { cita: CronogramaCita };
+
 export type EstadoEvento = "activo" | "cancelado";
 
 export type Evento = {
