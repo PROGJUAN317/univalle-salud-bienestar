@@ -1,18 +1,33 @@
+
 export type Role = "paciente" | "profesional" | "administrador";
+
 export type EspecialidadProfesional = "psicologia" | "odontologia";
+
 export type ProfesionalConsulta = {
   id: string;
   nombre_completo: string;
   especialidad: EspecialidadProfesional;
 };
-export type EspecialidadesRespuesta = { especialidades: EspecialidadProfesional[] };
-export type ProfesionalesRespuesta = { profesionales: ProfesionalConsulta[] };
-export type DisponibilidadProfesionalRespuesta = { fecha: string; horarios: string[] };
+
+export type EspecialidadesRespuesta = {
+  especialidades: EspecialidadProfesional[];
+};
+
+export type ProfesionalesRespuesta = {
+  profesionales: ProfesionalConsulta[];
+};
+
+export type DisponibilidadProfesionalRespuesta = {
+  fecha: string;
+  horarios: string[];
+};
+
 export type CrearCitaPayload = {
   profesional_id: string;
   inicio: string;
   motivo?: string;
 };
+
 export type CitaCreada = {
   id: string | number;
   paciente_id: string | number;
@@ -28,8 +43,13 @@ export type CitaCreada = {
   motivo_cancelacion: string | null;
   creado_en: string;
 };
-export type CrearCitaRespuesta = { cita: CitaCreada };
+
+export type CrearCitaRespuesta = {
+  cita: CitaCreada;
+};
+
 export type EstadoEvento = "activo" | "cancelado";
+
 export type Evento = {
   id: string;
   nombre: string;
@@ -40,8 +60,39 @@ export type Evento = {
   cupos_ocupados: number;
   cupos_restantes: number;
 };
-export type EventosRespuesta = { eventos: Evento[] };
-export type EventoRespuesta = { evento: Evento };
+
+export type EventosRespuesta = {
+  eventos: Evento[];
+};
+
+export type EventoRespuesta = {
+  evento: Evento;
+};
+
+export type EstadoInscripcion = "activa" | "cancelada";
+
+export type Inscripcion = {
+  id: string;
+  estado: EstadoInscripcion;
+  evento: {
+    id: string;
+    nombre: string;
+    fecha_hora: string;
+    estado: EstadoEvento;
+  };
+};
+
+export type InscripcionesRespuesta = {
+  inscripciones: Inscripcion[];
+};
+
+export type InscripcionRespuesta = {
+  inscripcion: {
+    id: string;
+    estado: EstadoInscripcion;
+  };
+};
+
 export type Page =
   | "inicio"
   | "registro"

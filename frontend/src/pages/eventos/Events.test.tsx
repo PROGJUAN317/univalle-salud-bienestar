@@ -47,7 +47,7 @@ describe("eventos de comunidad", () => {
     expect(screen.getByText(/5 de 20 cupos ocupados · 15 disponibles/)).toBeTruthy();
     expect(screen.getByText("13 de diciembre de 2026 a las 10:00 a. m.")).toBeTruthy();
     expect(screen.queryByText(/participantes/i)).toBeNull();
-    expect(screen.getByRole("button", { name: "Inscripciones próximamente" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Inscribirme" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("marca los eventos sin cupos y cancelados con texto", async () => {
