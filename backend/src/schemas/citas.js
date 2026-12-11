@@ -18,4 +18,21 @@ const citaIdSchema = z.object({
   id: z.string().regex(/^[1-9]\d*$/, 'El identificador de la cita no es válido.'),
 });
 
-module.exports = { crearCitaSchema, citaIdSchema };
+const filtrosCitasSchema = z.object({
+  desde: fechaHoraIsoSchema.optional(),
+  hasta: fechaHoraIsoSchema.optional(),
+}).superRefine(({ desde, hasta }, contexto) => {
+  if (desde && hasta && Date.parse(desde) > Date.parse(hasta)) {
+    contexto.addIssue({
+      code: 'custom',
+      path: ['hasta'],
+      message: 'La fecha hasta debe ser igual o posterior a desde.',
+    });
+  }
+});
+
+module.exports = {
+  crearCitaSchema,
+  citaIdSchema,
+  filtrosCitasSchema,
+};

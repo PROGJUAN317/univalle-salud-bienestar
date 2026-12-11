@@ -15,6 +15,27 @@ y ejecutora.
 - **404**: profesional inexistente o inactivo.
 - **409**: la persona titular también es el profesional, o el horario se cruza con otra cita.
 
+## `GET /api/citas`
+
+Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional las asignadas
+a su perfil y el administrador todas. Incluye citas activas y canceladas. Los filtros `desde` y
+`hasta` son opcionales, aceptan instantes ISO 8601 con zona horaria y aplican inclusivamente sobre
+`inicio`.
+
+- **200**: `{ "citas": [{ ... }] }`
+- **400**: filtro inválido o `desde` posterior a `hasta`.
+- **401/403**: sesión o autorización inválida.
+
+## `GET /api/citas/:id`
+
+Devuelve una cita solo si está dentro del alcance del usuario. Si no existe o es ajena, responde
+igual para no revelar su existencia.
+
+- **200**: `{ "cita": { ... } }`
+- **400**: identificador inválido.
+- **401/403**: sesión o autorización inválida.
+- **404**: cita inexistente o ajena.
+
 Las rutas de consulta requieren una sesión válida sin cambio de contraseña pendiente y el permiso
 `profesionales:consultar`, permitido a `paciente`, `profesional` y `administrador`. Las respuestas
 dinámicas incluyen `Cache-Control: no-store`.

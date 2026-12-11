@@ -1,4 +1,6 @@
 const { AppError } = require('../middlewares/errors');
+const citasRepository = require('../repositories/citas');
+const { puedeSobre } = require('./permisos');
 const { agendarCita } = require('./agendar-cita');
 
 const ERRORES_AGENDAMIENTO = Object.freeze({
@@ -23,7 +25,27 @@ function crearServicioCitas({ db }) {
     throw new AppError(resultado.mensaje, status, resultado.codigo);
   }
 
-  return { agendar };
+  async function listar(usuario, filtros) {
+    const alcance = {};
+    if (usuario.rol === 'paciente') alcance.pacienteId = usuario.id;
+    if (usuario.rol === 'profesional') alcance.profesionalUsuarioId = usuario.id;
+
+    const citas = await citasRepository.listar(db, { ...alcance, ...filtros });
+    return citas;
+  }
+
+  async function obtenerPorId(usuario, citaId) {
+    const cita = await citasRepository.buscarParaConsultaPorId(db, citaId);
+    if (!cita || !puedeSobre(usuario, 'citas:consultar', cita)) {
+      throw new AppError('La cita indicada no existe.', 404, 'CITA_NO_ENCONTRADA');
+    }
+
+    const citaPublica = { ...cita };
+    delete citaPublica.profesional_usuario_id;
+    return citaPublica;
+  }
+
+  return { agendar, listar, obtenerPorId };
 }
 
 module.exports = { crearServicioCitas };

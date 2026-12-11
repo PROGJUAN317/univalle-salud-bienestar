@@ -18,7 +18,7 @@ if (process.env.CI && !hayBase) {
 }
 const describeConBase = hayBase ? describe : describe.skip;
 
-describeConBase('POST /api/citas con PostgreSQL', () => {
+describeConBase('rutas de citas con PostgreSQL', () => {
   let pool;
   let siguienteUsuario = 0;
   const prefijo = crypto.randomInt(100000000, 999999999).toString();
@@ -77,6 +77,24 @@ describeConBase('POST /api/citas con PostgreSQL', () => {
       .post('/api/citas')
       .set('Authorization', `Bearer ${token}`)
       .send(body);
+  }
+
+  function consultar(app, token, ruta = '/api/citas') {
+    return request(app)
+      .get(ruta)
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  async function crearCita(cliente, pacienteId, profesionalId, inicio) {
+    const inicioUtc = new Date(inicio);
+    return citasRepository.crear(cliente, {
+      paciente_id: pacienteId,
+      profesional_id: profesionalId,
+      inicio,
+      fin: new Date(inicioUtc.getTime() + 60 * 60 * 1000),
+      origen: 'autogestion',
+      creada_por_id: pacienteId,
+    });
   }
 
   beforeAll(() => {
@@ -239,6 +257,114 @@ describeConBase('POST /api/citas con PostgreSQL', () => {
       expect(respuesta.body.error.mensaje).toBe(
         'El profesional ya tiene una cita en ese horario. Elige otro horario.'
       );
+    });
+  });
+
+  test('el paciente lista solo sus citas y el administrador puede listar todas', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const otroPacienteId = await crearUsuario(cliente, 'paciente');
+      const administradorId = await crearUsuario(cliente, 'administrador');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
+      await crearCita(cliente, otroPacienteId, profesional.id, '2026-12-07T11:00:00-05:00');
+      const app = crearAplicacion(cliente);
+
+      const propias = await consultar(app, tokenPara(pacienteId));
+      const todas = await consultar(app, tokenPara(administradorId));
+
+      expect(propias.status).toBe(200);
+      expect(propias.body.citas).toHaveLength(1);
+      expect(propias.body.citas[0].paciente_id).toBe(pacienteId);
+      expect(todas.status).toBe(200);
+      expect(todas.body.citas).toHaveLength(2);
+    });
+  });
+
+  test('el profesional lista solo sus citas asignadas y sin sesión responde 401', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const otroProfesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const profesional = await crearProfesional(cliente, profesionalUsuarioId);
+      const otroProfesional = await crearProfesional(cliente, otroProfesionalUsuarioId);
+      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
+      await crearCita(cliente, pacienteId, otroProfesional.id, '2026-12-07T11:00:00-05:00');
+      const app = crearAplicacion(cliente);
+
+      const asignadas = await consultar(app, tokenPara(profesionalUsuarioId));
+      const sinSesion = await request(app).get('/api/citas');
+
+      expect(asignadas.status).toBe(200);
+      expect(asignadas.body.citas).toHaveLength(1);
+      expect(asignadas.body.citas[0].profesional_id).toBe(profesional.id);
+      expect(sinSesion.status).toBe(401);
+    });
+  });
+
+  test('filtra el listado por rango de inicio y rechaza un rango invertido', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
+      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T11:00:00-05:00');
+      const app = crearAplicacion(cliente);
+
+      const filtradas = await request(app)
+        .get('/api/citas')
+        .query({ desde: '2026-12-07T15:00:00Z', hasta: '2026-12-07T15:59:59Z' })
+        .set('Authorization', `Bearer ${tokenPara(pacienteId)}`);
+      const rangoInvalido = await request(app)
+        .get('/api/citas')
+        .query({ desde: '2026-12-07T16:00:00Z', hasta: '2026-12-07T15:00:00Z' })
+        .set('Authorization', `Bearer ${tokenPara(pacienteId)}`);
+
+      expect(filtradas.status).toBe(200);
+      expect(filtradas.body.citas).toHaveLength(1);
+      expect(rangoInvalido.status).toBe(400);
+    });
+  });
+
+  test('detalle: propia 200, ajena e inexistente 404, identificador inválido 400', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const otroPacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const propia = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const ajena = await crearCita(
+        cliente,
+        otroPacienteId,
+        profesional.id,
+        '2026-12-07T11:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const respuestaPropia = await consultar(app, token, `/api/citas/${propia.id}`);
+      const respuestaAjena = await consultar(app, token, `/api/citas/${ajena.id}`);
+      const inexistente = await consultar(app, token, '/api/citas/999999999999999999');
+      const idInvalido = await consultar(app, token, '/api/citas/no-id');
+
+      expect(respuestaPropia.status).toBe(200);
+      expect(respuestaPropia.body.cita.id).toBe(propia.id);
+      expect(respuestaAjena.status).toBe(404);
+      expect(respuestaAjena.body.error.codigo).toBe('CITA_NO_ENCONTRADA');
+      expect(inexistente.status).toBe(404);
+      expect(idInvalido.status).toBe(400);
     });
   });
 });

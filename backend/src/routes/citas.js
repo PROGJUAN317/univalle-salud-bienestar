@@ -1,6 +1,10 @@
 const { Router } = require('express');
 const { crearProtegida } = require('../middlewares/protegida');
-const { crearCitaSchema } = require('../schemas/citas');
+const {
+  crearCitaSchema,
+  citaIdSchema,
+  filtrosCitasSchema,
+} = require('../schemas/citas');
 const { resolverTitular } = require('../services/permisos');
 
 module.exports = function citasRouter({
@@ -29,6 +33,18 @@ module.exports = function citasRouter({
     });
 
     res.set('Cache-Control', 'no-store').status(201).json({ cita });
+  });
+
+  router.get('/', ...protegida('citas:consultar'), async (req, res) => {
+    const filtros = filtrosCitasSchema.parse(req.query);
+    const citas = await servicioCitas.listar(req.usuario, filtros);
+    res.set('Cache-Control', 'no-store').json({ citas });
+  });
+
+  router.get('/:id', ...protegida('citas:consultar'), async (req, res) => {
+    const { id } = citaIdSchema.parse(req.params);
+    const cita = await servicioCitas.obtenerPorId(req.usuario, id);
+    res.set('Cache-Control', 'no-store').json({ cita });
   });
 
   return router;

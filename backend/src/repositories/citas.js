@@ -84,6 +84,41 @@ async function buscarPorId(db, id) {
   return rows[0] || null;
 }
 
+async function buscarParaConsultaPorId(db, id) {
+  const { rows } = await db.query(
+    `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
+            c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
+            c.motivo_cancelacion, c.creado_en, p.usuario_id AS profesional_usuario_id
+     FROM citas c
+     JOIN profesionales p ON p.id = c.profesional_id
+     WHERE c.id = $1`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+async function listar(db, {
+  pacienteId = null,
+  profesionalUsuarioId = null,
+  desde = null,
+  hasta = null,
+} = {}) {
+  const { rows } = await db.query(
+    `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
+            c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
+            c.motivo_cancelacion, c.creado_en
+     FROM citas c
+     JOIN profesionales p ON p.id = c.profesional_id
+     WHERE ($1::bigint IS NULL OR c.paciente_id = $1)
+       AND ($2::bigint IS NULL OR p.usuario_id = $2)
+       AND ($3::timestamptz IS NULL OR c.inicio >= $3)
+       AND ($4::timestamptz IS NULL OR c.inicio <= $4)
+     ORDER BY c.inicio, c.id`,
+    [pacienteId, profesionalUsuarioId, desde, hasta]
+  );
+  return rows;
+}
+
 async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
   const { rows } = await db.query(
     `SELECT id, profesional_id, inicio, fin, estado
@@ -98,4 +133,12 @@ async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
   return rows;
 }
 
-module.exports = { crear, cancelar, reprogramar, buscarPorId, listarActivasDelProfesional };
+module.exports = {
+  crear,
+  cancelar,
+  reprogramar,
+  buscarPorId,
+  buscarParaConsultaPorId,
+  listar,
+  listarActivasDelProfesional,
+};
