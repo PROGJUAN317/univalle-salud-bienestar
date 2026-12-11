@@ -1,8 +1,12 @@
 const citasRepository = require('../repositories/citas');
 const profesionalesRepository = require('../repositories/profesionales');
+const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
+const { AppError } = require('../middlewares/errors');
 const { calcularFin, validarFranja } = require('./rules/franja-horaria');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
+
+const MENSAJE_TITULAR_NO_ENCONTRADO = 'La persona indicada no existe o no está activa.';
 
 async function agendarCita(db, {
   titularId,
@@ -76,6 +80,11 @@ async function agendarCita(db, {
     };
   }
 
+  const titular = await crearRepositorioUsuarios(db).buscarUsuarioAutenticadoPorId(titularId);
+  if (!titular || !titular.activo) {
+    throw new AppError(MENSAJE_TITULAR_NO_ENCONTRADO, 404, 'TITULAR_NO_ENCONTRADO');
+  }
+
   const citasExistentes = await citasRepository.listarActivasDelProfesional(
     db,
     profesionalId,
@@ -124,6 +133,9 @@ async function agendarCita(db, {
         mensaje: error.message,
         codigo: 'CONFLICTO_HORARIO',
       };
+    }
+    if (error.code === '23503') {
+      throw new AppError(MENSAJE_TITULAR_NO_ENCONTRADO, 404, 'TITULAR_NO_ENCONTRADO');
     }
     throw error;
   }

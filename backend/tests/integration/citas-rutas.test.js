@@ -135,6 +135,48 @@ describeConBase('rutas de citas con PostgreSQL', () => {
     });
   });
 
+  test('el administrador agenda para un titular válido y recibe 404 si no existe o está inactivo', async () => {
+    await enTransaccion(async (cliente) => {
+      const administradorId = await crearUsuario(cliente, 'administrador');
+      const titularId = await crearUsuario(cliente, 'paciente');
+      const titularInactivoId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      await cliente.query('UPDATE usuarios SET activo = FALSE WHERE id = $1', [titularInactivoId]);
+      const app = crearAplicacion(cliente);
+      const tokenAdmin = tokenPara(administradorId);
+
+      const valida = await agendar(app, tokenAdmin, {
+        profesional_id: profesional.id,
+        inicio: '2026-12-07T10:00:00-05:00',
+        titular_id: titularId,
+      });
+      const inexistente = await agendar(app, tokenAdmin, {
+        profesional_id: profesional.id,
+        inicio: '2026-12-07T11:00:00-05:00',
+        titular_id: '999999999999999999',
+      });
+      const inactivo = await agendar(app, tokenAdmin, {
+        profesional_id: profesional.id,
+        inicio: '2026-12-07T12:00:00-05:00',
+        titular_id: titularInactivoId,
+      });
+
+      expect(valida.status).toBe(201);
+      expect(valida.body.cita).toMatchObject({
+        paciente_id: titularId,
+        creada_por_id: administradorId,
+        origen: 'administrativa',
+      });
+      expect(inexistente.status).toBe(404);
+      expect(inexistente.body.error.codigo).toBe('TITULAR_NO_ENCONTRADO');
+      expect(inactivo.status).toBe(404);
+      expect(inactivo.body.error.codigo).toBe('TITULAR_NO_ENCONTRADO');
+    });
+  });
+
   test('responde 400 cuando la franja no cumple las reglas de horario', async () => {
     await enTransaccion(async (cliente) => {
       const pacienteId = await crearUsuario(cliente, 'paciente');
