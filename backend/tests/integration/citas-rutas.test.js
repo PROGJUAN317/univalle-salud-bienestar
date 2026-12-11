@@ -6,6 +6,7 @@ const { createApp } = require('../../src/app');
 const { env } = require('../../src/config/env');
 const citasRepository = require('../../src/repositories/citas');
 const profesionalesRepository = require('../../src/repositories/profesionales');
+const { crearServicioCitas } = require('../../src/services/citas');
 
 const config = {
   nodeEnv: 'test',
@@ -13,6 +14,7 @@ const config = {
   jwtSecret: 'secreto-ficticio-para-rutas-de-citas',
 };
 const hayBase = Boolean(env.databaseUrl);
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
 if (process.env.CI && !hayBase) {
   throw new Error('En CI debe existir DATABASE_URL para las pruebas de rutas de citas.');
 }
@@ -65,6 +67,7 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       db: cliente,
       config,
       logger: { info: jest.fn(), error: jest.fn() },
+      servicioCitas: crearServicioCitas({ db: cliente, ahora: () => AHORA }),
     });
   }
 
@@ -123,7 +126,7 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).formatToParts(new Date());
+    }).formatToParts(AHORA);
     const valores = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
     const hoy = `${valores.year}-${valores.month}-${valores.day}`;
     const dia = new Date(`${hoy}T00:00:00Z`).getUTCDay();

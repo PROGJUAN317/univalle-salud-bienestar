@@ -9,6 +9,7 @@ const { cancelarCita } = require('./cancelar-cita');
 const ERRORES_AGENDAMIENTO = Object.freeze({
   DATOS_INVALIDOS: 400,
   FRANJA_INVALIDA: 400,
+  FECHA_EN_EL_PASADO: 400,
   PROFESIONAL_NO_ENCONTRADO: 404,
   PROFESIONAL_INACTIVO: 404,
   TITULAR_ES_PROFESIONAL: 409,
@@ -18,9 +19,11 @@ const ERRORES_AGENDAMIENTO = Object.freeze({
 const ERRORES_REPROGRAMACION = Object.freeze({
   DATOS_INVALIDOS: 400,
   FRANJA_INVALIDA: 400,
+  FECHA_EN_EL_PASADO: 400,
   MOTIVO_OBLIGATORIO: 400,
   CITA_NO_ENCONTRADA: 404,
   CITA_CANCELADA: 409,
+  CITA_YA_OCURRIO: 409,
   CONFLICTO_HORARIO: 409,
 });
 
@@ -29,6 +32,7 @@ const ERRORES_CANCELACION = Object.freeze({
   MOTIVO_OBLIGATORIO: 400,
   CITA_NO_ENCONTRADA: 404,
   CITA_YA_CANCELADA: 409,
+  CITA_YA_OCURRIO: 409,
 });
 
 const CODIGOS_CONEXION_BASE_DATOS = new Set([
@@ -116,7 +120,7 @@ function obtenerSemanaActualBogota(ahora) {
 
 function crearServicioCitas({ db, ahora = () => new Date() }) {
   async function agendar(datos) {
-    const resultado = await agendarCita(db, datos);
+    const resultado = await agendarCita(db, datos, ahora());
     if (resultado.validar) return resultado.cita;
 
     const status = ERRORES_AGENDAMIENTO[resultado.codigo];
@@ -187,7 +191,7 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
           && mismoId(usuario.id, cita.profesional_usuario_id),
         nuevoInicio,
         motivo,
-      });
+      }, ahora());
       return lanzarErrorOperacion(resultado, ERRORES_REPROGRAMACION).cita;
     });
   }
@@ -199,7 +203,7 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
         citaId,
         ejecutorId: usuario.id,
         motivo,
-      });
+      }, ahora());
       return lanzarErrorOperacion(resultado, ERRORES_CANCELACION).cita;
     });
   }

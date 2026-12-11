@@ -13,12 +13,14 @@ jest.mock('../../src/services/cancelar-cita', () => ({
 }));
 
 const citasRepository = require('../../src/repositories/citas');
+const { agendarCita: agendarCitaServicio } = require('../../src/services/agendar-cita');
 const { reprogramarCita: reprogramarCitaServicio } = require('../../src/services/reprogramar-cita');
 const { cancelarCita: cancelarCitaServicio } = require('../../src/services/cancelar-cita');
 const { AppError } = require('../../src/middlewares/errors');
 const { crearServicioCitas } = require('../../src/services/citas');
 
 const db = {};
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
 const citaConAlcance = {
   id: '80',
   paciente_id: '10',
@@ -31,11 +33,27 @@ beforeEach(() => {
   jest.clearAllMocks();
   citasRepository.listar.mockResolvedValue({ datos: [], total: 0 });
   citasRepository.buscarParaConsultaPorId.mockResolvedValue(citaConAlcance);
+  agendarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80' } });
   reprogramarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80' } });
   cancelarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80', estado: 'cancelada' } });
 });
 
 describe('servicio de citas', () => {
+  test('mapea una fecha pasada al error 400 documentado', async () => {
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
+    agendarCitaServicio.mockResolvedValue({
+      validar: false,
+      mensaje: 'La fecha y hora de inicio debe ser posterior al momento actual.',
+      codigo: 'FECHA_EN_EL_PASADO',
+    });
+
+    await expect(servicio.agendar({})).rejects.toMatchObject({
+      status: 400,
+      codigo: 'FECHA_EN_EL_PASADO',
+    });
+    expect(agendarCitaServicio).toHaveBeenCalledWith(db, {}, AHORA);
+  });
+
   test('lista con paginación predeterminada y devuelve el total', async () => {
     const servicio = crearServicioCitas({ db });
     citasRepository.listar.mockResolvedValue({ datos: [{ id: '1' }], total: 51 });
@@ -81,7 +99,7 @@ describe('servicio de citas', () => {
   });
 
   test('autoriza la reprogramación con el mismo alcance de consulta y pasa el rol profesional', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
 
     await expect(
       servicio.reprogramar({ id: '22', rol: 'profesional' }, {
@@ -97,11 +115,11 @@ describe('servicio de citas', () => {
       ejecutorEsProfesional: true,
       nuevoInicio: '2026-12-12T19:00:00-05:00',
       motivo: 'Cambio de disponibilidad',
-    });
+    }, AHORA);
   });
 
   test('un profesional como paciente no se considera profesional asignado para el motivo', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
 
     await servicio.reprogramar({ id: '10', rol: 'profesional' }, {
       citaId: '80',
@@ -110,12 +128,13 @@ describe('servicio de citas', () => {
 
     expect(reprogramarCitaServicio).toHaveBeenCalledWith(
       db,
-      expect.objectContaining({ ejecutorEsProfesional: false })
+      expect.objectContaining({ ejecutorEsProfesional: false }),
+      AHORA
     );
   });
 
   test('responde 404 si la cita está fuera del alcance sin llamar al servicio', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
 
     await expect(
       servicio.reprogramar({ id: '99', rol: 'paciente' }, {
@@ -131,7 +150,7 @@ describe('servicio de citas', () => {
     ['23514', 400, 'DATOS_INVALIDOS'],
     ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
   ])('traduce el error PostgreSQL %s sin exponerlo como 500', async (codigo, status, codigoApi) => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
     reprogramarCitaServicio.mockRejectedValue(
       Object.assign(new Error('database error'), { code: codigo })
     );
@@ -147,8 +166,24 @@ describe('servicio de citas', () => {
     });
   });
 
+  test('mapea una cita iniciada a 409', async () => {
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
+    reprogramarCitaServicio.mockResolvedValue({
+      validar: false,
+      mensaje: 'No se puede reprogramar una cita que ya comenzó.',
+      codigo: 'CITA_YA_OCURRIO',
+    });
+
+    await expect(
+      servicio.reprogramar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        nuevoInicio: '2026-12-12T19:00:00-05:00',
+      })
+    ).rejects.toMatchObject({ status: 409, codigo: 'CITA_YA_OCURRIO' });
+  });
+
   test('conserva errores de aplicación al mapear errores de base de datos', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
     const error = new AppError('No autorizada.', 404, 'CITA_NO_ENCONTRADA');
     citasRepository.buscarParaConsultaPorId.mockRejectedValue(error);
 
@@ -161,7 +196,7 @@ describe('servicio de citas', () => {
   });
 
   test('autoriza la cancelación del titular y pasa el motivo y ejecutor al servicio', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
     const motivo = 'Solicitud de cancelación';
     const citaCancelada = { id: '80', estado: 'cancelada' };
     cancelarCitaServicio.mockResolvedValue({ validar: true, cita: citaCancelada });
@@ -174,11 +209,11 @@ describe('servicio de citas', () => {
       citaId: '80',
       ejecutorId: '10',
       motivo,
-    });
+    }, AHORA);
   });
 
   test('un profesional puede cancelar como paciente si es titular', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
 
     await expect(
       servicio.cancelar({ id: '10', rol: 'profesional' }, {
@@ -188,8 +223,24 @@ describe('servicio de citas', () => {
     ).resolves.toMatchObject({ estado: 'cancelada' });
   });
 
+  test('mapea la cancelación de una cita iniciada a 409', async () => {
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
+    cancelarCitaServicio.mockResolvedValue({
+      validar: false,
+      mensaje: 'No se puede cancelar una cita que ya comenzó.',
+      codigo: 'CITA_YA_OCURRIO',
+    });
+
+    await expect(
+      servicio.cancelar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        motivo: 'Solicitud de cancelación',
+      })
+    ).rejects.toMatchObject({ status: 409, codigo: 'CITA_YA_OCURRIO' });
+  });
+
   test('responde 404 al cancelar fuera del alcance sin llamar al servicio', async () => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
 
     await expect(
       servicio.cancelar({ id: '99', rol: 'paciente' }, {
@@ -205,7 +256,7 @@ describe('servicio de citas', () => {
     ['23514', 400, 'DATOS_INVALIDOS'],
     ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
   ])('traduce el error PostgreSQL %s al cancelar sin responder 500', async (codigo, status, codigoApi) => {
-    const servicio = crearServicioCitas({ db });
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
     cancelarCitaServicio.mockRejectedValue(
       Object.assign(new Error('database error'), { code: codigo })
     );

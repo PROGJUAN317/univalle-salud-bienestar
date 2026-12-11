@@ -7,6 +7,7 @@ const { cancelarCita } = require('../../src/services/cancelar-cita');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
 
 afterAll(async () => {
   await pool.end();
@@ -45,6 +46,14 @@ async function crearProfesional(client, n) {
   return profesional.id;
 }
 
+function cancelarConAhora(client, datos) {
+  return cancelarCita(client, datos, AHORA);
+}
+
+function agendarConAhora(client, datos) {
+  return agendarCita(client, datos, AHORA);
+}
+
 describe('cancelarCita con repositorios reales', () => {
   test('cancela una cita y agendarCita puede usar de nuevo su horario', async () => {
     await enTransaccion(async (client) => {
@@ -61,7 +70,7 @@ describe('cancelarCita con repositorios reales', () => {
         creada_por_id: administradorId,
       });
 
-      const resultadoCancelacion = await cancelarCita(client, {
+      const resultadoCancelacion = await cancelarConAhora(client, {
         citaId: citaOriginal.id,
         ejecutorId: administradorId,
         motivo: '  Solicitud de cancelación  ',
@@ -75,7 +84,7 @@ describe('cancelarCita con repositorios reales', () => {
         },
       });
 
-      const resultadoAgendamiento = await agendarCita(client, {
+      const resultadoAgendamiento = await agendarConAhora(client, {
         titularId: pacienteId,
         ejecutorId: pacienteId,
         origen: 'autogestion',
