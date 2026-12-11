@@ -45,7 +45,19 @@ function crearServicioCitas({ db }) {
     return citaPublica;
   }
 
-  return { agendar, listar, obtenerPorId };
+  async function listarCronograma(usuario) {
+    if (usuario.rol !== 'profesional') {
+      throw new AppError(
+        'Solo los profesionales pueden consultar su cronograma.',
+        403,
+        'SIN_PERMISO'
+      );
+    }
+
+    return listar(usuario, {});
+  }
+
+  return { agendar, listar, obtenerPorId, listarCronograma };
 }
 
 module.exports = { crearServicioCitas };

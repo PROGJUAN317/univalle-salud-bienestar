@@ -1,4 +1,4 @@
-# API de consulta de profesionales
+# API de Univalle Salud y Bienestar
 
 ## `POST /api/citas`
 
@@ -36,11 +36,20 @@ igual para no revelar su existencia.
 - **401/403**: sesión o autorización inválida.
 - **404**: cita inexistente o ajena.
 
-Las rutas de consulta requieren una sesión válida sin cambio de contraseña pendiente y el permiso
-`profesionales:consultar`, permitido a `paciente`, `profesional` y `administrador`. Las respuestas
-dinámicas incluyen `Cache-Control: no-store`.
+## `GET /api/cronograma`
+
+Devuelve las citas asignadas a la persona profesional de la sesión. No admite consultar el
+cronograma de otra persona ni de otros roles.
+
+- **200**: `{ "citas": [{ ... }] }`
+- **401**: sesión no válida.
+- **403**: rol distinto de profesional o cambio obligatorio de contraseña.
 
 ## `GET /api/especialidades`
+
+Las rutas de consulta de profesionales requieren una sesión válida sin cambio de contraseña
+pendiente y el permiso `profesionales:consultar`, permitido a `paciente`, `profesional` y
+`administrador`. Las respuestas dinámicas incluyen `Cache-Control: no-store`.
 
 Devuelve todas las especialidades admitidas por la restricción de `profesionales.especialidad`.
 

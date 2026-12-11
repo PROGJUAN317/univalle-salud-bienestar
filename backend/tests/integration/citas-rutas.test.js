@@ -367,4 +367,32 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       expect(idInvalido.status).toBe(400);
     });
   });
+
+  test('el cronograma solo muestra las citas asignadas al profesional autenticado', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const otroProfesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const administradorId = await crearUsuario(cliente, 'administrador');
+      const profesional = await crearProfesional(cliente, profesionalUsuarioId);
+      const otroProfesional = await crearProfesional(cliente, otroProfesionalUsuarioId);
+      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
+      await crearCita(cliente, pacienteId, otroProfesional.id, '2026-12-07T11:00:00-05:00');
+      const app = crearAplicacion(cliente);
+      const listar = jest.spyOn(citasRepository, 'listar');
+
+      const respuesta = await consultar(app, tokenPara(profesionalUsuarioId), '/api/cronograma');
+      const paciente = await consultar(app, tokenPara(pacienteId), '/api/cronograma');
+      const administrador = await consultar(app, tokenPara(administradorId), '/api/cronograma');
+      const sinSesion = await request(app).get('/api/cronograma');
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.citas).toHaveLength(1);
+      expect(respuesta.body.citas[0].profesional_id).toBe(profesional.id);
+      expect(listar).toHaveBeenCalledWith(cliente, { profesionalUsuarioId });
+      expect(paciente.status).toBe(403);
+      expect(administrador.status).toBe(403);
+      expect(sinSesion.status).toBe(401);
+    });
+  });
 });
