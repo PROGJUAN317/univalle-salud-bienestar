@@ -1,5 +1,9 @@
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 
+function esConflictoDeHorario(error) {
+  return error.code === '23P01' || error.code === '40P01';
+}
+
 async function crear(db, {
   paciente_id,
   profesional_id,
@@ -29,7 +33,7 @@ async function crear(db, {
     );
     return rows[0];
   } catch (error) {
-    if (error.code === '23P01') {
+    if (esConflictoDeHorario(error)) {
       throw new ConflictoDeHorario(error);
     }
     throw error;
@@ -66,7 +70,7 @@ async function reprogramar(db, { id, inicio, fin }) {
     );
     return rows[0] || null;
   } catch (error) {
-    if (error.code === '23P01') {
+    if (esConflictoDeHorario(error)) {
       throw new ConflictoDeHorario(error);
     }
     throw error;
