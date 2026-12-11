@@ -58,6 +58,8 @@ export type ListarCitasRespuesta = {
   total: number;
 };
 
+export type DetalleCitaRespuesta = { cita: CitaDetalle };
+
 export type EstadoEvento = "activo" | "cancelado";
 
 export type Evento = {

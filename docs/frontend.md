@@ -161,7 +161,7 @@ Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porqu
 disponibilidad y agendamiento usan el backend; el aviso se mantiene en las demás pantallas con datos
 de ejemplo, según la regla general siguiente.
 
-# Mis citas: listado paginado (D5c-1)
+# Mis citas (D5c-1 y D5c-2)
 
 `frontend/src/pages/citas/Appointments.tsx` consulta `GET /api/citas?pagina=1&limite=50` y
 `GET /api/profesionales` en paralelo mediante el cliente HTTP compartido. El listado devuelve
@@ -177,10 +177,18 @@ formatean en `America/Bogota`. Si `total` es cero se indica que no hay citas reg
 no contiene citas para la pestaña elegida, se indica que esa pestaña está vacía en la página actual.
 Los errores del listado conservan el mensaje del servidor y ofrecen reintento; en `429`, se respeta
 `Retry-After` si viene en la respuesta. Los `401` y el `403 CAMBIO_CONTRASENA_REQUERIDO` conservan el
-manejo global de sesión. Esta entrega no consulta todavía `GET /api/citas/:id`; el detalle se
-implementará en D5c-2. El backend no tiene rutas de cancelación ni reprogramación, por lo que la
-pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra «Vista previa
-con datos de ejemplo».
+manejo global de sesión.
+
+Al seleccionar «Ver detalles» se consulta `GET /api/citas/:id`, que devuelve `{ cita }` con los
+campos de la cita, incluidos profesional, `inicio`, `fin`, `motivo`, `estado`, `origen`, `creado_en`
+y los campos de cancelación. Las fechas y el rango horario se presentan en `America/Bogota`; el
+catálogo existente aporta el nombre y la especialidad del profesional, con el respaldo
+`Profesional #<id>` si no está disponible. El detalle muestra carga, el mensaje del servidor y
+reintento para `400`, `403`, `404` (incluido `CITA_NO_ENCONTRADA`) y `429`; para este último respeta
+`Retry-After` si viene en la respuesta. Los `401` de sesión y el `403 CAMBIO_CONTRASENA_REQUERIDO`
+siguen bajo el manejo global del cliente. El backend no tiene rutas de cancelación ni reprogramación,
+por lo que la pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra
+«Vista previa con datos de ejemplo».
 
 # Aviso de datos de ejemplo
 
