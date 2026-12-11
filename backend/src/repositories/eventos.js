@@ -63,4 +63,17 @@ async function cancelar(db, id, ahora) {
   return rows[0] || null;
 }
 
-module.exports = { crear, buscarPorId, bloquearPorId, listar, cancelar };
+// Guarda los cuatro datos editables. El servicio envía siempre los cuatro (los que no cambian,
+// con su valor actual), así la sentencia es fija y no se arma SQL según los campos recibidos.
+async function actualizar(db, id, { nombre, descripcion, fecha_hora, cupos }) {
+  const { rows } = await db.query(
+    `UPDATE eventos
+     SET nombre = $2, descripcion = $3, fecha_hora = $4, cupos = $5
+     WHERE id = $1
+     RETURNING id, nombre, descripcion, fecha_hora, cupos, estado, creado_por_id, creado_en`,
+    [id, nombre, descripcion, fecha_hora, cupos]
+  );
+  return rows[0] || null;
+}
+
+module.exports = { crear, buscarPorId, bloquearPorId, listar, cancelar, actualizar };

@@ -20,6 +20,18 @@ const crearEventoSchema = z.object({
   cupos: z.preprocess(cuposDesdeTexto, z.number({ error: MENSAJES.cupos })),
 });
 
+// Edición parcial: los mismos tipos que al crear, pero todos opcionales. descripcion admite null
+// para borrarla. Que llegue al menos un campo y las reglas de negocio las revisa el servicio.
+const editarEventoSchema = z.object(
+  {
+    nombre: z.string({ error: MENSAJES.nombre }).optional(),
+    descripcion: z.string({ error: 'La descripción debe ser texto.' }).nullable().optional(),
+    fecha_hora: z.string({ error: MENSAJES.fechaInvalida }).optional(),
+    cupos: z.preprocess(cuposDesdeTexto, z.number({ error: MENSAJES.cupos }).optional()),
+  },
+  { error: 'El cuerpo de la petición debe ser un objeto.' }
+);
+
 // titular_id es opcional y se pasa sin revisar a resolverTitular, que lo valida con sus
 // propios mensajes (400 TITULAR_INVALIDO, 403 TITULAR_NO_PERMITIDO). Aquí solo se exige
 // que el cuerpo sea un objeto; los demás campos (usuario_id, origen…) se descartan.
@@ -28,4 +40,4 @@ const inscribirseSchema = z.object(
   { error: 'El cuerpo de la petición debe ser un objeto.' }
 );
 
-module.exports = { eventoIdSchema, crearEventoSchema, inscribirseSchema };
+module.exports = { eventoIdSchema, crearEventoSchema, editarEventoSchema, inscribirseSchema };
