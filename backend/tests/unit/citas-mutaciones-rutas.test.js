@@ -41,3 +41,17 @@ test('un rol sin permiso recibe 403 antes de llamar a reprogramar', async () => 
   expect(respuesta.body.error.codigo).toBe('SIN_PERMISO');
   expect(servicioCitas.reprogramar).not.toHaveBeenCalled();
 });
+
+test('un rol sin permiso recibe 403 antes de llamar a cancelar', async () => {
+  const servicioCitas = { cancelar: jest.fn() };
+  const { app, token } = crearAppConRolNoPermitido(servicioCitas);
+
+  const respuesta = await request(app)
+    .post('/api/citas/80/cancelacion')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ motivo: 'Solicitud de cancelación' });
+
+  expect(respuesta.status).toBe(403);
+  expect(respuesta.body.error.codigo).toBe('SIN_PERMISO');
+  expect(servicioCitas.cancelar).not.toHaveBeenCalled();
+});

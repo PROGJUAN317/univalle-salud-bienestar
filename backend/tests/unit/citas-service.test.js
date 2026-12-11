@@ -8,9 +8,13 @@ jest.mock('../../src/services/agendar-cita', () => ({
 jest.mock('../../src/services/reprogramar-cita', () => ({
   reprogramarCita: jest.fn(),
 }));
+jest.mock('../../src/services/cancelar-cita', () => ({
+  cancelarCita: jest.fn(),
+}));
 
 const citasRepository = require('../../src/repositories/citas');
 const { reprogramarCita: reprogramarCitaServicio } = require('../../src/services/reprogramar-cita');
+const { cancelarCita: cancelarCitaServicio } = require('../../src/services/cancelar-cita');
 const { AppError } = require('../../src/middlewares/errors');
 const { crearServicioCitas } = require('../../src/services/citas');
 
@@ -28,6 +32,7 @@ beforeEach(() => {
   citasRepository.listar.mockResolvedValue({ datos: [], total: 0 });
   citasRepository.buscarParaConsultaPorId.mockResolvedValue(citaConAlcance);
   reprogramarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80' } });
+  cancelarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80', estado: 'cancelada' } });
 });
 
 describe('servicio de citas', () => {
@@ -153,5 +158,63 @@ describe('servicio de citas', () => {
         nuevoInicio: '2026-12-12T19:00:00-05:00',
       })
     ).rejects.toBe(error);
+  });
+
+  test('autoriza la cancelación del titular y pasa el motivo y ejecutor al servicio', async () => {
+    const servicio = crearServicioCitas({ db });
+    const motivo = 'Solicitud de cancelación';
+    const citaCancelada = { id: '80', estado: 'cancelada' };
+    cancelarCitaServicio.mockResolvedValue({ validar: true, cita: citaCancelada });
+
+    await expect(
+      servicio.cancelar({ id: '10', rol: 'paciente' }, { citaId: '80', motivo })
+    ).resolves.toBe(citaCancelada);
+
+    expect(cancelarCitaServicio).toHaveBeenCalledWith(db, {
+      citaId: '80',
+      ejecutorId: '10',
+      motivo,
+    });
+  });
+
+  test('un profesional puede cancelar como paciente si es titular', async () => {
+    const servicio = crearServicioCitas({ db });
+
+    await expect(
+      servicio.cancelar({ id: '10', rol: 'profesional' }, {
+        citaId: '80',
+        motivo: 'Solicitud de cancelación',
+      })
+    ).resolves.toMatchObject({ estado: 'cancelada' });
+  });
+
+  test('responde 404 al cancelar fuera del alcance sin llamar al servicio', async () => {
+    const servicio = crearServicioCitas({ db });
+
+    await expect(
+      servicio.cancelar({ id: '99', rol: 'paciente' }, {
+        citaId: '80',
+        motivo: 'Solicitud de cancelación',
+      })
+    ).rejects.toMatchObject({ status: 404, codigo: 'CITA_NO_ENCONTRADA' });
+    expect(cancelarCitaServicio).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['23503', 404, 'CITA_NO_ENCONTRADA'],
+    ['23514', 400, 'DATOS_INVALIDOS'],
+    ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
+  ])('traduce el error PostgreSQL %s al cancelar sin responder 500', async (codigo, status, codigoApi) => {
+    const servicio = crearServicioCitas({ db });
+    cancelarCitaServicio.mockRejectedValue(
+      Object.assign(new Error('database error'), { code: codigo })
+    );
+
+    await expect(
+      servicio.cancelar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        motivo: 'Solicitud de cancelación',
+      })
+    ).rejects.toMatchObject({ status, codigo: codigoApi });
   });
 });

@@ -4,6 +4,7 @@ const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 const { puedeSobre, mismoId } = require('./permisos');
 const { agendarCita } = require('./agendar-cita');
 const { reprogramarCita } = require('./reprogramar-cita');
+const { cancelarCita } = require('./cancelar-cita');
 
 const ERRORES_AGENDAMIENTO = Object.freeze({
   DATOS_INVALIDOS: 400,
@@ -21,6 +22,13 @@ const ERRORES_REPROGRAMACION = Object.freeze({
   CITA_NO_ENCONTRADA: 404,
   CITA_CANCELADA: 409,
   CONFLICTO_HORARIO: 409,
+});
+
+const ERRORES_CANCELACION = Object.freeze({
+  DATOS_INVALIDOS: 400,
+  MOTIVO_OBLIGATORIO: 400,
+  CITA_NO_ENCONTRADA: 404,
+  CITA_YA_CANCELADA: 409,
 });
 
 const CODIGOS_CONEXION_BASE_DATOS = new Set([
@@ -184,6 +192,18 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
     });
   }
 
+  async function cancelar(usuario, { citaId, motivo }) {
+    return conErroresBaseDatos(async () => {
+      await obtenerCitaEnAlcance(usuario, citaId, 'citas:cancelar');
+      const resultado = await cancelarCita(db, {
+        citaId,
+        ejecutorId: usuario.id,
+        motivo,
+      });
+      return lanzarErrorOperacion(resultado, ERRORES_CANCELACION).cita;
+    });
+  }
+
   async function listarCronograma(usuario, filtros = {}) {
     if (usuario.rol !== 'profesional') {
       throw new AppError(
@@ -210,7 +230,7 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
     return resultado.datos;
   }
 
-  return { agendar, listar, obtenerPorId, reprogramar, listarCronograma };
+  return { agendar, listar, obtenerPorId, reprogramar, cancelar, listarCronograma };
 }
 
 module.exports = { crearServicioCitas };

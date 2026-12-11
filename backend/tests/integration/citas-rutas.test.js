@@ -86,6 +86,13 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       .send(body);
   }
 
+  function cancelar(app, token, id, body) {
+    return request(app)
+      .post(`/api/citas/${id}/cancelacion`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+  }
+
   function consultar(app, token, ruta = '/api/citas') {
     return request(app)
       .get(ruta)
@@ -607,6 +614,132 @@ describeConBase('rutas de citas con PostgreSQL', () => {
 
       expect(ajenaRespuesta.status).toBe(404);
       expect(ajenaRespuesta.body.error.codigo).toBe('CITA_NO_ENCONTRADA');
+      expect(inexistente.status).toBe(404);
+      expect(idInvalido.status).toBe(400);
+      expect(sinSesion.status).toBe(401);
+    });
+  });
+
+  test('cancela sin borrar, guarda los datos y libera el horario para otra cita', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const cita = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const sinMotivo = await cancelar(app, token, cita.id, {});
+      const motivoEnBlanco = await cancelar(app, token, cita.id, { motivo: '   ' });
+      const respuesta = await cancelar(app, token, cita.id, {
+        motivo: '  Cambio de planes  ',
+      });
+      const filaPersistida = await citasRepository.buscarPorId(cliente, cita.id);
+      const nuevaCita = await agendar(app, token, {
+        profesional_id: profesional.id,
+        inicio: '2026-12-07T10:00:00-05:00',
+      });
+      const repetida = await cancelar(app, token, cita.id, {
+        motivo: 'Cancelación repetida',
+      });
+
+      expect(sinMotivo.status).toBe(400);
+      expect(motivoEnBlanco.status).toBe(400);
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.cita).toMatchObject({
+        id: cita.id,
+        estado: 'cancelada',
+        cancelada_por_id: pacienteId,
+        motivo_cancelacion: 'Cambio de planes',
+      });
+      expect(respuesta.body.cita.cancelada_en).toBeTruthy();
+      expect(filaPersistida).toMatchObject({
+        id: cita.id,
+        estado: 'cancelada',
+        cancelada_por_id: pacienteId,
+        motivo_cancelacion: 'Cambio de planes',
+      });
+      expect(nuevaCita.status).toBe(201);
+      expect(nuevaCita.body.cita.estado).toBe('activa');
+      expect(repetida.status).toBe(409);
+      expect(repetida.body.error.codigo).toBe('CITA_YA_CANCELADA');
+    });
+  });
+
+  test('el profesional titular puede reprogramar y cancelar su cita como paciente', async () => {
+    await enTransaccion(async (cliente) => {
+      const profesionalTitularId = await crearUsuario(cliente, 'profesional');
+      const otroProfesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const cita = await crearCita(
+        cliente,
+        profesionalTitularId,
+        otroProfesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(profesionalTitularId);
+
+      const reprogramada = await reprogramar(app, token, cita.id, {
+        inicio: '2026-12-07T12:00:00-05:00',
+      });
+      const cancelada = await cancelar(app, token, cita.id, {
+        motivo: 'Cambio de planes',
+      });
+
+      expect(reprogramada.status).toBe(200);
+      expect(reprogramada.body.cita.id).toBe(cita.id);
+      expect(reprogramada.body.cita.inicio).toBe('2026-12-07T17:00:00.000Z');
+      expect(cancelada.status).toBe(200);
+      expect(cancelada.body.cita).toMatchObject({
+        id: cita.id,
+        paciente_id: profesionalTitularId,
+        estado: 'cancelada',
+        motivo_cancelacion: 'Cambio de planes',
+      });
+    });
+  });
+
+  test('cancelar responde 404 para cita ajena o inexistente y 401 sin sesión', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const otroPacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const ajena = await crearCita(
+        cliente,
+        otroPacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const respuestaAjena = await cancelar(app, token, ajena.id, { motivo: 'No corresponde' });
+      const inexistente = await cancelar(
+        app,
+        token,
+        '999999999999999999',
+        { motivo: 'No existe' }
+      );
+      const idInvalido = await cancelar(app, token, 'no-id', { motivo: 'No corresponde' });
+      const sinSesion = await request(app)
+        .post(`/api/citas/${ajena.id}/cancelacion`)
+        .send({ motivo: 'No corresponde' });
+
+      expect(respuestaAjena.status).toBe(404);
+      expect(respuestaAjena.body.error.codigo).toBe('CITA_NO_ENCONTRADA');
       expect(inexistente.status).toBe(404);
       expect(idInvalido.status).toBe(400);
       expect(sinSesion.status).toBe(401);

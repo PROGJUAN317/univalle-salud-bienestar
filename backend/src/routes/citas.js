@@ -4,6 +4,7 @@ const {
   crearCitaSchema,
   citaIdSchema,
   reprogramarCitaSchema,
+  cancelarCitaSchema,
   filtrosCitasSchema,
 } = require('../schemas/citas');
 const { resolverTitular } = require('../services/permisos');
@@ -56,6 +57,13 @@ module.exports = function citasRouter({
       nuevoInicio: inicio,
       motivo,
     });
+    res.set('Cache-Control', 'no-store').status(200).json({ cita });
+  });
+
+  router.post('/:id/cancelacion', ...protegida('citas:cancelar'), async (req, res) => {
+    const { id } = citaIdSchema.parse(req.params);
+    const { motivo } = cancelarCitaSchema.parse(req.body ?? {});
+    const cita = await servicioCitas.cancelar(req.usuario, { citaId: id, motivo });
     res.set('Cache-Control', 'no-store').status(200).json({ cita });
   });
 

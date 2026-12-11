@@ -1,5 +1,6 @@
 const {
   reprogramarCitaSchema,
+  cancelarCitaSchema,
   filtrosCitasSchema,
   filtrosCronogramaSchema,
 } = require('../../src/schemas/citas');
@@ -25,6 +26,25 @@ describe('reprogramarCitaSchema', () => {
     { inicio: '2026-12-12T19:00:00-05:00', motivo: 'a'.repeat(501) },
   ])('rechaza fecha o motivo inválido: %p', (cuerpo) => {
     expect(reprogramarCitaSchema.safeParse(cuerpo).success).toBe(false);
+  });
+});
+
+describe('cancelarCitaSchema', () => {
+  test('recorta espacios y acepta un motivo de hasta 500 caracteres', () => {
+    expect(cancelarCitaSchema.parse({ motivo: '  Solicitud de cancelación  ' })).toEqual({
+      motivo: 'Solicitud de cancelación',
+    });
+    expect(cancelarCitaSchema.parse({ motivo: 'a'.repeat(500) })).toEqual({
+      motivo: 'a'.repeat(500),
+    });
+  });
+
+  test.each([
+    {},
+    { motivo: '   ' },
+    { motivo: 'a'.repeat(501) },
+  ])('rechaza motivo ausente, vacío o demasiado largo: %p', (cuerpo) => {
+    expect(cancelarCitaSchema.safeParse(cuerpo).success).toBe(false);
   });
 });
 

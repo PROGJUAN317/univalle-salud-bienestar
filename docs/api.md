@@ -29,6 +29,19 @@ asignado o un administrador. El cuerpo requiere `inicio` como fecha y hora ISO 8
 - **409**: cita cancelada o cruce de horario.
 - **503**: base de datos no disponible.
 
+## `POST /api/citas/:id/cancelacion`
+
+Cancela una cita dentro del alcance del usuario: el paciente titular, el profesional asignado o un
+administrador. El cuerpo requiere `motivo`, que se limpia de espacios sobrantes y debe quedar entre
+1 y 500 caracteres. La cita se conserva y registra quién la canceló, cuándo y el motivo.
+
+- **200**: `{ "cita": { ... } }` con `estado: "cancelada"`.
+- **400**: identificador o motivo inválidos.
+- **401/403**: sesión no válida o cambio obligatorio de contraseña.
+- **404**: cita inexistente o fuera del alcance.
+- **409**: la cita ya estaba cancelada.
+- **503**: base de datos no disponible.
+
 ## `GET /api/citas`
 
 Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional ve las
