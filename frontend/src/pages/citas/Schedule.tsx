@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
 import { Icon, Field, PageTitle } from "@/components/ui";
 import type { Role } from "@/lib/types";
 
@@ -15,6 +16,7 @@ function Schedule({ role, onDone }: { role: Role; onDone: () => void }) {
   const times = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"];
   return (
     <>
+      <AvisoVistaPrevia />
       <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title="Agenda tu cita" description="Elige la atención y el horario que mejor se adapte a ti." />
       <Stepper step={step} />
       <div className="surface schedule-card">

@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, onSesionExpirada, sesion } from "@/lib/api";
+import { ApiError, api, onCambioContrasenaRequerido, onSesionExpirada, sesion } from "@/lib/api";
 import type { Usuario } from "@/lib/types";
 
 export type DatosRegistro = {
@@ -12,10 +12,11 @@ export type DatosRegistro = {
   contrasena: string;
 };
 
-type Estado = "cargando" | "anonimo" | "autenticado";
+type Estado = "cargando" | "anonimo" | "autenticado" | "error";
 
 type AuthValor = {
   estado: Estado;
+  errorPerfil: string;
   sesionTerminada: boolean;
   /** Persona con sesión iniciada. Solo es null cuando estado !== "autenticado". */
   usuario: Usuario | null;
@@ -24,8 +25,10 @@ type AuthValor = {
   /** Crea la cuenta de paciente. No inicia sesión (así lo define el backend). */
   registrar: (datos: DatosRegistro) => Promise<string>;
   cerrarSesion: () => void;
+  reintentarPerfil: () => Promise<void>;
   /** Vuelve a pedir el perfil (p. ej. tras cambiar la contraseña). */
   refrescarPerfil: () => Promise<void>;
+  cambiarContrasena: (contrasena_actual: string, contrasena_nueva: string) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthValor | null>(null);
@@ -33,10 +36,12 @@ const AuthContext = createContext<AuthValor | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<Estado>(() => (sesion.leer() ? "cargando" : "anonimo"));
   const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [errorPerfil, setErrorPerfil] = useState("");
   const [sesionTerminada, setSesionTerminada] = useState(false);
   const cerrarSesion = useCallback(() => {
     sesion.borrar();
     setUsuario(null);
+    setErrorPerfil("");
     setEstado("anonimo");
     setSesionTerminada(false);
   }, []);
@@ -44,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const manejarSesionExpirada = useCallback(() => {
     sesion.borrar();
     setUsuario(null);
+    setErrorPerfil("");
     setEstado("anonimo");
     setSesionTerminada(true);
   }, []);
@@ -51,19 +57,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const cargarPerfil = useCallback(async () => {
     const { usuario } = await api.get<{ usuario: Usuario }>("/auth/yo");
     setUsuario(usuario);
+    setErrorPerfil("");
     setEstado("autenticado");
     setSesionTerminada(false);
     return usuario;
+  }, []);
+
+  const manejarErrorPerfil = useCallback((error: unknown) => {
+    if (
+      error instanceof ApiError
+      && error.status === 401
+      && (error.codigo === "SESION_EXPIRADA" || error.codigo === "SESION_NO_VALIDA")
+    ) return;
+    setErrorPerfil(error instanceof ApiError ? error.message : "No se pudo cargar el perfil. Intenta de nuevo.");
+    setEstado("error");
   }, []);
 
   // Al abrir o recargar la página: si hay token guardado, se valida pidiendo el perfil.
   useEffect(() => {
     if (!sesion.leer()) return;
 
-    cargarPerfil().catch(() => {
-      if (sesion.leer()) cerrarSesion();
+    cargarPerfil().catch((error: unknown) => {
+      if (sesion.leer()) manejarErrorPerfil(error);
     });
-  }, [cargarPerfil, cerrarSesion]);
+  }, [cargarPerfil, manejarErrorPerfil]);
 
   // Si cualquier petición protegida recibe 401 de sesión vencida, se vuelve al login.
   useEffect(() => {
@@ -71,27 +88,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onSesionExpirada(null);
   }, [manejarSesionExpirada]);
 
+  const requerirCambioContrasena = useCallback(() => {
+    setUsuario((actual) => actual ? { ...actual, debe_cambiar_contrasena: true } : actual);
+  }, []);
+
+  useEffect(() => {
+    onCambioContrasenaRequerido(requerirCambioContrasena);
+    return () => onCambioContrasenaRequerido(null);
+  }, [requerirCambioContrasena]);
+
   const iniciarSesion: AuthValor["iniciarSesion"] = useCallback(async (tipo_documento, numero_documento, contrasena) => {
     const { token } = await api.post<{ token: string }>("/auth/login", { tipo_documento, numero_documento, contrasena });
     sesion.guardar(token);
     try {
       return await cargarPerfil();
-    } catch (error) {
-      if (sesion.leer()) cerrarSesion();
+    } catch (error: unknown) {
+      if (sesion.leer()) manejarErrorPerfil(error);
       throw error;
     }
-  }, [cargarPerfil, cerrarSesion]);
+  }, [cargarPerfil, manejarErrorPerfil]);
 
   const registrar: AuthValor["registrar"] = useCallback(async (datos) => {
     const { mensaje } = await api.post<{ mensaje: string }>("/auth/registro", datos);
     return mensaje;
   }, []);
 
+  const cambiarContrasena: AuthValor["cambiarContrasena"] = useCallback(async (contrasena_actual, contrasena_nueva) => {
+    const { mensaje } = await api.patch<{ mensaje: string }>("/auth/contrasena", {
+      contrasena_actual,
+      contrasena_nueva,
+    });
+    setUsuario((actual) => actual ? { ...actual, debe_cambiar_contrasena: false } : actual);
+    return mensaje;
+  }, []);
+
+  const reintentarPerfil = useCallback(async () => {
+    if (!sesion.leer()) return;
+    setErrorPerfil("");
+    setEstado("cargando");
+    try {
+      await cargarPerfil();
+    } catch (error: unknown) {
+      if (sesion.leer()) manejarErrorPerfil(error);
+    }
+  }, [cargarPerfil, manejarErrorPerfil]);
+
   const refrescarPerfil = useCallback(async () => { await cargarPerfil(); }, [cargarPerfil]);
 
   const valor = useMemo(
-    () => ({ estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil }),
-    [estado, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, refrescarPerfil],
+    () => ({ estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena }),
+    [estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena],
   );
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

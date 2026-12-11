@@ -68,6 +68,24 @@ contener al menos un carácter; no se exige en el login la política de contrase
 - **429**: se muestra el mensaje del servidor y se usa `Retry-After`, en segundos, para controlar la
   cuenta regresiva.
 
+## Perfil y estado de sesión
+
+El menú usa `usuario.rol` obtenido de `/api/auth/yo`, nunca el rol del token. Si falta o es
+desconocido, la interfaz falla cerrada y muestra únicamente una alerta y «Cerrar sesión», sin menú
+ni contenido. Ante errores de `/yo` que no sean de sesión conserva la sesión y ofrece «Reintentar»
+y «Cerrar sesión»; `SESION_EXPIRADA` y `SESION_NO_VALIDA` llevan al Login con «Tu sesión terminó.
+Ingresa de nuevo.». Si una ruta protegida responde `403 CAMBIO_CONTRASENA_REQUERIDO`, el cliente
+conserva la sesión y marca el perfil como bloqueado por cambio obligatorio: la aplicación fuerza
+Perfil, limita el menú a esa pantalla y muestra el aviso de cambio de contraseña. No se muestra el
+mensaje del `403` como error de la pantalla anterior ni se vuelve a solicitar `/yo`. Al cambiar la
+contraseña correctamente, se quita el bloqueo y vuelve a habilitarse la navegación. Perfil muestra
+los ocho campos de `/yo`, todos de solo lectura. El esquema detallado está documentado en
+[autenticacion.md](./autenticacion.md).
+
+En `PATCH /api/auth/contrasena`, los errores `400` conservan la sesión y muestran el mensaje del
+servidor. `CONTRASENA_ACTUAL_INCORRECTA` se presenta en la alerta general de Perfil; los errores
+`DATOS_INVALIDOS` con detalles para `contrasena_nueva` también se muestran junto a ese campo.
+
 ## Formato de errores
 
 Las respuestas de error siguen esta forma:
@@ -84,6 +102,32 @@ Las respuestas de error siguen esta forma:
 
 `detalles` puede omitirse. `Retry-After` se interpreta únicamente para respuestas `429`; el cliente
 acepta el valor en segundos y la fecha HTTP estándar, convirtiendo esta última a segundos restantes.
+
+## Consulta de eventos
+
+El modo de comunidad de `frontend/src/pages/eventos/Events.tsx` obtiene la lista con
+`api.get("/eventos")`. Usa los tipos `Evento` y `EventosRespuesta` de `frontend/src/lib/types.ts`;
+los campos de la respuesta pertenecen al contrato del backend, no a los antiguos datos de ejemplo.
+La fecha se presenta con la zona `America/Bogota`; si la descripción es `null`, se indica
+«Descripción no disponible». También se muestran los cupos ocupados y restantes y el estado
+cancelado mediante texto.
+
+La pantalla consulta la lista y no solicita por separado `GET /api/eventos/:id`: no hay una vista de
+detalle independiente en esta entrega. Las inscripciones tampoco están conectadas; el botón queda
+deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
+ejemplo y el aviso correspondiente.
+
+# Aviso de datos de ejemplo
+
+Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso
+**«Vista previa con datos de ejemplo»**. El aviso evita que la persona usuaria confunda una demostración
+con información real del servicio. Se reutiliza el componente `AvisoVistaPrevia` de
+`frontend/src/components/AvisoVistaPrevia.tsx`.
+
+El aviso se mantiene mientras la pantalla muestre datos de ejemplo, incluso si combina esos datos con
+información real, como el perfil devuelto por `GET /api/auth/yo`. Se quita únicamente cuando el contenido
+ficticio de esa pantalla se haya reemplazado por datos obtenidos de la fuente real correspondiente.
+No se muestra en Login ni Registro.
 
 # Requisitos y comandos del frontend
 

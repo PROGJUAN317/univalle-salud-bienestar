@@ -118,9 +118,19 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
                 {TIPOS_DOCUMENTO.map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
               </select>
             </Field>
-            <Field label="Número de documento">
-              <input name="numero_documento" aria-invalid={Boolean(errores.numero_documento)} required value={numero} onChange={(e) => setNumero(e.target.value)} autoComplete="username" placeholder="Escribe tu número" />
-              {errores.numero_documento && <small className="error-text" role="alert">{errores.numero_documento}</small>}
+            <Field
+              label="Número de documento"
+              error={errores.numero_documento}
+            >
+              <input
+                name="numero_documento"
+                aria-invalid={Boolean(errores.numero_documento)}
+                required
+                value={numero}
+                onChange={(e) => setNumero(e.target.value)}
+                autoComplete="username"
+                placeholder="Escribe tu número"
+              />
             </Field>
             <Field label="Contraseña" error={errores.contrasena}>
               <input name="contrasena" aria-invalid={Boolean(errores.contrasena)} required type="password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
@@ -136,7 +146,16 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
               <p className="error-note" role="alert">{error}</p>
             )
           )}
-          {reintentarEn > 0 && <p role="status">Podrás intentarlo de nuevo en {reintentarEn} segundos.</p>}
+          {reintentarEn > 0 && (
+            <div>
+              <p role="status">
+                Por seguridad, espera antes de intentar de nuevo.
+              </p>
+              <p aria-hidden="true">
+                Podrás intentarlo de nuevo en {reintentarEn} segundos.
+              </p>
+             </div>
+          )}
           <button className="btn primary full" type="submit" disabled={enviando || reintentarEn > 0}>{enviando ? "Ingresando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Ingresar <Icon name="arrow" /></>}</button>
           <a className="help-contact" href="mailto:bienestar.tulua@correounivalle.edu.co">
             <span><Icon name="mail" size={18} /></span>

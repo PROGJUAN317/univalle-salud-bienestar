@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
 import { Icon, PageTitle, Modal, EstadoVacio } from "@/components/ui";
 
 type AppointmentStatus = "upcoming" | "history" | "cancelled";
@@ -20,6 +21,7 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
   };
   return (
     <>
+      <AvisoVistaPrevia />
       <PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta y administra tus citas de bienestar." />
       <div className="filter-tabs">{([["upcoming", "Próximas"], ["history", "Historial"], ["cancelled", "Canceladas"]] as [AppointmentStatus, string][]).map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label} <span>{appointments.filter((appointment) => appointment.status === id).length}</span></button>)}</div>
       <div className="list-stack">

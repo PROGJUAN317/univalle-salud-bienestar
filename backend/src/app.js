@@ -6,8 +6,10 @@ const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const profesionalesRouter = require('./routes/profesionales');
 const eventosRouter = require('./routes/eventos');
+const consultaProfesionalesRouter = require('./routes/consulta-profesionales');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
+const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
 const { crearServicioEventos } = require('./services/eventos');
 const { crearServicioInscripciones } = require('./services/inscripciones');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
@@ -23,8 +25,10 @@ function createApp({
   config,
   logger,
   authRateLimits = {},
+  frontendDistPath = path.resolve(__dirname, '../../frontend/dist'),
   usuariosRepository = crearRepositorioUsuarios(db),
   servicioProfesionales = crearServicioProfesionales({ db }),
+  servicioConsultaProfesionales = crearServicioConsultaProfesionales({ db }),
   servicioEventos = crearServicioEventos({ db }),
   servicioInscripciones = crearServicioInscripciones({ pool: db }),
 }) {
@@ -37,12 +41,11 @@ function createApp({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          // DEUDA TÉCNICA: 'unsafe-inline' porque objetivos.html y contacto.html tienen scripts
-          // en línea. Al moverlos a js/, quitar esta excepción (ver docs/riesgos.md).
-          scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://code.jquery.com'],
+          scriptSrc: ["'self'"],
+          scriptSrcAttr: ["'none'"],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          imgSrc: ["'self'", 'data:', 'https://images.unsplash.com'],
+          imgSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
         },
       },
@@ -97,9 +100,16 @@ function createApp({
     servicioInscripciones,
   }));
 
+  app.use('/api', consultaProfesionalesRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioConsultaProfesionales,
+  }));
+
   // Aquí se registrarán las demás rutas de negocio.
   // El frontend (React + Vite) se compila a frontend/dist; en desarrollo se usa `npm run dev` en frontend/.
-  app.use(express.static(path.resolve(__dirname, '../../frontend/dist')));
+  app.use(express.static(frontendDistPath));
   app.use(notFound);
   app.use(errorHandler({ logger }));
   return app;
