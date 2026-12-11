@@ -181,6 +181,25 @@ admiten inscripciones nuevas.
 - **409** `EVENTO_YA_CANCELADO`: "Este evento ya fue cancelado."
 - **409** `EVENTO_NO_DISPONIBLE`: "Este evento ya ocurrió." (un evento pasado no se cancela).
 
+## `GET /api/eventos/:id/inscripciones`
+
+Lista quiénes están inscritos en un evento. Solo `administrador` (permiso `eventos:gestionar`).
+Incluye las inscripciones canceladas, también si el evento está cancelado; primero las activas y
+luego en orden de inscripción. Por minimización de datos solo trae el nombre: ni documento ni
+correo.
+
+```json
+{ "participantes": [
+  { "id": "3", "usuario_id": "10", "nombre_completo": "Ana Prueba", "estado": "activa",
+    "origen": "autogestion", "creada_en": "2026-12-11T15:00:00.000Z", "cancelada_en": null }
+] }
+```
+
+- **200**: `{ "participantes": [ ... ] }` (vacía si nadie se ha inscrito).
+- **400**: "El identificador del evento no es válido."
+- **403** `SIN_PERMISO`: si no es administrador.
+- **404** `EVENTO_NO_ENCONTRADO`: "El evento no existe."
+
 ## `POST /api/eventos/:id/inscripciones`
 
 Inscribe en un evento. Permiso `eventos:inscribirse` (los tres roles). El cuerpo es opcional:
