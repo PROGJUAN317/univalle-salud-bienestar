@@ -97,6 +97,26 @@ describeConBase('rutas de citas con PostgreSQL', () => {
     });
   }
 
+  function sumarFecha(fecha, dias) {
+    const resultado = new Date(`${fecha}T00:00:00Z`);
+    resultado.setUTCDate(resultado.getUTCDate() + dias);
+    return resultado.toISOString().slice(0, 10);
+  }
+
+  function semanaActualBogota() {
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const valores = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
+    const hoy = `${valores.year}-${valores.month}-${valores.day}`;
+    const dia = new Date(`${hoy}T00:00:00Z`).getUTCDay();
+    const lunes = sumarFecha(hoy, -((dia + 6) % 7));
+    return { lunes, domingo: sumarFecha(lunes, 6) };
+  }
+
   beforeAll(() => {
     pool = new Pool({ connectionString: env.databaseUrl });
   });
@@ -319,10 +339,11 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       const todas = await consultar(app, tokenPara(administradorId));
 
       expect(propias.status).toBe(200);
-      expect(propias.body.citas).toHaveLength(1);
-      expect(propias.body.citas[0].paciente_id).toBe(pacienteId);
+      expect(propias.body.datos).toHaveLength(1);
+      expect(propias.body.datos[0].paciente_id).toBe(pacienteId);
+      expect(propias.body).toMatchObject({ pagina: 1, limite: 50, total: 1 });
       expect(todas.status).toBe(200);
-      expect(todas.body.citas).toHaveLength(2);
+      expect(todas.body.datos).toHaveLength(2);
     });
   });
 
@@ -333,16 +354,22 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       const otroProfesionalUsuarioId = await crearUsuario(cliente, 'profesional');
       const profesional = await crearProfesional(cliente, profesionalUsuarioId);
       const otroProfesional = await crearProfesional(cliente, otroProfesionalUsuarioId);
-      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
-      await crearCita(cliente, pacienteId, otroProfesional.id, '2026-12-07T11:00:00-05:00');
+      const { lunes } = semanaActualBogota();
+      await crearCita(cliente, pacienteId, profesional.id, `${lunes}T10:00:00-05:00`);
+      await crearCita(
+        cliente,
+        pacienteId,
+        otroProfesional.id,
+        `${sumarFecha(lunes, 1)}T10:00:00-05:00`
+      );
       const app = crearAplicacion(cliente);
 
       const asignadas = await consultar(app, tokenPara(profesionalUsuarioId));
       const sinSesion = await request(app).get('/api/citas');
 
       expect(asignadas.status).toBe(200);
-      expect(asignadas.body.citas).toHaveLength(1);
-      expect(asignadas.body.citas[0].profesional_id).toBe(profesional.id);
+      expect(asignadas.body.datos).toHaveLength(1);
+      expect(asignadas.body.datos[0].profesional_id).toBe(profesional.id);
       expect(sinSesion.status).toBe(401);
     });
   });
@@ -374,7 +401,7 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       const detalle = await consultar(app, token, `/api/citas/${citaComoPaciente.id}`);
 
       expect(listado.status).toBe(200);
-      expect(listado.body.citas.map((cita) => cita.id)).toEqual([
+      expect(listado.body.datos.map((cita) => cita.id)).toEqual([
         citaComoPaciente.id,
         citaAsignada.id,
       ]);
@@ -404,8 +431,48 @@ describeConBase('rutas de citas con PostgreSQL', () => {
         .set('Authorization', `Bearer ${tokenPara(pacienteId)}`);
 
       expect(filtradas.status).toBe(200);
-      expect(filtradas.body.citas).toHaveLength(1);
+      expect(filtradas.body.datos).toHaveLength(1);
       expect(rangoInvalido.status).toBe(400);
+    });
+  });
+
+  test('el listado pagina por defecto, rechaza límite mayor a 100 y devuelve la segunda página', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const primerInicio = Date.parse('2026-12-07T15:00:00Z');
+      for (let indice = 0; indice < 51; indice += 1) {
+        await crearCita(
+          cliente,
+          pacienteId,
+          profesional.id,
+          new Date(primerInicio + indice * 24 * 60 * 60 * 1000).toISOString()
+        );
+      }
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const porDefecto = await consultar(app, token);
+      const limiteExcesivo = await request(app)
+        .get('/api/citas')
+        .query({ limite: 101 })
+        .set('Authorization', `Bearer ${token}`);
+      const segundaPagina = await request(app)
+        .get('/api/citas')
+        .query({ limite: 25, pagina: 2 })
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(porDefecto.status).toBe(200);
+      expect(porDefecto.body).toMatchObject({ pagina: 1, limite: 50, total: 51 });
+      expect(porDefecto.body.datos).toHaveLength(50);
+      expect(limiteExcesivo.status).toBe(400);
+      expect(segundaPagina.status).toBe(200);
+      expect(segundaPagina.body).toMatchObject({ pagina: 2, limite: 25, total: 51 });
+      expect(segundaPagina.body.datos).toHaveLength(25);
+      expect(segundaPagina.body.datos[0].id).toBe(porDefecto.body.datos[25].id);
     });
   });
 
@@ -454,8 +521,20 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       const administradorId = await crearUsuario(cliente, 'administrador');
       const profesional = await crearProfesional(cliente, profesionalUsuarioId);
       const otroProfesional = await crearProfesional(cliente, otroProfesionalUsuarioId);
-      await crearCita(cliente, pacienteId, profesional.id, '2026-12-07T10:00:00-05:00');
-      await crearCita(cliente, pacienteId, otroProfesional.id, '2026-12-07T11:00:00-05:00');
+      const { lunes } = semanaActualBogota();
+      await crearCita(cliente, pacienteId, profesional.id, `${lunes}T10:00:00-05:00`);
+      await crearCita(
+        cliente,
+        pacienteId,
+        otroProfesional.id,
+        `${sumarFecha(lunes, 1)}T10:00:00-05:00`
+      );
+      await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        `${sumarFecha(lunes, 7)}T10:00:00-05:00`
+      );
       const app = crearAplicacion(cliente);
       const listar = jest.spyOn(citasRepository, 'listar');
 
@@ -467,10 +546,62 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       expect(respuesta.status).toBe(200);
       expect(respuesta.body.citas).toHaveLength(1);
       expect(respuesta.body.citas[0].profesional_id).toBe(profesional.id);
-      expect(listar).toHaveBeenCalledWith(cliente, { profesionalUsuarioId });
+      expect(listar).toHaveBeenCalledWith(
+        cliente,
+        expect.objectContaining({
+          profesionalUsuarioId,
+          incluirCitasComoPaciente: false,
+          hastaExclusiva: true,
+          limite: null,
+        })
+      );
       expect(paciente.status).toBe(403);
       expect(administrador.status).toBe(403);
       expect(sinSesion.status).toBe(401);
+    });
+  });
+
+  test('el cronograma usa la semana de Bogotá y valida rangos explícitos de hasta 31 días', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const profesional = await crearProfesional(cliente, profesionalUsuarioId);
+      const { lunes } = semanaActualBogota();
+      await crearCita(cliente, pacienteId, profesional.id, `${lunes}T10:00:00-05:00`);
+      await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        `${sumarFecha(lunes, 2)}T10:00:00-05:00`
+      );
+      await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        `${sumarFecha(lunes, 7)}T10:00:00-05:00`
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(profesionalUsuarioId);
+      const semana = await consultar(app, token, '/api/cronograma');
+      const rangoValido = await request(app)
+        .get('/api/cronograma')
+        .query({ desde: lunes, hasta: sumarFecha(lunes, 2) })
+        .set('Authorization', `Bearer ${token}`);
+      const rangoInvertido = await request(app)
+        .get('/api/cronograma')
+        .query({ desde: sumarFecha(lunes, 2), hasta: lunes })
+        .set('Authorization', `Bearer ${token}`);
+      const rangoExtenso = await request(app)
+        .get('/api/cronograma')
+        .query({ desde: lunes, hasta: sumarFecha(lunes, 31) })
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(semana.status).toBe(200);
+      expect(semana.body.citas).toHaveLength(2);
+      expect(rangoValido.status).toBe(200);
+      expect(rangoValido.body.citas).toHaveLength(2);
+      expect(rangoInvertido.status).toBe(400);
+      expect(rangoExtenso.status).toBe(400);
     });
   });
 });

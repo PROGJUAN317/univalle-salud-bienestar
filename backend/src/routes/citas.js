@@ -37,8 +37,8 @@ module.exports = function citasRouter({
 
   router.get('/', ...protegida('citas:consultar'), async (req, res) => {
     const filtros = filtrosCitasSchema.parse(req.query);
-    const citas = await servicioCitas.listar(req.usuario, filtros);
-    res.set('Cache-Control', 'no-store').json({ citas });
+    const resultado = await servicioCitas.listar(req.usuario, filtros);
+    res.set('Cache-Control', 'no-store').json(resultado);
   });
 
   router.get('/:id', ...protegida('citas:consultar'), async (req, res) => {

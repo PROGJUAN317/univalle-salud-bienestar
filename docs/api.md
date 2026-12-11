@@ -17,13 +17,14 @@ y ejecutora.
 
 ## `GET /api/citas`
 
-Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional las asignadas
-a su perfil y el administrador todas. Incluye citas activas y canceladas. Los filtros `desde` y
-`hasta` son opcionales, aceptan instantes ISO 8601 con zona horaria y aplican inclusivamente sobre
-`inicio`.
+Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional ve las
+asignadas a su perfil y aquellas donde es paciente, y el administrador ve todas. Incluye citas
+activas y canceladas. Los filtros `desde` y `hasta` son opcionales, aceptan instantes ISO 8601 con
+zona horaria y aplican inclusivamente sobre `inicio`. `limite` indica el tamaño de página (por
+defecto 50, máximo 100) y `pagina` empieza en 1 (por defecto 1).
 
-- **200**: `{ "citas": [{ ... }] }`
-- **400**: filtro inválido o `desde` posterior a `hasta`.
+- **200**: `{ "datos": [{ ... }], "pagina": 1, "limite": 50, "total": 0 }`
+- **400**: filtro inválido, `desde` posterior a `hasta`, o paginación fuera de rango.
 - **401/403**: sesión o autorización inválida.
 
 ## `GET /api/citas/:id`
@@ -38,10 +39,13 @@ igual para no revelar su existencia.
 
 ## `GET /api/cronograma`
 
-Devuelve las citas asignadas a la persona profesional de la sesión. No admite consultar el
-cronograma de otra persona ni de otros roles.
+Devuelve las citas asignadas a la persona profesional de la sesión. Acepta `desde` y `hasta` como
+fechas `AAAA-MM-DD`; se deben indicar juntas, el rango es inclusivo y no puede superar 31 días. Si
+se omiten ambas, devuelve la semana actual (lunes a domingo) en `America/Bogota`. No admite
+consultar el cronograma de otra persona ni de otros roles.
 
 - **200**: `{ "citas": [{ ... }] }`
+- **400**: fecha inválida, rango incompleto, invertido o superior a 31 días.
 - **401**: sesión no válida.
 - **403**: rol distinto de profesional o cambio obligatorio de contraseña.
 

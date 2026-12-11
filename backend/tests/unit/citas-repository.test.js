@@ -1,6 +1,7 @@
 const {
   crear,
   reprogramar,
+  listar,
 } = require('../../src/repositories/citas');
 const { ConflictoDeHorario } = require('../../src/errors/conflicto-de-horario');
 
@@ -40,5 +41,45 @@ describe.each(operaciones)('repositorio de citas: %s', (_nombre, operacion, dato
     const db = { query: jest.fn().mockRejectedValue(error) };
 
     await expect(operacion(db, datos)).rejects.toBe(error);
+  });
+});
+
+describe('repositorio de citas: listar', () => {
+  test('aplica alcance, rango y paginación con parámetros SQL', async () => {
+    const db = {
+      query: jest.fn()
+        .mockResolvedValueOnce({ rows: [{ total: '51' }] })
+        .mockResolvedValueOnce({ rows: [{ id: '26' }] }),
+    };
+    const filtros = {
+      profesionalUsuarioId: '22',
+      incluirCitasComoPaciente: true,
+      desde: '2026-12-01T00:00:00Z',
+      hasta: '2026-12-31T23:59:59Z',
+      limite: 25,
+      offset: 25,
+    };
+
+    await expect(listar(db, filtros)).resolves.toEqual({
+      datos: [{ id: '26' }],
+      total: 51,
+    });
+
+    expect(db.query).toHaveBeenCalledTimes(2);
+    const [consultaConteo, parametrosConteo] = db.query.mock.calls[0];
+    const [consultaDatos, parametrosDatos] = db.query.mock.calls[1];
+    expect(consultaConteo).toContain('p.usuario_id = $2');
+    expect(consultaConteo).toContain('c.paciente_id = $2');
+    expect(parametrosConteo).toEqual([
+      null,
+      '22',
+      filtros.desde,
+      filtros.hasta,
+      true,
+      false,
+    ]);
+    expect(parametrosDatos).toEqual([...parametrosConteo, 25, 25]);
+    expect(consultaDatos).toContain('LIMIT $7 OFFSET $8');
+    expect(consultaDatos).not.toContain('2026-12-01');
   });
 });

@@ -107,25 +107,54 @@ async function listar(db, {
   incluirCitasComoPaciente = false,
   desde = null,
   hasta = null,
+  hastaExclusiva = false,
+  limite = null,
+  offset = 0,
 } = {}) {
-  const { rows } = await db.query(
-    `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
-            c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
-            c.motivo_cancelacion, c.creado_en
-     FROM citas c
-     JOIN profesionales p ON p.id = c.profesional_id
-     WHERE ($1::bigint IS NULL OR c.paciente_id = $1)
+  const parametros = [
+    pacienteId,
+    profesionalUsuarioId,
+    desde,
+    hasta,
+    incluirCitasComoPaciente,
+    hastaExclusiva,
+  ];
+  const filtros = `WHERE ($1::bigint IS NULL OR c.paciente_id = $1)
        AND (
          $2::bigint IS NULL
          OR p.usuario_id = $2
          OR ($5::boolean AND c.paciente_id = $2)
        )
        AND ($3::timestamptz IS NULL OR c.inicio >= $3)
-       AND ($4::timestamptz IS NULL OR c.inicio <= $4)
-     ORDER BY c.inicio, c.id`,
-    [pacienteId, profesionalUsuarioId, desde, hasta, incluirCitasComoPaciente]
-  );
-  return rows;
+       AND (
+         $4::timestamptz IS NULL
+         OR ($6::boolean AND c.inicio < $4)
+         OR (NOT $6::boolean AND c.inicio <= $4)
+       )`;
+  const [conteo, resultado] = await Promise.all([
+    db.query(
+      `SELECT count(*) AS total
+       FROM citas c
+       JOIN profesionales p ON p.id = c.profesional_id
+       ${filtros}`,
+      parametros
+    ),
+    db.query(
+      `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
+              c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
+              c.motivo_cancelacion, c.creado_en
+       FROM citas c
+       JOIN profesionales p ON p.id = c.profesional_id
+       ${filtros}
+       ORDER BY c.inicio, c.id
+       LIMIT $7 OFFSET $8`,
+      [...parametros, limite, offset]
+    ),
+  ]);
+  return {
+    datos: resultado.rows,
+    total: Number(conteo.rows[0].total),
+  };
 }
 
 async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
