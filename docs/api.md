@@ -171,6 +171,43 @@ sesión; `estado`, `id` y `creado_por_id` enviados en el cuerpo se ignoran.
   ejemplo 2026-12-20T15:00.", "La fecha del evento debe ser futura." o "La descripción debe ser texto."
 - **403** `SIN_PERMISO`: si no es administrador.
 
+## `PATCH /api/eventos/:id`
+
+Edita un evento. Solo `administrador` (permiso `eventos:gestionar`). Es parcial: se envían solo los
+campos que cambian, entre `nombre`, `descripcion` (`null` la borra), `fecha_hora` y `cupos`, con
+los mismos formatos y mensajes que al crear. `estado`, `id` y `creado_por_id` se ignoran; para
+cancelar se usa `DELETE`.
+
+```json
+{ "cupos": 30, "fecha_hora": "2026-12-22T09:30" }
+```
+
+El evento se bloquea mientras se edita, igual que al inscribirse, así que los cupos nunca quedan
+por debajo de las inscripciones activas (regla 3).
+
+- **200**: `{ "evento": <evento> }`
+- **400** `DATOS_INVALIDOS`: un campo con formato o valor inválido (con `detalles`), o "Indica al
+  menos un dato para cambiar: nombre, descripcion, fecha_hora o cupos."
+- **403** `SIN_PERMISO`: si no es administrador.
+- **404** `EVENTO_NO_ENCONTRADO`: "El evento no existe."
+- **409** `EVENTO_NO_DISPONIBLE`: "Este evento fue cancelado." o "Este evento ya ocurrió."
+- **409** `CUPOS_MENORES_QUE_INSCRITOS`: "Los cupos no pueden ser menos que las N inscripciones
+  activas."
+
+## `DELETE /api/eventos/:id`
+
+Cancela un evento. Solo `administrador` (permiso `eventos:gestionar`). La fila no se borra: queda
+con `estado: "cancelado"`, igual que `DELETE /api/inscripciones/:id`. Las inscripciones existentes
+no se modifican y se siguen mostrando con el evento cancelado (decisión 2); desde ese momento no se
+admiten inscripciones nuevas.
+
+- **200**: `{ "evento": <evento> }`, con `estado: "cancelado"` y sus cupos ocupados.
+- **400**: "El identificador del evento no es válido."
+- **403** `SIN_PERMISO`: si no es administrador.
+- **404** `EVENTO_NO_ENCONTRADO`: "El evento no existe."
+- **409** `EVENTO_YA_CANCELADO`: "Este evento ya fue cancelado."
+- **409** `EVENTO_NO_DISPONIBLE`: "Este evento ya ocurrió." (un evento pasado no se cancela).
+
 ## `POST /api/eventos/:id/inscripciones`
 
 Inscribe en un evento. Permiso `eventos:inscribirse` (los tres roles). El cuerpo es opcional:
