@@ -1,16 +1,96 @@
 const { AppError } = require('../middlewares/errors');
 const citasRepository = require('../repositories/citas');
-const { puedeSobre } = require('./permisos');
+const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
+const { puedeSobre, mismoId } = require('./permisos');
 const { agendarCita } = require('./agendar-cita');
+const { reprogramarCita } = require('./reprogramar-cita');
+const { cancelarCita } = require('./cancelar-cita');
 
 const ERRORES_AGENDAMIENTO = Object.freeze({
   DATOS_INVALIDOS: 400,
   FRANJA_INVALIDA: 400,
+  FECHA_EN_EL_PASADO: 400,
   PROFESIONAL_NO_ENCONTRADO: 404,
   PROFESIONAL_INACTIVO: 404,
   TITULAR_ES_PROFESIONAL: 409,
   CONFLICTO_HORARIO: 409,
 });
+
+const ERRORES_REPROGRAMACION = Object.freeze({
+  DATOS_INVALIDOS: 400,
+  FRANJA_INVALIDA: 400,
+  FECHA_EN_EL_PASADO: 400,
+  MOTIVO_OBLIGATORIO: 400,
+  CITA_NO_ENCONTRADA: 404,
+  CITA_CANCELADA: 409,
+  CITA_YA_OCURRIO: 409,
+  CONFLICTO_HORARIO: 409,
+});
+
+const ERRORES_CANCELACION = Object.freeze({
+  DATOS_INVALIDOS: 400,
+  MOTIVO_OBLIGATORIO: 400,
+  CITA_NO_ENCONTRADA: 404,
+  CITA_YA_CANCELADA: 409,
+  CITA_YA_OCURRIO: 409,
+});
+
+const CODIGOS_CONEXION_BASE_DATOS = new Set([
+  '57P01',
+  '57P02',
+  '57P03',
+  '53300',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
+
+function esErrorBaseDatos(error) {
+  if (!error || typeof error !== 'object' || typeof error.code !== 'string') return false;
+  return /^08[0-9A-Z]{3}$/.test(error.code) || CODIGOS_CONEXION_BASE_DATOS.has(error.code);
+}
+
+function traducirErrorBaseDatos(error) {
+  if (error instanceof ConflictoDeHorario) {
+    throw new AppError(error.message, 409, 'CONFLICTO_HORARIO');
+  }
+  const codigo = error && typeof error === 'object' ? error.code : undefined;
+  if (codigo === '23514') {
+    throw new AppError(
+      'Los datos no cumplen las restricciones de la cita.',
+      400,
+      'DATOS_INVALIDOS'
+    );
+  }
+  if (esErrorBaseDatos(error)) {
+    throw new AppError(
+      'No fue posible completar la operación en la base de datos. Intenta de nuevo.',
+      503,
+      'BASE_DATOS_NO_DISPONIBLE'
+    );
+  }
+  throw error;
+}
+
+async function conErroresBaseDatos(operacion) {
+  try {
+    return await operacion();
+  } catch (error) {
+    traducirErrorBaseDatos(error);
+  }
+}
+
+function lanzarErrorOperacion(resultado, errores) {
+  if (resultado.validar) return resultado;
+
+  const status = errores[resultado.codigo];
+  if (status === undefined) {
+    throw new Error(`Código de error de operación de cita no reconocido: ${resultado.codigo}`);
+  }
+  throw new AppError(resultado.mensaje, status, resultado.codigo);
+}
 
 function sumarDias(fecha, dias) {
   const resultado = new Date(`${fecha}T00:00:00Z`);
@@ -39,7 +119,7 @@ function obtenerSemanaActualBogota(ahora) {
 
 function crearServicioCitas({ db, ahora = () => new Date() }) {
   async function agendar(datos) {
-    const resultado = await agendarCita(db, datos);
+    const resultado = await agendarCita(db, datos, ahora());
     if (resultado.validar) return resultado.cita;
 
     const status = ERRORES_AGENDAMIENTO[resultado.codigo];
@@ -85,14 +165,46 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
   }
 
   async function obtenerPorId(usuario, citaId) {
-    const cita = await citasRepository.buscarParaConsultaPorId(db, citaId);
-    if (!cita || !puedeSobre(usuario, 'citas:consultar', cita)) {
-      throw new AppError('La cita indicada no existe.', 404, 'CITA_NO_ENCONTRADA');
-    }
+    const cita = await obtenerCitaEnAlcance(usuario, citaId, 'citas:consultar');
 
     const citaPublica = { ...cita };
     delete citaPublica.profesional_usuario_id;
     return citaPublica;
+  }
+
+  async function obtenerCitaEnAlcance(usuario, citaId, accion) {
+    const cita = await citasRepository.buscarParaConsultaPorId(db, citaId);
+    if (!cita || !puedeSobre(usuario, accion, cita)) {
+      throw new AppError('La cita indicada no existe.', 404, 'CITA_NO_ENCONTRADA');
+    }
+    return cita;
+  }
+
+  async function reprogramar(usuario, { citaId, nuevoInicio, motivo }) {
+    return conErroresBaseDatos(async () => {
+      const cita = await obtenerCitaEnAlcance(usuario, citaId, 'citas:reprogramar');
+      const resultado = await reprogramarCita(db, {
+        citaId,
+        ejecutorId: usuario.id,
+        ejecutorEsProfesional: usuario.rol === 'profesional'
+          && mismoId(usuario.id, cita.profesional_usuario_id),
+        nuevoInicio,
+        motivo,
+      }, ahora());
+      return lanzarErrorOperacion(resultado, ERRORES_REPROGRAMACION).cita;
+    });
+  }
+
+  async function cancelar(usuario, { citaId, motivo }) {
+    return conErroresBaseDatos(async () => {
+      await obtenerCitaEnAlcance(usuario, citaId, 'citas:cancelar');
+      const resultado = await cancelarCita(db, {
+        citaId,
+        ejecutorId: usuario.id,
+        motivo,
+      }, ahora());
+      return lanzarErrorOperacion(resultado, ERRORES_CANCELACION).cita;
+    });
   }
 
   async function listarCronograma(usuario, filtros = {}) {
@@ -121,7 +233,7 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
     return resultado.datos;
   }
 
-  return { agendar, listar, obtenerPorId, listarCronograma };
+  return { agendar, listar, obtenerPorId, reprogramar, cancelar, listarCronograma };
 }
 
-module.exports = { crearServicioCitas };
+module.exports = { crearServicioCitas, esErrorBaseDatos };

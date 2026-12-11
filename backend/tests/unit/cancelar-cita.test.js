@@ -7,8 +7,9 @@ const citasRepository = require('../../src/repositories/citas');
 const { cancelarCita } = require('../../src/services/cancelar-cita');
 
 const db = {};
-const citaActiva = { id: '80', estado: 'activa' };
-const citaCancelada = { id: '80', estado: 'cancelada' };
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
+const citaActiva = { id: '80', inicio: '2026-12-07T10:00:00-05:00', estado: 'activa' };
+const citaCancelada = { id: '80', inicio: '2026-12-07T10:00:00-05:00', estado: 'cancelada' };
 
 function datosSolicitud(cambios = {}) {
   return {
@@ -19,8 +20,12 @@ function datosSolicitud(cambios = {}) {
   };
 }
 
+function cancelar(datos, ahora = AHORA) {
+  return cancelarCita(db, datos, ahora);
+}
+
 async function esperarRechazo(datos, mensaje, codigo, cancelarEsperado = false) {
-  await expect(cancelarCita(db, datos)).resolves.toEqual({
+  await expect(cancelar(datos)).resolves.toEqual({
     validar: false,
     mensaje,
     codigo,
@@ -42,7 +47,7 @@ describe('cancelarCita', () => {
   test('cancela con el motivo limpio y el ejecutor como cancelada_por_id', async () => {
     const datos = datosSolicitud({ motivo: '  Solicitud de cancelación  ' });
 
-    await expect(cancelarCita(db, datos)).resolves.toEqual({
+    await expect(cancelar(datos)).resolves.toEqual({
       validar: true,
       cita: citaCancelada,
     });
@@ -67,13 +72,13 @@ describe('cancelarCita', () => {
     ['motivo ausente', undefined],
     ['motivo en blanco', '   '],
     ['motivo demasiado largo', 'a'.repeat(501)],
-  ])('rechaza %s antes de consultar citas', async (caso, motivo) => {
+  ])('rechaza %s después de comprobar el estado de la cita', async (caso, motivo) => {
     await esperarRechazo(
       datosSolicitud({ motivo }),
       'Escribe un motivo de cancelación de hasta 500 caracteres.',
       'MOTIVO_OBLIGATORIO'
     );
-    expect(citasRepository.buscarPorId).not.toHaveBeenCalled();
+    expect(citasRepository.buscarPorId).toHaveBeenCalledTimes(1);
   });
 
   test('rechaza una cita inexistente', async () => {
@@ -96,6 +101,19 @@ describe('cancelarCita', () => {
       'CITA_YA_CANCELADA'
     );
     expect(citasRepository.cancelar).not.toHaveBeenCalled();
+  });
+
+  test('rechaza cancelar una cita que ya comenzó', async () => {
+    citasRepository.buscarPorId.mockResolvedValue({
+      ...citaActiva,
+      inicio: '2020-01-06T10:00:00-05:00',
+    });
+
+    await esperarRechazo(
+      datosSolicitud(),
+      'No se puede cancelar una cita que ya comenzó.',
+      'CITA_YA_OCURRIO'
+    );
   });
 
   test('rechaza si la cita se cancela durante la operación', async () => {

@@ -1,6 +1,6 @@
 const citasRepository = require('../repositories/citas');
 
-async function cancelarCita(db, { citaId, ejecutorId, motivo }) {
+async function cancelarCita(db, { citaId, ejecutorId, motivo }, ahora = new Date()) {
   if (
     citaId === null || citaId === undefined || citaId === ''
     || ejecutorId === null || ejecutorId === undefined || ejecutorId === ''
@@ -9,15 +9,6 @@ async function cancelarCita(db, { citaId, ejecutorId, motivo }) {
       validar: false,
       mensaje: 'Completa el identificador de la cita y de quien ejecuta la acción.',
       codigo: 'DATOS_INVALIDOS',
-    };
-  }
-
-  const motivoLimpio = typeof motivo === 'string' ? motivo.trim() : '';
-  if (motivoLimpio === '' || motivoLimpio.length > 500) {
-    return {
-      validar: false,
-      mensaje: 'Escribe un motivo de cancelación de hasta 500 caracteres.',
-      codigo: 'MOTIVO_OBLIGATORIO',
     };
   }
 
@@ -35,6 +26,23 @@ async function cancelarCita(db, { citaId, ejecutorId, motivo }) {
       validar: false,
       mensaje: 'La cita ya estaba cancelada.',
       codigo: 'CITA_YA_CANCELADA',
+    };
+  }
+
+  if (new Date(cita.inicio).getTime() <= new Date(ahora).getTime()) {
+    return {
+      validar: false,
+      mensaje: 'No se puede cancelar una cita que ya comenzó.',
+      codigo: 'CITA_YA_OCURRIO',
+    };
+  }
+
+  const motivoLimpio = typeof motivo === 'string' ? motivo.trim() : '';
+  if (motivoLimpio === '' || motivoLimpio.length > 500) {
+    return {
+      validar: false,
+      mensaje: 'Escribe un motivo de cancelación de hasta 500 caracteres.',
+      codigo: 'MOTIVO_OBLIGATORIO',
     };
   }
 

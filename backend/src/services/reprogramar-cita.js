@@ -1,6 +1,7 @@
 const citasRepository = require('../repositories/citas');
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 const { calcularFin, validarFranja } = require('./rules/franja-horaria');
+const { validarFuturo } = require('./rules/fecha-futura');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
 
 async function reprogramarCita(db, {
@@ -9,11 +10,10 @@ async function reprogramarCita(db, {
   ejecutorEsProfesional,
   nuevoInicio,
   motivo,
-}) {
+}, ahora = new Date()) {
   if (
     citaId === null || citaId === undefined || citaId === ''
     || ejecutorId === null || ejecutorId === undefined || ejecutorId === ''
-    || nuevoInicio === null || nuevoInicio === undefined || nuevoInicio === ''
     || typeof ejecutorEsProfesional !== 'boolean'
   ) {
     return {
@@ -23,16 +23,6 @@ async function reprogramarCita(db, {
     };
   }
 
-  const resultadoFranja = validarFranja(nuevoInicio);
-  if (!resultadoFranja.validar) {
-    return {
-      validar: false,
-      mensaje: resultadoFranja.mensaje,
-      codigo: 'FRANJA_INVALIDA',
-    };
-  }
-
-  const fin = calcularFin(nuevoInicio);
   const cita = await citasRepository.buscarPorId(db, citaId);
   if (cita === null) {
     return {
@@ -49,6 +39,42 @@ async function reprogramarCita(db, {
       codigo: 'CITA_CANCELADA',
     };
   }
+
+  if (new Date(cita.inicio).getTime() <= new Date(ahora).getTime()) {
+    return {
+      validar: false,
+      mensaje: 'No se puede reprogramar una cita que ya comenzó.',
+      codigo: 'CITA_YA_OCURRIO',
+    };
+  }
+
+  if (nuevoInicio === null || nuevoInicio === undefined || nuevoInicio === '') {
+    return {
+      validar: false,
+      mensaje: 'Completa la cita, quien ejecuta la acción y la nueva fecha y hora.',
+      codigo: 'DATOS_INVALIDOS',
+    };
+  }
+
+  const resultadoFranja = validarFranja(nuevoInicio);
+  if (!resultadoFranja.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoFranja.mensaje,
+      codigo: 'FRANJA_INVALIDA',
+    };
+  }
+
+  const resultadoFuturo = validarFuturo(nuevoInicio, ahora);
+  if (!resultadoFuturo.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoFuturo.mensaje,
+      codigo: 'FECHA_EN_EL_PASADO',
+    };
+  }
+
+  const fin = calcularFin(nuevoInicio);
 
   const motivoNormalizado = typeof motivo === 'string' ? motivo.trim() : '';
   if (
