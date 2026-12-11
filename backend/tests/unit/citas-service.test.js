@@ -5,15 +5,29 @@ jest.mock('../../src/repositories/citas', () => ({
 jest.mock('../../src/services/agendar-cita', () => ({
   agendarCita: jest.fn(),
 }));
+jest.mock('../../src/services/reprogramar-cita', () => ({
+  reprogramarCita: jest.fn(),
+}));
 
 const citasRepository = require('../../src/repositories/citas');
+const { reprogramarCita: reprogramarCitaServicio } = require('../../src/services/reprogramar-cita');
+const { AppError } = require('../../src/middlewares/errors');
 const { crearServicioCitas } = require('../../src/services/citas');
 
 const db = {};
+const citaConAlcance = {
+  id: '80',
+  paciente_id: '10',
+  profesional_usuario_id: '22',
+  profesional_id: '30',
+  estado: 'activa',
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
   citasRepository.listar.mockResolvedValue({ datos: [], total: 0 });
+  citasRepository.buscarParaConsultaPorId.mockResolvedValue(citaConAlcance);
+  reprogramarCitaServicio.mockResolvedValue({ validar: true, cita: { id: '80' } });
 });
 
 describe('servicio de citas', () => {
@@ -59,5 +73,85 @@ describe('servicio de citas', () => {
         offset: 0,
       })
     );
+  });
+
+  test('autoriza la reprogramación con el mismo alcance de consulta y pasa el rol profesional', async () => {
+    const servicio = crearServicioCitas({ db });
+
+    await expect(
+      servicio.reprogramar({ id: '22', rol: 'profesional' }, {
+        citaId: '80',
+        nuevoInicio: '2026-12-12T19:00:00-05:00',
+        motivo: 'Cambio de disponibilidad',
+      })
+    ).resolves.toEqual({ id: '80' });
+
+    expect(reprogramarCitaServicio).toHaveBeenCalledWith(db, {
+      citaId: '80',
+      ejecutorId: '22',
+      ejecutorEsProfesional: true,
+      nuevoInicio: '2026-12-12T19:00:00-05:00',
+      motivo: 'Cambio de disponibilidad',
+    });
+  });
+
+  test('un profesional como paciente no se considera profesional asignado para el motivo', async () => {
+    const servicio = crearServicioCitas({ db });
+
+    await servicio.reprogramar({ id: '10', rol: 'profesional' }, {
+      citaId: '80',
+      nuevoInicio: '2026-12-12T19:00:00-05:00',
+    });
+
+    expect(reprogramarCitaServicio).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ ejecutorEsProfesional: false })
+    );
+  });
+
+  test('responde 404 si la cita está fuera del alcance sin llamar al servicio', async () => {
+    const servicio = crearServicioCitas({ db });
+
+    await expect(
+      servicio.reprogramar({ id: '99', rol: 'paciente' }, {
+        citaId: '80',
+        nuevoInicio: '2026-12-12T19:00:00-05:00',
+      })
+    ).rejects.toMatchObject({ status: 404, codigo: 'CITA_NO_ENCONTRADA' });
+    expect(reprogramarCitaServicio).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['23503', 404, 'CITA_NO_ENCONTRADA'],
+    ['23514', 400, 'DATOS_INVALIDOS'],
+    ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
+  ])('traduce el error PostgreSQL %s sin exponerlo como 500', async (codigo, status, codigoApi) => {
+    const servicio = crearServicioCitas({ db });
+    reprogramarCitaServicio.mockRejectedValue(
+      Object.assign(new Error('database error'), { code: codigo })
+    );
+
+    await expect(
+      servicio.reprogramar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        nuevoInicio: '2026-12-12T19:00:00-05:00',
+      })
+    ).rejects.toMatchObject({
+      status,
+      codigo: codigoApi,
+    });
+  });
+
+  test('conserva errores de aplicación al mapear errores de base de datos', async () => {
+    const servicio = crearServicioCitas({ db });
+    const error = new AppError('No autorizada.', 404, 'CITA_NO_ENCONTRADA');
+    citasRepository.buscarParaConsultaPorId.mockRejectedValue(error);
+
+    await expect(
+      servicio.reprogramar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        nuevoInicio: '2026-12-12T19:00:00-05:00',
+      })
+    ).rejects.toBe(error);
   });
 });

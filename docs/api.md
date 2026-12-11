@@ -15,6 +15,20 @@ y ejecutora.
 - **404**: profesional inexistente o inactivo.
 - **409**: la persona titular también es el profesional, o el horario se cruza con otra cita.
 
+## `PATCH /api/citas/:id/reprogramar`
+
+Reprograma una cita activa dentro del alcance del usuario: el paciente titular, el profesional
+asignado o un administrador. El cuerpo requiere `inicio` como fecha y hora ISO 8601 con zona horaria;
+`motivo` es opcional y admite hasta 500 caracteres. Si quien reprograma es el profesional asignado,
+`motivo` es obligatorio. La cita conserva su identificador.
+
+- **200**: `{ "cita": { ... } }`
+- **400**: identificador, cuerpo o franja inválidos; también si el profesional asignado omite el motivo.
+- **401/403**: sesión no válida o cambio obligatorio de contraseña.
+- **404**: cita inexistente o fuera del alcance.
+- **409**: cita cancelada o cruce de horario.
+- **503**: base de datos no disponible.
+
 ## `GET /api/citas`
 
 Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional ve las

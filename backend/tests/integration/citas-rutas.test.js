@@ -79,6 +79,13 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       .send(body);
   }
 
+  function reprogramar(app, token, id, body) {
+    return request(app)
+      .patch(`/api/citas/${id}/reprogramar`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+  }
+
   function consultar(app, token, ruta = '/api/citas') {
     return request(app)
       .get(ruta)
@@ -407,6 +414,202 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       ]);
       expect(detalle.status).toBe(200);
       expect(detalle.body.cita.id).toBe(citaComoPaciente.id);
+    });
+  });
+
+  test('reprograma a una franja libre y conserva la fila', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const cita = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+
+      const respuesta = await reprogramar(app, tokenPara(pacienteId), cita.id, {
+        inicio: '2026-12-07T12:00:00-05:00',
+      });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.cita).toMatchObject({
+        id: cita.id,
+        paciente_id: pacienteId,
+        profesional_id: profesional.id,
+        inicio: '2026-12-07T17:00:00.000Z',
+        fin: '2026-12-07T18:00:00.000Z',
+      });
+      await expect(citasRepository.buscarPorId(cliente, cita.id)).resolves.toMatchObject({
+        inicio: new Date('2026-12-07T12:00:00-05:00'),
+      });
+    });
+  });
+
+  test('acepta mantener la hora, usar una hora contigua y sábado a las 19:00 de Bogotá', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const citaAnterior = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const citaContigua = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T12:00:00-05:00'
+      );
+      const citaMismaHora = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-08T10:00:00-05:00'
+      );
+      const citaSabado = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-09T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const contigua = await reprogramar(app, token, citaContigua.id, {
+        inicio: '2026-12-07T11:00:00-05:00',
+      });
+      const mismaHora = await reprogramar(app, token, citaMismaHora.id, {
+        inicio: '2026-12-08T10:00:00-05:00',
+      });
+      const sabado19 = await reprogramar(app, token, citaSabado.id, {
+        inicio: '2026-12-12T19:00:00-05:00',
+      });
+
+      expect(contigua.status).toBe(200);
+      expect(contigua.body.cita.id).toBe(citaContigua.id);
+      expect(mismaHora.status).toBe(200);
+      expect(mismaHora.body.cita.inicio).toBe('2026-12-08T15:00:00.000Z');
+      expect(sabado19.status).toBe(200);
+      expect(sabado19.body.cita.inicio).toBe('2026-12-13T00:00:00.000Z');
+      expect(citaAnterior.estado).toBe('activa');
+    });
+  });
+
+  test('rechaza cruces, franjas inválidas, citas canceladas y profesionales sin motivo', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const profesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const profesional = await crearProfesional(cliente, profesionalUsuarioId);
+      const ocupada = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const porMover = await crearCita(
+        cliente,
+        await crearUsuario(cliente, 'paciente'),
+        profesional.id,
+        '2026-12-07T12:00:00-05:00'
+      );
+      const cancelada = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-08T10:00:00-05:00'
+      );
+      await citasRepository.cancelar(cliente, {
+        id: cancelada.id,
+        cancelada_por_id: pacienteId,
+        motivo_cancelacion: 'Prueba de cita cancelada',
+      });
+      const franjaInvalida = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-09T10:00:00-05:00'
+      );
+      const citaProfesional = await crearCita(
+        cliente,
+        pacienteId,
+        profesional.id,
+        '2026-12-10T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+
+      const cruce = await reprogramar(app, tokenPara(porMover.paciente_id), porMover.id, {
+        inicio: '2026-12-07T10:00:00-05:00',
+      });
+      const domingo = await reprogramar(app, tokenPara(pacienteId), franjaInvalida.id, {
+        inicio: '2026-12-06T10:00:00-05:00',
+      });
+      const citaYaCancelada = await reprogramar(app, tokenPara(pacienteId), cancelada.id, {
+        inicio: '2026-12-08T12:00:00-05:00',
+      });
+      const sinMotivoProfesional = await reprogramar(
+        app,
+        tokenPara(profesionalUsuarioId),
+        citaProfesional.id,
+        { inicio: '2026-12-10T12:00:00-05:00' }
+      );
+
+      expect(cruce.status).toBe(409);
+      expect(cruce.body.error.mensaje).toBe(
+        'El profesional ya tiene una cita en ese horario. Elige otro horario.'
+      );
+      expect(domingo.status).toBe(400);
+      expect(domingo.body.error.codigo).toBe('FRANJA_INVALIDA');
+      expect(citaYaCancelada.status).toBe(409);
+      expect(citaYaCancelada.body.error.codigo).toBe('CITA_CANCELADA');
+      expect(sinMotivoProfesional.status).toBe(400);
+      expect(ocupada.estado).toBe('activa');
+    });
+  });
+
+  test('devuelve 404 para citas ajenas o inexistentes y 401 sin sesión', async () => {
+    await enTransaccion(async (cliente) => {
+      const pacienteId = await crearUsuario(cliente, 'paciente');
+      const otroPacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(
+        cliente,
+        await crearUsuario(cliente, 'profesional')
+      );
+      const ajena = await crearCita(
+        cliente,
+        otroPacienteId,
+        profesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(pacienteId);
+
+      const ajenaRespuesta = await reprogramar(app, token, ajena.id, {
+        inicio: '2026-12-07T12:00:00-05:00',
+      });
+      const inexistente = await reprogramar(app, token, '999999999999999999', {
+        inicio: '2026-12-07T12:00:00-05:00',
+      });
+      const idInvalido = await reprogramar(app, token, 'no-id', {
+        inicio: '2026-12-07T12:00:00-05:00',
+      });
+      const sinSesion = await request(app)
+        .patch(`/api/citas/${ajena.id}/reprogramar`)
+        .send({ inicio: '2026-12-07T12:00:00-05:00' });
+
+      expect(ajenaRespuesta.status).toBe(404);
+      expect(ajenaRespuesta.body.error.codigo).toBe('CITA_NO_ENCONTRADA');
+      expect(inexistente.status).toBe(404);
+      expect(idInvalido.status).toBe(400);
+      expect(sinSesion.status).toBe(401);
     });
   });
 
