@@ -25,10 +25,13 @@ function crearServicioCitas({ db }) {
     throw new AppError(resultado.mensaje, status, resultado.codigo);
   }
 
-  async function listar(usuario, filtros) {
+  async function listar(usuario, filtros, { incluirCitasComoPaciente = true } = {}) {
     const alcance = {};
     if (usuario.rol === 'paciente') alcance.pacienteId = usuario.id;
-    if (usuario.rol === 'profesional') alcance.profesionalUsuarioId = usuario.id;
+    if (usuario.rol === 'profesional') {
+      alcance.profesionalUsuarioId = usuario.id;
+      alcance.incluirCitasComoPaciente = incluirCitasComoPaciente;
+    }
 
     const citas = await citasRepository.listar(db, { ...alcance, ...filtros });
     return citas;
@@ -54,7 +57,7 @@ function crearServicioCitas({ db }) {
       );
     }
 
-    return listar(usuario, {});
+    return listar(usuario, {}, { incluirCitasComoPaciente: false });
   }
 
   return { agendar, listar, obtenerPorId, listarCronograma };

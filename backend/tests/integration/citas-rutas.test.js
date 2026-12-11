@@ -347,6 +347,42 @@ describeConBase('rutas de citas con PostgreSQL', () => {
     });
   });
 
+  test('el profesional lista y consulta sus citas como paciente además de las asignadas', async () => {
+    await enTransaccion(async (cliente) => {
+      const profesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const otroProfesionalUsuarioId = await crearUsuario(cliente, 'profesional');
+      const otroPacienteId = await crearUsuario(cliente, 'paciente');
+      const profesional = await crearProfesional(cliente, profesionalUsuarioId);
+      const otroProfesional = await crearProfesional(cliente, otroProfesionalUsuarioId);
+      const citaComoPaciente = await crearCita(
+        cliente,
+        profesionalUsuarioId,
+        otroProfesional.id,
+        '2026-12-07T10:00:00-05:00'
+      );
+      const citaAsignada = await crearCita(
+        cliente,
+        otroPacienteId,
+        profesional.id,
+        '2026-12-07T11:00:00-05:00'
+      );
+      await crearCita(cliente, otroPacienteId, otroProfesional.id, '2026-12-07T12:00:00-05:00');
+      const app = crearAplicacion(cliente);
+      const token = tokenPara(profesionalUsuarioId);
+
+      const listado = await consultar(app, token);
+      const detalle = await consultar(app, token, `/api/citas/${citaComoPaciente.id}`);
+
+      expect(listado.status).toBe(200);
+      expect(listado.body.citas.map((cita) => cita.id)).toEqual([
+        citaComoPaciente.id,
+        citaAsignada.id,
+      ]);
+      expect(detalle.status).toBe(200);
+      expect(detalle.body.cita.id).toBe(citaComoPaciente.id);
+    });
+  });
+
   test('filtra el listado por rango de inicio y rechaza un rango invertido', async () => {
     await enTransaccion(async (cliente) => {
       const pacienteId = await crearUsuario(cliente, 'paciente');

@@ -104,6 +104,7 @@ async function buscarParaConsultaPorId(db, id) {
 async function listar(db, {
   pacienteId = null,
   profesionalUsuarioId = null,
+  incluirCitasComoPaciente = false,
   desde = null,
   hasta = null,
 } = {}) {
@@ -114,11 +115,15 @@ async function listar(db, {
      FROM citas c
      JOIN profesionales p ON p.id = c.profesional_id
      WHERE ($1::bigint IS NULL OR c.paciente_id = $1)
-       AND ($2::bigint IS NULL OR p.usuario_id = $2)
+       AND (
+         $2::bigint IS NULL
+         OR p.usuario_id = $2
+         OR ($5::boolean AND c.paciente_id = $2)
+       )
        AND ($3::timestamptz IS NULL OR c.inicio >= $3)
        AND ($4::timestamptz IS NULL OR c.inicio <= $4)
      ORDER BY c.inicio, c.id`,
-    [pacienteId, profesionalUsuarioId, desde, hasta]
+    [pacienteId, profesionalUsuarioId, desde, hasta, incluirCitasComoPaciente]
   );
   return rows;
 }
