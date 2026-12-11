@@ -97,16 +97,16 @@ describeConBase('Servicio de inscripciones con la base real', () => {
     const luisId = await crearUsuario('paciente');
 
     const deAna = await inscribir(eventoId, anaId);
-    const cancelada = await servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId });
+    const cancelada = await servicio.cancelarInscripcion({ inscripcionId: deAna.id, solicitante: { id: anaId, rol: 'paciente' } });
     expect(cancelada).toMatchObject({ id: deAna.id, estado: 'cancelada', cancelada_por_id: anaId });
     expect(cancelada.cancelada_en).toBeInstanceOf(Date);
 
-    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId }))
+    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, solicitante: { id: anaId, rol: 'paciente' } }))
       .rejects.toMatchObject({ codigo: 'INSCRIPCION_YA_CANCELADA' });
 
     // El cupo quedó libre para otra persona; luego Luis cancela y Ana vuelve a inscribirse.
     const deLuis = await inscribir(eventoId, luisId);
-    await servicio.cancelarInscripcion({ inscripcionId: deLuis.id, canceladaPorId: luisId });
+    await servicio.cancelarInscripcion({ inscripcionId: deLuis.id, solicitante: { id: luisId, rol: 'paciente' } });
     await expect(inscribir(eventoId, anaId)).resolves.toMatchObject({ estado: 'activa' });
 
     const { rows } = await pool.query(
@@ -126,7 +126,7 @@ describeConBase('Servicio de inscripciones con la base real', () => {
     const deAna = await inscribir(eventoId, anaId);
     await pool.query(`UPDATE eventos SET estado = 'cancelado' WHERE id = $1`, [eventoId]);
 
-    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, canceladaPorId: anaId }))
+    await expect(servicio.cancelarInscripcion({ inscripcionId: deAna.id, solicitante: { id: anaId, rol: 'paciente' } }))
       .rejects.toMatchObject({ status: 409, message: 'Este evento fue cancelado.' });
 
     const { rows } = await pool.query(

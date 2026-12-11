@@ -5,7 +5,7 @@ const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
-const { resolverTitular } = require('./permisos');
+const { puedeSobre, resolverTitular } = require('./permisos');
 
 const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
 const MENSAJE_YA_CANCELADA = 'Esta inscripción ya fue cancelada.';
@@ -77,12 +77,13 @@ function crearServicioInscripciones({
     }
   }
 
-  // Recibe ya resuelto quién cancela: que la inscripción sea suya o que sea administrador
-  // se comprueba en la ruta, antes de llamar aquí. No borra la fila: la marca como cancelada.
-  async function cancelarInscripcion({ inscripcionId, canceladaPorId }) {
+  // solicitante es quien tiene la sesión ({ id, rol }). Puede cancelar las suyas, y el
+  // administrador cualquiera. Una ajena responde igual que una inexistente (404), para no
+  // revelar que existe. No borra la fila: la marca como cancelada.
+  async function cancelarInscripcion({ inscripcionId, solicitante }) {
     return ejecutarEnTransaccion(pool, async (client) => {
       const inscripcion = await inscripciones.buscarPorId(client, inscripcionId);
-      if (!inscripcion) {
+      if (!inscripcion || !puedeSobre(solicitante, 'inscripciones:cancelar', { usuario_id: inscripcion.usuario_id })) {
         throw new AppError('La inscripción no existe.', 404, 'INSCRIPCION_NO_ENCONTRADA');
       }
       if (inscripcion.estado === 'cancelada') {
@@ -100,7 +101,7 @@ function crearServicioInscripciones({
       // la canceló mientras esta esperaba el bloqueo.
       const cancelada = await inscripciones.cancelar(client, {
         id: inscripcionId,
-        cancelada_por_id: canceladaPorId,
+        cancelada_por_id: solicitante.id,
       });
       if (!cancelada) throw new AppError(MENSAJE_YA_CANCELADA, 409, 'INSCRIPCION_YA_CANCELADA');
       return cancelada;

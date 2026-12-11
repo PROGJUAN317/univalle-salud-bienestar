@@ -1,4 +1,4 @@
-/* Prueba de interacción de GET /api/inscripciones con la base real
+/* Prueba de interacción de GET y DELETE /api/inscripciones con la base real
    (ruta → servicio → repositorio → PostgreSQL). Los casos de negocio están en tests/unit.
    La aplicación usa el pool directamente, así que los datos se confirman de verdad:
    cada ejecución usa documentos únicos y borra lo que creó al terminar.
@@ -20,7 +20,7 @@ jest.setTimeout(30000);
 
 const config = { nodeEnv: 'test', trustProxyHops: 0, jwtSecret: 'secreto-ficticio-para-pruebas-de-inscripciones' };
 
-describeConBase('GET /api/inscripciones con la base real', () => {
+describeConBase('Rutas de inscripciones con la base real', () => {
   const prefijo = `5${crypto.randomInt(10 ** 8).toString().padStart(8, '0')}`;
   const usuarioIds = [];
   const eventoIds = [];
@@ -134,5 +134,62 @@ describeConBase('GET /api/inscripciones con la base real', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.inscripciones).toHaveLength(1);
     expect(respuesta.body.inscripciones[0]).toMatchObject({ usuario_id: luisId, estado: 'cancelada' });
+  });
+  describe('DELETE /api/inscripciones/:id', () => {
+    async function inscripcionNueva(usuarioId) {
+      const eventoId = await crearEvento('Evento para cancelar');
+      const { rows } = await pool.query(
+        `INSERT INTO inscripciones (evento_id, usuario_id, origen, inscrita_por_id)
+         VALUES ($1, $2, 'autogestion', $2) RETURNING id`,
+        [eventoId, usuarioId]
+      );
+      return rows[0].id;
+    }
+
+    function cancelarComo(usuarioId, inscripcionId) {
+      const token = jwt.sign({ sub: String(usuarioId) }, config.jwtSecret, { algorithm: 'HS256' });
+      return request(app).delete(`/api/inscripciones/${inscripcionId}`).set('Authorization', `Bearer ${token}`);
+    }
+
+    async function filaDe(inscripcionId) {
+      const { rows } = await pool.query(
+        'SELECT estado, cancelada_por_id FROM inscripciones WHERE id = $1',
+        [inscripcionId]
+      );
+      return rows[0];
+    }
+
+    test('la persona cancela la suya: la fila queda cancelada y una segunda vez responde 409', async () => {
+      const id = await inscripcionNueva(anaId);
+
+      const respuesta = await cancelarComo(anaId, id);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.inscripcion).toMatchObject({ id, estado: 'cancelada', cancelada_por_id: anaId });
+      expect(await filaDe(id)).toEqual({ estado: 'cancelada', cancelada_por_id: anaId });
+
+      const otraVez = await cancelarComo(anaId, id);
+      expect(otraVez.status).toBe(409);
+      expect(otraVez.body.error.codigo).toBe('INSCRIPCION_YA_CANCELADA');
+    });
+
+    test('la de otra persona responde 404 y no se modifica', async () => {
+      const id = await inscripcionNueva(luisId);
+
+      const respuesta = await cancelarComo(anaId, id);
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.error).toEqual({ codigo: 'INSCRIPCION_NO_ENCONTRADA', mensaje: 'La inscripción no existe.' });
+      expect(await filaDe(id)).toEqual({ estado: 'activa', cancelada_por_id: null });
+    });
+
+    test('el administrador cancela la de otra persona y queda registrado', async () => {
+      const id = await inscripcionNueva(luisId);
+
+      const respuesta = await cancelarComo(adminId, id);
+
+      expect(respuesta.status).toBe(200);
+      expect(await filaDe(id)).toEqual({ estado: 'cancelada', cancelada_por_id: adminId });
+    });
   });
 });
