@@ -2,11 +2,11 @@
 
 **Problema.** Validar el horario solo en el servicio no basta: dos peticiones simultáneas pueden leer que está libre y guardar ambas.
 
-**Decisión.** El servicio comprueba si hay cruces antes de insertar y muestra un mensaje claro; esa regla se prueba sin base de datos. La restricción de exclusión `citas_sin_cruce`, habilitada por `btree_gist`, es la garantía final ante reservas simultáneas. Si PostgreSQL la viola con el código `23P01`, el servicio devuelve el mismo mensaje: "El profesional ya tiene una cita en ese horario. Elige otro horario."
+**Decisión.** El servicio comprueba si hay cruces antes de insertar y muestra un mensaje claro; esa regla se prueba sin base de datos. La restricción de exclusión `citas_sin_cruce`, habilitada por `btree_gist`, es la garantía final ante reservas simultáneas. Si PostgreSQL reporta `23P01` por violar la restricción o `40P01` por un deadlock durante la reserva, el repositorio los traduce a `ConflictoDeHorario` y el servicio devuelve el mismo mensaje: "El profesional ya tiene una cita en ese horario. Elige otro horario."
 
 **Beneficio.** La garantía no depende de que cada parte del código recuerde validar, funciona con varias instancias del servidor y se comprobó con la prueba de concurrencia.
 
-**Costos y limitaciones.** Requiere la extensión `btree_gist`; la regla vive en la base de datos y cambiarla requiere una migración. El repositorio debe traducir el error `23P01` a `ConflictoDeHorario`. La segunda transacción espera a que termine la primera antes de fallar.
+**Costos y limitaciones.** Requiere la extensión `btree_gist`; la regla vive en la base de datos y cambiarla requiere una migración. El repositorio debe traducir los errores `23P01` y `40P01` a `ConflictoDeHorario`. En contención simultánea, PostgreSQL puede cancelar una transacción por deadlock en lugar de devolver una violación de exclusión.
 
 **Alternativas descartadas.**
 

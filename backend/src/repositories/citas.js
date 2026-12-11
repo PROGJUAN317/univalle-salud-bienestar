@@ -1,5 +1,10 @@
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 
+function esConflictoDeHorario(error) {
+  // Dos reservas simultáneas pueden causar un deadlock (40P01) en vez de 23P01; para el usuario, el horario ya está tomado (ADR 0013).
+  return error.code === '23P01' || error.code === '40P01';
+}
+
 async function crear(db, {
   paciente_id,
   profesional_id,
@@ -29,7 +34,7 @@ async function crear(db, {
     );
     return rows[0];
   } catch (error) {
-    if (error.code === '23P01') {
+    if (esConflictoDeHorario(error)) {
       throw new ConflictoDeHorario(error);
     }
     throw error;
@@ -66,7 +71,7 @@ async function reprogramar(db, { id, inicio, fin }) {
     );
     return rows[0] || null;
   } catch (error) {
-    if (error.code === '23P01') {
+    if (esConflictoDeHorario(error)) {
       throw new ConflictoDeHorario(error);
     }
     throw error;
@@ -84,6 +89,75 @@ async function buscarPorId(db, id) {
   return rows[0] || null;
 }
 
+async function buscarParaConsultaPorId(db, id) {
+  const { rows } = await db.query(
+    `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
+            c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
+            c.motivo_cancelacion, c.creado_en, p.usuario_id AS profesional_usuario_id
+     FROM citas c
+     JOIN profesionales p ON p.id = c.profesional_id
+     WHERE c.id = $1`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+async function listar(db, {
+  pacienteId = null,
+  profesionalUsuarioId = null,
+  incluirCitasComoPaciente = false,
+  desde = null,
+  hasta = null,
+  hastaExclusiva = false,
+  limite = null,
+  offset = 0,
+} = {}) {
+  const parametros = [
+    pacienteId,
+    profesionalUsuarioId,
+    desde,
+    hasta,
+    incluirCitasComoPaciente,
+    hastaExclusiva,
+  ];
+  const filtros = `WHERE ($1::bigint IS NULL OR c.paciente_id = $1)
+       AND (
+         $2::bigint IS NULL
+         OR p.usuario_id = $2
+         OR ($5::boolean AND c.paciente_id = $2)
+       )
+       AND ($3::timestamptz IS NULL OR c.inicio >= $3)
+       AND (
+         $4::timestamptz IS NULL
+         OR ($6::boolean AND c.inicio < $4)
+         OR (NOT $6::boolean AND c.inicio <= $4)
+       )`;
+  const [conteo, resultado] = await Promise.all([
+    db.query(
+      `SELECT count(*) AS total
+       FROM citas c
+       JOIN profesionales p ON p.id = c.profesional_id
+       ${filtros}`,
+      parametros
+    ),
+    db.query(
+      `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
+              c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
+              c.motivo_cancelacion, c.creado_en
+       FROM citas c
+       JOIN profesionales p ON p.id = c.profesional_id
+       ${filtros}
+       ORDER BY c.inicio, c.id
+       LIMIT $7 OFFSET $8`,
+      [...parametros, limite, offset]
+    ),
+  ]);
+  return {
+    datos: resultado.rows,
+    total: Number(conteo.rows[0].total),
+  };
+}
+
 async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
   const { rows } = await db.query(
     `SELECT id, profesional_id, inicio, fin, estado
@@ -98,4 +172,12 @@ async function listarActivasDelProfesional(db, profesionalId, desde, hasta) {
   return rows;
 }
 
-module.exports = { crear, cancelar, reprogramar, buscarPorId, listarActivasDelProfesional };
+module.exports = {
+  crear,
+  cancelar,
+  reprogramar,
+  buscarPorId,
+  buscarParaConsultaPorId,
+  listar,
+  listarActivasDelProfesional,
+};

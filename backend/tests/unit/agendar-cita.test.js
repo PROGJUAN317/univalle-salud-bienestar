@@ -5,13 +5,18 @@ jest.mock('../../src/repositories/citas', () => ({
 jest.mock('../../src/repositories/profesionales', () => ({
   buscarPorId: jest.fn(),
 }));
+jest.mock('../../src/repositories/usuarios', () => ({
+  crearRepositorioUsuarios: jest.fn(),
+}));
 
 const citasRepository = require('../../src/repositories/citas');
 const profesionalesRepository = require('../../src/repositories/profesionales');
+const { crearRepositorioUsuarios } = require('../../src/repositories/usuarios');
 const { ConflictoDeHorario } = require('../../src/errors/conflicto-de-horario');
 const { agendarCita } = require('../../src/services/agendar-cita');
 
 const db = {};
+const usuariosRepository = { buscarUsuarioAutenticadoPorId: jest.fn() };
 const profesionalActivo = {
   id: '30',
   usuario_id: '40',
@@ -48,6 +53,8 @@ async function esperarRechazo(datos, mensaje, codigo, crearEsperado = false) {
 beforeEach(() => {
   jest.clearAllMocks();
   profesionalesRepository.buscarPorId.mockResolvedValue(profesionalActivo);
+  crearRepositorioUsuarios.mockReturnValue(usuariosRepository);
+  usuariosRepository.buscarUsuarioAutenticadoPorId.mockResolvedValue({ id: '10', activo: true });
   citasRepository.listarActivasDelProfesional.mockResolvedValue([]);
   citasRepository.crear.mockResolvedValue(citaCreada);
 });
@@ -155,6 +162,22 @@ describe('agendarCita', () => {
     expect(citasRepository.listarActivasDelProfesional).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['no existe', null],
+    ['está inactivo', { id: '10', activo: false }],
+  ])('rechaza al titular que %s', async (_caso, titular) => {
+    usuariosRepository.buscarUsuarioAutenticadoPorId.mockResolvedValue(titular);
+
+    await expect(agendarCita(db, datosSolicitud())).rejects.toMatchObject({
+      status: 404,
+      codigo: 'TITULAR_NO_ENCONTRADO',
+      message: 'La persona indicada no existe o no está activa.',
+    });
+
+    expect(usuariosRepository.buscarUsuarioAutenticadoPorId).toHaveBeenCalledWith('10');
+    expect(citasRepository.crear).not.toHaveBeenCalled();
+  });
+
   test('rechaza un cruce encontrado en la comprobación previa', async () => {
     citasRepository.listarActivasDelProfesional.mockResolvedValue([{
       id: '70',
@@ -219,9 +242,20 @@ describe('agendarCita', () => {
   });
 
   test('propaga errores de crear distintos de ConflictoDeHorario', async () => {
-    const error = Object.assign(new Error('foreign key violation'), { code: '23503' });
+    const error = Object.assign(new Error('database connection failure'), { code: '08006' });
     citasRepository.crear.mockRejectedValue(error);
 
     await expect(agendarCita(db, datosSolicitud())).rejects.toBe(error);
+  });
+
+  test('traduce una llave foránea inválida de INSERT a titular no encontrado', async () => {
+    const error = Object.assign(new Error('foreign key violation'), { code: '23503' });
+    citasRepository.crear.mockRejectedValue(error);
+
+    await expect(agendarCita(db, datosSolicitud())).rejects.toMatchObject({
+      status: 404,
+      codigo: 'TITULAR_NO_ENCONTRADO',
+      message: 'La persona indicada no existe o no está activa.',
+    });
   });
 });
