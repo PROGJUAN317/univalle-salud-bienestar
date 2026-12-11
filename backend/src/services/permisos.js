@@ -11,7 +11,7 @@ const PERMISOS = Object.freeze({
   'inscripciones:cancelar': Object.freeze(['paciente', 'profesional', 'administrador']),
   'perfil:propio': Object.freeze(['paciente', 'profesional', 'administrador']),
   'profesionales:consultar': Object.freeze(['paciente', 'profesional', 'administrador']),
-  'citas:cronograma': Object.freeze(['profesional', 'administrador']),
+  'citas:cronograma': Object.freeze(['profesional']),
   'eventos:gestionar': Object.freeze(['administrador']),
   'profesionales:gestionar': Object.freeze(['administrador']),
   'usuarios:buscar': Object.freeze(['administrador']),
