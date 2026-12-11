@@ -1,13 +1,23 @@
 import { useEffect, useState } from "react";
-import { EstadoCarga, EstadoError, EstadoVacio, Icon, PageTitle } from "@/components/ui";
+import { EstadoCarga, EstadoError, EstadoVacio, Icon, Modal, PageTitle } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import type { CitaDetalle, ListarCitasRespuesta, ProfesionalConsulta, ProfesionalesRespuesta } from "@/lib/types";
+import type {
+  CitaDetalle,
+  DetalleCitaRespuesta,
+  ListarCitasRespuesta,
+  ProfesionalConsulta,
+  ProfesionalesRespuesta,
+} from "@/lib/types";
 
 type Pestana = "proximas" | "historial" | "canceladas";
 type ErrorLista = { tipo: "error"; mensaje: string; reintentarHasta: number | null };
 type Lista =
   | { tipo: "cargando" }
   | { tipo: "exito"; respuesta: ListarCitasRespuesta; profesionales: Map<string, ProfesionalConsulta> }
+  | ErrorLista;
+type Detalle =
+  | { tipo: "inactivo" | "cargando" }
+  | { tipo: "exito"; cita: CitaDetalle }
   | ErrorLista;
 
 const LIMITE = 50;
@@ -50,6 +60,11 @@ function hora(cita: CitaDetalle): string {
   return `${formato.format(new Date(cita.inicio))} – ${formato.format(new Date(cita.fin))}`;
 }
 
+function nombreProfesional(cita: CitaDetalle, profesionales: Map<string, ProfesionalConsulta>): string {
+  return profesionales.get(String(cita.profesional_id))?.nombre_completo
+    ?? `Profesional #${cita.profesional_id}`;
+}
+
 function pertenece(cita: CitaDetalle, pestana: Pestana, ahora: number): boolean {
   if (pestana === "canceladas") return cita.estado === "cancelada";
   if (cita.estado !== "activa") return false;
@@ -62,6 +77,9 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
   const [pagina, setPagina] = useState(1);
   const [intento, setIntento] = useState(0);
   const [lista, setLista] = useState<Lista>({ tipo: "cargando" });
+  const [citaSeleccionada, setCitaSeleccionada] = useState<string | null>(null);
+  const [intentoDetalle, setIntentoDetalle] = useState(0);
+  const [detalle, setDetalle] = useState<Detalle>({ tipo: "inactivo" });
 
   useEffect(() => {
     let vigente = true;
@@ -86,7 +104,28 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
     return () => { vigente = false; };
   }, [pagina, intento]);
 
+  useEffect(() => {
+    if (citaSeleccionada === null) {
+      setDetalle({ tipo: "inactivo" });
+      return;
+    }
+    let vigente = true;
+    setDetalle({ tipo: "cargando" });
+    api.get<DetalleCitaRespuesta>(`/citas/${encodeURIComponent(citaSeleccionada)}`)
+      .then(({ cita }) => {
+        if (vigente) setDetalle({ tipo: "exito", cita });
+      })
+      .catch((error: unknown) => {
+        const estadoError = interpretarError(error);
+        if (vigente && estadoError) setDetalle(estadoError);
+      });
+    return () => { vigente = false; };
+  }, [citaSeleccionada, intentoDetalle]);
+
   const reintentarEn = useReintento(lista.tipo === "error" ? lista.reintentarHasta : null);
+  const reintentarDetalleEn = useReintento(
+    detalle.tipo === "error" ? detalle.reintentarHasta : null,
+  );
   if (lista.tipo === "cargando") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoCarga mensaje="Cargando tus citas…" /></>;
   if (lista.tipo === "error") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoError mensaje={lista.mensaje} onReintentar={() => setIntento((n) => n + 1)} reintentarEn={reintentarEn} /></>;
 
@@ -124,10 +163,22 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
                       {profesional && <span className={`tag ${psicologia ? "blue" : ""}`}>{psicologia ? "Psicología" : "Odontología"}</span>}
                       <span className={`status ${cita.estado === "activa" ? "active" : ""}`}>{cita.estado === "activa" ? "Activa" : "Cancelada"}</span>
                     </div>
-                    <h3>{profesional?.nombre_completo ?? `Profesional #${cita.profesional_id}`}</h3>
+                    <h3>{nombreProfesional(cita, profesionales)}</h3>
                     <p>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
                   </div>
-                  {cita.estado === "activa" && <div className="row-actions"><button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button></div>}
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => {
+                        setIntentoDetalle(0);
+                        setCitaSeleccionada(String(cita.id));
+                      }}
+                    >
+                      Ver detalles
+                    </button>
+                    {cita.estado === "activa" && <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>}
+                  </div>
                 </article>
               );
             })}
@@ -144,6 +195,48 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
               <span aria-live="polite">Página {pagina} de {paginas}</span>
               <button type="button" className="btn secondary" disabled={pagina >= paginas} onClick={() => setPagina((n) => n + 1)}>Página siguiente</button>
             </nav>
+          )}
+          {citaSeleccionada !== null && (
+            <Modal title="Detalles de la cita" onClose={() => setCitaSeleccionada(null)}>
+              {detalle.tipo === "cargando" && <EstadoCarga mensaje="Cargando detalles…" />}
+              {detalle.tipo === "error" && (
+                <EstadoError
+                  mensaje={detalle.mensaje}
+                  onReintentar={() => setIntentoDetalle((n) => n + 1)}
+                  reintentarEn={reintentarDetalleEn}
+                />
+              )}
+              {detalle.tipo === "exito" && (
+                <dl className="modal-summary">
+                  <div><dt>Profesional</dt><dd>{nombreProfesional(detalle.cita, profesionales)}</dd></div>
+                  {profesionales.has(String(detalle.cita.profesional_id)) && (
+                    <div>
+                      <dt>Especialidad</dt>
+                      <dd>{profesionales.get(String(detalle.cita.profesional_id))?.especialidad === "psicologia"
+                        ? "Psicología" : "Odontología"}</dd>
+                    </div>
+                  )}
+                  <div><dt>Fecha</dt><dd>{formatear(detalle.cita.inicio, {
+                    weekday: "long", day: "numeric", month: "long", year: "numeric",
+                  })}</dd></div>
+                  <div><dt>Horario (Bogotá)</dt><dd>{hora(detalle.cita)}</dd></div>
+                  <div><dt>Motivo</dt><dd>{detalle.cita.motivo || "No se indicó un motivo."}</dd></div>
+                  <div><dt>Estado</dt><dd>{detalle.cita.estado === "activa" ? "Activa" : "Cancelada"}</dd></div>
+                  <div><dt>Origen</dt><dd>{detalle.cita.origen === "autogestion" ? "Autogestión" : "Administrativa"}</dd></div>
+                  <div><dt>Creada</dt><dd>{formatear(detalle.cita.creado_en, {
+                    dateStyle: "long", timeStyle: "short",
+                  })}</dd></div>
+                  {detalle.cita.estado === "cancelada" && (
+                    <>
+                      <div><dt>Fecha de cancelación</dt><dd>{detalle.cita.cancelada_en
+                        ? formatear(detalle.cita.cancelada_en, { dateStyle: "long", timeStyle: "short" })
+                        : "No disponible"}</dd></div>
+                      <div><dt>Motivo de cancelación</dt><dd>{detalle.cita.motivo_cancelacion || "No se indicó un motivo."}</dd></div>
+                    </>
+                  )}
+                </dl>
+              )}
+            </Modal>
           )}
         </>
       )}

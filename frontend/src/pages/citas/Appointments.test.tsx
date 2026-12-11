@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import Login from "@/pages/Login";
 import { onSesionExpirada } from "@/lib/api";
 import type {
   CitaDetalle,
+  DetalleCitaRespuesta,
   ListarCitasRespuesta,
   ProfesionalConsulta,
 } from "@/lib/types";
@@ -59,13 +60,19 @@ function configurarBackend({
   profesionalesRespuesta = profesionales,
   errorLista,
   errorProfesionales,
+  errorDetalle,
   onLista,
+  onDetalle,
+  detalle,
 }: {
   citas?: CitaDetalle[];
   profesionalesRespuesta?: ProfesionalConsulta[];
   errorLista?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   errorProfesionales?: { status: number; codigo: string; mensaje: string };
+  errorDetalle?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   onLista?: (pagina: number, limite: number) => ListarCitasRespuesta;
+  onDetalle?: (id: string) => Response | Promise<Response>;
+  detalle?: CitaDetalle;
 } = {}) {
   fetchSimulado.mockImplementation(async (entrada, opciones) => {
     const ruta = String(entrada);
@@ -85,6 +92,16 @@ function configurarBackend({
         return respuestaJson({ error: errorProfesionales }, errorProfesionales.status);
       }
       return respuestaJson({ profesionales: profesionalesRespuesta });
+    }
+    if (ruta.startsWith("/api/citas/")) {
+      if (errorDetalle) {
+        return respuestaJson({ error: errorDetalle }, errorDetalle.status, errorDetalle.retryAfter
+          ? { "Retry-After": errorDetalle.retryAfter }
+          : undefined);
+      }
+      const id = ruta.slice("/api/citas/".length);
+      if (onDetalle) return onDetalle(id);
+      return respuestaJson({ cita: detalle ?? citas[0] } satisfies DetalleCitaRespuesta);
     }
     return respuestaJson({
       error: { codigo: "RUTA_NO_ENCONTRADA", mensaje: "Ruta simulada no encontrada." },
@@ -240,6 +257,116 @@ describe("Appointments", () => {
     fireEvent.click(screen.getByRole("button", { name: "Página anterior" }));
     expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
     expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas?pagina=1&limite=50")).toBe(true);
+  });
+
+  it("carga los detalles completos de una cita cancelada con fecha y horas de Bogotá", async () => {
+    const cita = crearCita({
+      id: 501,
+      inicio: "2026-12-10T16:00:00.000Z",
+      estado: "cancelada",
+      origen: "administrativa",
+      motivo: "Control dental",
+      cancelada_por_id: 9,
+      cancelada_en: "2026-12-02T15:30:00.000Z",
+      motivo_cancelacion: "La persona no puede asistir.",
+    });
+    configurarBackend({ citas: [cita], detalle: cita });
+    const { container } = render(<Appointments onReschedule={vi.fn()} />);
+    await screen.findByRole("tab", { name: /Canceladas/ });
+    fireEvent.click(screen.getByRole("tab", { name: /Canceladas/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Detalles de la cita" });
+    expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas/501")).toBe(true);
+    expect(within(dialog).getByText("Ana Prueba")).toBeTruthy();
+    expect(within(dialog).getByText("Psicología")).toBeTruthy();
+    expect(within(dialog).getByText("Control dental")).toBeTruthy();
+    expect(within(dialog).getByText("Administrativa")).toBeTruthy();
+    expect(within(dialog).getByText("Cancelada")).toBeTruthy();
+    expect(within(dialog).getByText(/2 de diciembre de 2026 a las 10:30/)).toBeTruthy();
+    expect(within(dialog).getByText("La persona no puede asistir.")).toBeTruthy();
+    expect(dialog.textContent).toContain("11:00 – 12:00");
+    expect(dialog.textContent).toContain("1 de diciembre de 2026");
+    const resultado = await axe(container);
+    expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+
+  it("muestra la carga del detalle mientras espera la respuesta", async () => {
+    let resolver: ((respuesta: Response) => void) | undefined;
+    configurarBackend({
+      citas: [crearCita({ id: 502, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+      onDetalle: () => new Promise((resolve) => { resolver = resolve; }),
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+
+    expect(screen.getByRole("status").textContent).toBe("Cargando detalles…");
+    resolver?.(respuestaJson({
+      cita: crearCita({ id: 502, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" }),
+    }));
+    expect(await screen.findByText("Consulta de seguimiento")).toBeTruthy();
+  });
+
+  it.each([
+    { status: 400, codigo: "DATOS_INVALIDOS", mensaje: "El identificador no es válido." },
+    { status: 403, codigo: "SIN_PERMISO", mensaje: "No tienes permiso para consultar esta cita." },
+    { status: 404, codigo: "CITA_NO_ENCONTRADA", mensaje: "La cita indicada no existe." },
+  ])("muestra el error $status del detalle y permite reintentar", async ({ status, codigo, mensaje }) => {
+    configurarBackend({
+      citas: [crearCita({ id: 503, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+      errorDetalle: { status, codigo, mensaje },
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(mensaje);
+
+    configurarBackend({
+      citas: [crearCita({ id: 503, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Consulta de seguimiento")).toBeTruthy();
+  });
+
+  it("ante 401 al cargar el detalle vuelve a Login con el mensaje contractual", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 504, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+      errorDetalle: {
+        status: 401,
+        codigo: "SESION_EXPIRADA",
+        mensaje: "Sesión no válida. Inicia sesión de nuevo.",
+      },
+    });
+    render(<AuthProvider><AgendaConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+
+    expect(await screen.findByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+  });
+
+  it.each([
+    { retryAfter: "30", temporizador: true },
+    { retryAfter: undefined, temporizador: false },
+  ])("maneja 429 del detalle con Retry-After disponible: $temporizador", async ({ retryAfter, temporizador }) => {
+    configurarBackend({
+      citas: [crearCita({ id: 505, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+      errorDetalle: {
+        status: 429,
+        codigo: "LIMITE_DE_SOLICITUDES",
+        mensaje: "Demasiadas consultas de detalle.",
+        retryAfter,
+      },
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Demasiadas consultas de detalle.");
+    if (temporizador) {
+      expect(screen.getByRole("status").textContent).toContain("Podrás reintentar en 30 s.");
+      expect(screen.getByRole("button", { name: "Reintentar" }).hasAttribute("disabled")).toBe(true);
+    } else {
+      expect(screen.queryByText(/Podrás reintentar en/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Reintentar" }).hasAttribute("disabled")).toBe(false);
+    }
   });
 
   it.each([
