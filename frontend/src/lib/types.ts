@@ -27,15 +27,16 @@ export type CrearCitaPayload = {
   inicio: string;
   motivo?: string;
 };
+export type EstadoCita = "activa" | "cancelada";
 
-export type CitaCreada = {
+export type CitaDetalle = {
   id: string | number;
   paciente_id: string | number;
   profesional_id: string | number;
   inicio: string;
   fin: string;
   motivo: string | null;
-  estado: "activa";
+  estado: EstadoCita;
   origen: "autogestion" | "administrativa";
   creada_por_id: string | number;
   cancelada_por_id: string | number | null;
@@ -44,8 +45,17 @@ export type CitaCreada = {
   creado_en: string;
 };
 
+export type CitaCreada = Omit<CitaDetalle, "estado"> & { estado: "activa" };
+
 export type CrearCitaRespuesta = {
   cita: CitaCreada;
+};
+
+export type ListarCitasRespuesta = {
+  datos: CitaDetalle[];
+  pagina: number;
+  limite: number;
+  total: number;
 };
 
 export type EstadoEvento = "activo" | "cancelado";

@@ -1,0 +1,307 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import Login from "@/pages/Login";
+import { onSesionExpirada } from "@/lib/api";
+import type {
+  CitaDetalle,
+  ListarCitasRespuesta,
+  ProfesionalConsulta,
+} from "@/lib/types";
+import Appointments from "./Appointments";
+
+const fetchSimulado = vi.fn<typeof fetch>();
+const profesionales: ProfesionalConsulta[] = [
+  { id: "12", nombre_completo: "Ana Prueba", especialidad: "psicologia" },
+  { id: "24", nombre_completo: "Luis Odontólogo", especialidad: "odontologia" },
+];
+
+function crearCita(
+  cambios: Omit<Partial<CitaDetalle>, "id" | "inicio" | "estado">
+    & Pick<CitaDetalle, "id" | "inicio" | "estado">
+): CitaDetalle {
+  const { id, inicio, estado, ...otrosCambios } = cambios;
+  return {
+    id,
+    paciente_id: 7,
+    profesional_id: "12",
+    inicio,
+    fin: "2026-12-10T17:00:00.000Z",
+    motivo: "Consulta de seguimiento",
+    estado,
+    origen: "autogestion",
+    creada_por_id: 7,
+    cancelada_por_id: null,
+    cancelada_en: null,
+    motivo_cancelacion: null,
+    creado_en: "2026-12-01T15:00:00.000Z",
+    ...otrosCambios,
+  };
+}
+
+function respuestaJson(cuerpo: unknown, status = 200, headers?: HeadersInit): Response {
+  return new Response(JSON.stringify(cuerpo), { status, headers });
+}
+
+function respuestaLista(
+  citas: CitaDetalle[],
+  pagina = 1,
+  limite = 50,
+  total = citas.length
+): ListarCitasRespuesta {
+  return { datos: citas, pagina, limite, total };
+}
+
+function configurarBackend({
+  citas = [],
+  profesionalesRespuesta = profesionales,
+  errorLista,
+  errorProfesionales,
+  onLista,
+}: {
+  citas?: CitaDetalle[];
+  profesionalesRespuesta?: ProfesionalConsulta[];
+  errorLista?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
+  errorProfesionales?: { status: number; codigo: string; mensaje: string };
+  onLista?: (pagina: number, limite: number) => ListarCitasRespuesta;
+} = {}) {
+  fetchSimulado.mockImplementation(async (entrada, opciones) => {
+    const ruta = String(entrada);
+    if (ruta.startsWith("/api/citas?")) {
+      const parametros = new URLSearchParams(ruta.split("?")[1]);
+      const pagina = Number(parametros.get("pagina"));
+      const limite = Number(parametros.get("limite"));
+      if (errorLista) {
+        return respuestaJson({ error: errorLista }, errorLista.status, errorLista.retryAfter
+          ? { "Retry-After": errorLista.retryAfter }
+          : undefined);
+      }
+      return respuestaJson(onLista?.(pagina, limite) ?? respuestaLista(citas, pagina, limite));
+    }
+    if (ruta === "/api/profesionales") {
+      if (errorProfesionales) {
+        return respuestaJson({ error: errorProfesionales }, errorProfesionales.status);
+      }
+      return respuestaJson({ profesionales: profesionalesRespuesta });
+    }
+    return respuestaJson({
+      error: { codigo: "RUTA_NO_ENCONTRADA", mensaje: "Ruta simulada no encontrada." },
+    }, 404);
+  });
+}
+
+function AgendaConSesion() {
+  const { sesionTerminada } = useAuth();
+  return sesionTerminada ? <Login onRegister={vi.fn()} /> : <Appointments onReschedule={vi.fn()} />;
+}
+
+beforeEach(() => {
+  vi.stubEnv("TZ", "Pacific/Auckland");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-10T14:00:00.000Z"));
+  fetchSimulado.mockReset();
+  vi.stubGlobal("fetch", fetchSimulado);
+  vi.stubGlobal("sessionStorage", {
+    getItem: vi.fn(() => null),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  });
+  onSesionExpirada(null);
+});
+
+afterEach(() => {
+  cleanup();
+  onSesionExpirada(null);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("Appointments", () => {
+  it("carga citas y profesionales en paralelo, presenta datos en Bogotá y no simula acciones", async () => {
+    const cita = crearCita({ id: 101, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" });
+    const resolverCitas: { actual?: (respuesta: Response) => void } = {};
+    const resolverProfesionales: { actual?: (respuesta: Response) => void } = {};
+    fetchSimulado.mockImplementation((entrada) => new Promise<Response>((resolve) => {
+      if (String(entrada).startsWith("/api/citas?")) resolverCitas.actual = resolve;
+      if (String(entrada) === "/api/profesionales") resolverProfesionales.actual = resolve;
+    }));
+    render(<Appointments onReschedule={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas?pagina=1&limite=50")).toBe(true);
+      expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/profesionales")).toBe(true);
+    });
+    const llamadaCitas = fetchSimulado.mock.invocationCallOrder.find((_orden, indice) => (
+      String(fetchSimulado.mock.calls[indice][0]) === "/api/citas?pagina=1&limite=50"
+    ));
+    const llamadaProfesionales = fetchSimulado.mock.invocationCallOrder.find((_orden, indice) => (
+      String(fetchSimulado.mock.calls[indice][0]) === "/api/profesionales"
+    ));
+    expect(llamadaCitas).toBeDefined();
+    expect(llamadaProfesionales).toBeDefined();
+    resolverCitas.actual?.(respuestaJson(respuestaLista([cita])));
+    resolverProfesionales.actual?.(respuestaJson({ profesionales }));
+    await screen.findByRole("heading", { name: "Ana Prueba" });
+    expect(screen.getByText("Psicología")).toBeTruthy();
+    expect(screen.getByText(/jueves, 10 de diciembre de 2026/i)).toBeTruthy();
+    expect(document.querySelector(".appointment-card")?.textContent).toContain("11:00 – 12:00");
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /cancelar/i })).toBeNull();
+  });
+
+  it.each(["error", "inactivo"] as const)(
+    "muestra Profesional #24 sin bloquear la cita cuando el catálogo está %s",
+    async (modo) => {
+      const cita = crearCita({ id: 102, profesional_id: "24", inicio: "2026-12-10T16:00:00.000Z", estado: "activa" });
+      configurarBackend({
+        citas: [cita],
+        profesionalesRespuesta: modo === "inactivo" ? [profesionales[0]] : profesionales,
+        errorProfesionales: modo === "error"
+          ? { status: 503, codigo: "SERVICIO_NO_DISPONIBLE", mensaje: "Catálogo no disponible." }
+          : undefined,
+      });
+      render(<Appointments onReschedule={vi.fn()} />);
+
+      expect(await screen.findByRole("heading", { name: "Profesional #24" })).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  );
+
+  it("filtra citas activas futuras, activas pasadas y canceladas en las pestañas", async () => {
+    configurarBackend({
+      citas: [
+        crearCita({ id: 201, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" }),
+        crearCita({
+          id: 202,
+          inicio: "2026-12-10T13:00:00.000Z",
+          fin: "2026-12-10T14:00:00.000Z",
+          estado: "activa",
+        }),
+        crearCita({
+          id: 203,
+          inicio: "2026-12-10T17:00:00.000Z",
+          estado: "cancelada",
+          cancelada_por_id: 7,
+          cancelada_en: "2026-12-02T15:00:00.000Z",
+          motivo_cancelacion: "No puedo asistir.",
+        }),
+      ],
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: "Ana Prueba" })).toBeTruthy();
+    expect(document.querySelector(".appointment-card")?.textContent).toContain("11:00 – 12:00");
+    expect(document.querySelector(".appointment-card")?.textContent).not.toContain("08:00 – 09:00");
+    fireEvent.click(screen.getByRole("tab", { name: /Historial/ }));
+    expect(document.querySelector(".appointment-card")?.textContent).toContain("08:00 – 09:00");
+    expect(document.querySelector(".appointment-card")?.textContent).not.toContain("11:00 – 12:00");
+    fireEvent.click(screen.getByRole("tab", { name: /Canceladas/ }));
+    expect(document.querySelector(".appointment-card")?.textContent).toContain("Cancelada");
+    expect(document.querySelector(".appointment-card")?.textContent).not.toContain("10:00 – 11:00");
+  });
+
+  it("distingue el listado totalmente vacío de una pestaña vacía", async () => {
+    configurarBackend();
+    const { rerender } = render(<Appointments onReschedule={vi.fn()} />);
+    expect(await screen.findByText("Cuando agendes una cita, aparecerá aquí.")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+
+    configurarBackend({
+      citas: [crearCita({ id: 301, inicio: "2026-12-10T13:00:00.000Z", estado: "activa" })],
+    });
+    cleanup();
+    render(<Appointments onReschedule={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: /Próximas/ })).toBeTruthy();
+    expect(await screen.findByText("No hay citas próximas en esta página")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Historial/ }));
+    expect(await screen.findByRole("heading", { name: "Ana Prueba" })).toBeTruthy();
+  });
+
+  it("avanza y retrocede páginas usando pagina y limite recibidos del servidor", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 401, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+      onLista: (pagina, limite) => respuestaLista(
+        [crearCita({ id: pagina, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+        pagina,
+        limite,
+        101
+      ),
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+    expect(await screen.findByText("Página 2 de 3")).toBeTruthy();
+    expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas?pagina=2&limite=50")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Página anterior" }));
+    expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
+    expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas?pagina=1&limite=50")).toBe(true);
+  });
+
+  it.each([
+    { status: 400, codigo: "DATOS_INVALIDOS", mensaje: "Los filtros no son válidos." },
+    { status: 403, codigo: "SIN_PERMISO", mensaje: "No tienes permiso para consultar citas." },
+    { status: 404, codigo: "CITA_NO_ENCONTRADA", mensaje: "No se encontró el recurso solicitado." },
+  ])("muestra error HTTP $status y permite reintentar", async ({ status, codigo, mensaje }) => {
+    configurarBackend({ errorLista: { status, codigo, mensaje } });
+    render(<Appointments onReschedule={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toContain(mensaje);
+
+    configurarBackend();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Todavía no tienes citas")).toBeTruthy();
+  });
+
+  it("ante 401 devuelve a Login con el mensaje contractual de sesión terminada", async () => {
+    configurarBackend({
+      errorLista: {
+        status: 401,
+        codigo: "SESION_EXPIRADA",
+        mensaje: "Sesión no válida. Inicia sesión de nuevo.",
+      },
+    });
+    render(<AuthProvider><AgendaConSesion /></AuthProvider>);
+
+    expect(await screen.findByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+  });
+
+  it.each([
+    { retryAfter: "30", temporizador: true },
+    { retryAfter: undefined, temporizador: false },
+  ])("maneja 429 con Retry-After disponible: $temporizador", async ({ retryAfter, temporizador }) => {
+    configurarBackend({
+      errorLista: {
+        status: 429,
+        codigo: "LIMITE_DE_SOLICITUDES",
+        mensaje: "Demasiadas solicitudes.",
+        retryAfter,
+      },
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Demasiadas solicitudes.");
+    if (temporizador) {
+      expect(screen.getByRole("status").textContent).toContain("Podrás reintentar en 30 s.");
+      expect(screen.getByRole("button", { name: "Reintentar" }).hasAttribute("disabled")).toBe(true);
+    } else {
+      expect(screen.queryByText(/Podrás reintentar en/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Reintentar" }).hasAttribute("disabled")).toBe(false);
+    }
+  });
+
+  it("no presenta violaciones graves o críticas de axe en la lista cargada", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 701, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" })],
+    });
+    const { container } = render(<Appointments onReschedule={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Ana Prueba" });
+    const resultado = await axe(container);
+
+    expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+});
