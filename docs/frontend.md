@@ -103,6 +103,20 @@ Las respuestas de error siguen esta forma:
 `detalles` puede omitirse. `Retry-After` se interpreta únicamente para respuestas `429`; el cliente
 acepta el valor en segundos y la fecha HTTP estándar, convirtiendo esta última a segundos restantes.
 
+## Consulta de eventos
+
+El modo de comunidad de `frontend/src/pages/eventos/Events.tsx` obtiene la lista con
+`api.get("/eventos")`. Usa los tipos `Evento` y `EventosRespuesta` de `frontend/src/lib/types.ts`;
+los campos de la respuesta pertenecen al contrato del backend, no a los antiguos datos de ejemplo.
+La fecha se presenta con la zona `America/Bogota`; si la descripción es `null`, se indica
+«Descripción no disponible». También se muestran los cupos ocupados y restantes y el estado
+cancelado mediante texto.
+
+La pantalla consulta la lista y no solicita por separado `GET /api/eventos/:id`: no hay una vista de
+detalle independiente en esta entrega. Las inscripciones tampoco están conectadas; el botón queda
+deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
+ejemplo y el aviso correspondiente.
+
 # Aviso de datos de ejemplo
 
 Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso

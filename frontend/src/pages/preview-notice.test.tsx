@@ -25,7 +25,10 @@ vi.mock("@/auth/AuthContext", () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
@@ -40,7 +43,7 @@ const pantallasConDatosDeEjemplo = [
 ] as const;
 
 describe("aviso de vista previa", () => {
-  it.each(pantallasConDatosDeEjemplo)(
+  it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
     "%s indica que sus datos son de ejemplo",
     (_nombre, crearPantalla) => {
       render(crearPantalla());
@@ -51,7 +54,18 @@ describe("aviso de vista previa", () => {
     },
   );
 
-  it.each(pantallasConDatosDeEjemplo)(
+  it("Eventos de comunidad no muestra aviso de vista previa", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ eventos: [] }),
+      { status: 200 },
+    )));
+    render(<Events />);
+
+    expect(await screen.findByRole("heading", { name: "Sin eventos" })).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+  });
+
+  it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
     "%s no tiene violaciones graves de accesibilidad",
     async (_nombre, crearPantalla) => {
       const { container } = render(crearPantalla());
