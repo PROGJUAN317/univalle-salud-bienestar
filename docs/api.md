@@ -1,5 +1,20 @@
 # API de consulta de profesionales
 
+## `POST /api/citas`
+
+Agenda una cita activa. El cuerpo requiere `profesional_id` (ID positivo) e `inicio` (fecha y hora
+ISO 8601 con zona horaria); `motivo` es opcional y admite hasta 500 caracteres. Un administrador
+puede indicar `titular_id` para actuar en nombre de otra persona; el titular y el origen se resuelven
+con `resolverTitular`. Los campos `paciente_id`, `creada_por_id` y `origen` enviados directamente
+se ignoran. Sin `titular_id`, la cita queda en autogestión con la persona de la sesión como titular
+y ejecutora.
+
+- **201**: `{ "cita": { ... } }`
+- **400**: cuerpo inválido o franja fuera del horario permitido.
+- **401/403**: sesión o autorización inválida.
+- **404**: profesional inexistente o inactivo.
+- **409**: la persona titular también es el profesional, o el horario se cruza con otra cita.
+
 Las rutas de consulta requieren una sesión válida sin cambio de contraseña pendiente y el permiso
 `profesionales:consultar`, permitido a `paciente`, `profesional` y `administrador`. Las respuestas
 dinámicas incluyen `Cache-Control: no-store`.

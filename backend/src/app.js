@@ -7,11 +7,13 @@ const authRouter = require('./routes/auth');
 const profesionalesRouter = require('./routes/profesionales');
 const eventosRouter = require('./routes/eventos');
 const consultaProfesionalesRouter = require('./routes/consulta-profesionales');
+const citasRouter = require('./routes/citas');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
 const { crearServicioEventos } = require('./services/eventos');
 const { crearServicioInscripciones } = require('./services/inscripciones');
+const { crearServicioCitas } = require('./services/citas');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 
 const LIMITES_LOGIN_POR_DEFECTO = {
@@ -31,6 +33,7 @@ function createApp({
   servicioConsultaProfesionales = crearServicioConsultaProfesionales({ db }),
   servicioEventos = crearServicioEventos({ db }),
   servicioInscripciones = crearServicioInscripciones({ pool: db }),
+  servicioCitas = crearServicioCitas({ db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -105,6 +108,13 @@ function createApp({
     config,
     logger,
     servicioConsultaProfesionales,
+  }));
+
+  app.use('/api/citas', citasRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioCitas,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.
