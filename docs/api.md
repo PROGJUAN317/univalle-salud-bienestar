@@ -144,6 +144,20 @@ sesión; `estado`, `id` y `creado_por_id` enviados en el cuerpo se ignoran.
   ejemplo 2026-12-20T15:00.", "La fecha del evento debe ser futura." o "La descripción debe ser texto."
 - **403** `SIN_PERMISO`: si no es administrador.
 
+## `DELETE /api/eventos/:id`
+
+Cancela un evento. Solo `administrador` (permiso `eventos:gestionar`). La fila no se borra: queda
+con `estado: "cancelado"`, igual que `DELETE /api/inscripciones/:id`. Las inscripciones existentes
+no se modifican y se siguen mostrando con el evento cancelado (decisión 2); desde ese momento no se
+admiten inscripciones nuevas.
+
+- **200**: `{ "evento": <evento> }`, con `estado: "cancelado"` y sus cupos ocupados.
+- **400**: "El identificador del evento no es válido."
+- **403** `SIN_PERMISO`: si no es administrador.
+- **404** `EVENTO_NO_ENCONTRADO`: "El evento no existe."
+- **409** `EVENTO_YA_CANCELADO`: "Este evento ya fue cancelado."
+- **409** `EVENTO_NO_DISPONIBLE`: "Este evento ya ocurrió." (un evento pasado no se cancela).
+
 ## `POST /api/eventos/:id/inscripciones`
 
 Inscribe en un evento. Permiso `eventos:inscribirse` (los tres roles). El cuerpo es opcional:

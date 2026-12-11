@@ -91,7 +91,24 @@ function crearServicioEventos({
     });
   }
 
-  return { crearEvento, listarEventos, obtenerEvento };
+  // Recibe ya comprobado que quien cancela es administrador (en la ruta). Las inscripciones
+  // existentes no se tocan (decisión 2): se siguen mostrando, marcadas como evento cancelado.
+  async function cancelarEvento(id) {
+    const cancelado = await eventos.cancelar(db, id, ahora());
+    if (!cancelado) {
+      // Solo se llega aquí si no se canceló: se busca el evento para dar el motivo exacto.
+      const evento = await eventos.buscarPorId(db, id);
+      if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
+      if (evento.estado === 'cancelado') {
+        throw new AppError('Este evento ya fue cancelado.', 409, 'EVENTO_YA_CANCELADO');
+      }
+      throw new AppError('Este evento ya ocurrió.', 409, 'EVENTO_NO_DISPONIBLE');
+    }
+    const ocupados = await inscripciones.contarActivasPorEvento(db, id);
+    return aPublico(cancelado, ocupados);
+  }
+
+  return { crearEvento, listarEventos, obtenerEvento, cancelarEvento };
 }
 
 module.exports = { crearServicioEventos, MENSAJES };

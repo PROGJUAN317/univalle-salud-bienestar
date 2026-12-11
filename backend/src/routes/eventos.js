@@ -33,6 +33,14 @@ module.exports = function eventosRouter({
     res.set('Cache-Control', 'no-store').json({ evento });
   });
 
+  // Cancela sin borrar, igual que DELETE /api/inscripciones/:id: el evento queda en estado
+  // cancelado y conserva sus inscripciones. Solo el administrador (eventos:gestionar).
+  router.delete('/:id', ...protegida('eventos:gestionar'), async (req, res) => {
+    const { id } = eventoIdSchema.parse(req.params);
+    const evento = await servicioEventos.cancelarEvento(id);
+    res.set('Cache-Control', 'no-store').json({ evento });
+  });
+
   // El titular sale de resolverTitular, nunca directamente del cuerpo: sin titular_id es
   // quien tiene la sesión, y solo el administrador puede inscribir a otra persona.
   router.post('/:id/inscripciones', ...protegida('eventos:inscribirse'), async (req, res) => {
