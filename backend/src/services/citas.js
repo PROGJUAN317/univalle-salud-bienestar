@@ -57,9 +57,6 @@ function traducirErrorBaseDatos(error) {
     throw new AppError(error.message, 409, 'CONFLICTO_HORARIO');
   }
   const codigo = error && typeof error === 'object' ? error.code : undefined;
-  if (codigo === '23503') {
-    throw new AppError('La cita indicada no existe.', 404, 'CITA_NO_ENCONTRADA');
-  }
   if (codigo === '23514') {
     throw new AppError(
       'Los datos no cumplen las restricciones de la cita.',

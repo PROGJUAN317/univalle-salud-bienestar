@@ -164,7 +164,6 @@ describe('servicio de citas', () => {
   });
 
   test.each([
-    ['23503', 404, 'CITA_NO_ENCONTRADA'],
     ['23514', 400, 'DATOS_INVALIDOS'],
     ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
   ])('traduce el error PostgreSQL %s sin exponerlo como 500', async (codigo, status, codigoApi) => {
@@ -352,7 +351,6 @@ describe('servicio de citas', () => {
   });
 
   test.each([
-    ['23503', 404, 'CITA_NO_ENCONTRADA'],
     ['23514', 400, 'DATOS_INVALIDOS'],
     ['57P01', 503, 'BASE_DATOS_NO_DISPONIBLE'],
   ])('traduce el error PostgreSQL %s al cancelar sin responder 500', async (codigo, status, codigoApi) => {
@@ -367,5 +365,18 @@ describe('servicio de citas', () => {
         motivo: 'Solicitud de cancelación',
       })
     ).rejects.toMatchObject({ status, codigo: codigoApi });
+  });
+
+  test('propaga 23503 al manejador en cancelar, sin presentarlo como cita inexistente', async () => {
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
+    const error = Object.assign(new Error('foreign key violation'), { code: '23503' });
+    cancelarCitaServicio.mockRejectedValue(error);
+
+    await expect(
+      servicio.cancelar({ id: '10', rol: 'paciente' }, {
+        citaId: '80',
+        motivo: 'Solicitud de cancelación',
+      })
+    ).rejects.toBe(error);
   });
 });
