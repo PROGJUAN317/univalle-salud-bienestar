@@ -161,6 +161,27 @@ Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porqu
 disponibilidad y agendamiento usan el backend; el aviso se mantiene en las demás pantallas con datos
 de ejemplo, según la regla general siguiente.
 
+# Mis citas: listado paginado (D5c-1)
+
+`frontend/src/pages/citas/Appointments.tsx` consulta `GET /api/citas?pagina=1&limite=50` y
+`GET /api/profesionales` en paralelo mediante el cliente HTTP compartido. El listado devuelve
+`{ datos, pagina, limite, total }`; cada cita contiene identificadores, instantes `inicio` y `fin`,
+`motivo`, `estado` (`activa` o `cancelada`), `origen` y datos de creación/cancelación. La navegación
+por páginas usa los valores devueltos por el servidor. El catálogo de profesionales es auxiliar: si
+falla o no contiene al profesional, se muestra `Profesional #<id>` y el listado sigue disponible.
+
+Las pestañas «Próximas», «Historial» y «Canceladas» filtran las citas reales de la página actual:
+próximas son activas desde el momento actual, historial son activas anteriores y canceladas usan
+`estado: "cancelada"`. El backend no ofrece un estado «Atendida». Las fechas y rangos horarios se
+formatean en `America/Bogota`. Si `total` es cero se indica que no hay citas registradas; si la página
+no contiene citas para la pestaña elegida, se indica que esa pestaña está vacía en la página actual.
+Los errores del listado conservan el mensaje del servidor y ofrecen reintento; en `429`, se respeta
+`Retry-After` si viene en la respuesta. Los `401` y el `403 CAMBIO_CONTRASENA_REQUERIDO` conservan el
+manejo global de sesión. Esta entrega no consulta todavía `GET /api/citas/:id`; el detalle se
+implementará en D5c-2. El backend no tiene rutas de cancelación ni reprogramación, por lo que la
+pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra «Vista previa
+con datos de ejemplo».
+
 # Aviso de datos de ejemplo
 
 Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso

@@ -34,7 +34,6 @@ const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Profesionales", () => <Professionals />],
-  ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar en representación", () => <Representation onContinue={vi.fn()} />],
   ["Cronograma semanal", () => <ScheduleGrid />],
   ["Eventos", () => <Events />],
@@ -43,8 +42,19 @@ const pantallasConDatosDeEjemplo = [
 
 const pantallasParaAccesibilidad = [
   ...pantallasConDatosDeEjemplo,
+  ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
 ] as const;
+
+function simularCitasVacias() {
+  vi.stubGlobal("fetch", vi.fn((entrada: RequestInfo | URL) => {
+    const ruta = String(entrada);
+    const cuerpo = ruta.startsWith("/api/citas")
+      ? { datos: [], pagina: 1, limite: 50, total: 0 }
+      : { profesionales: [] };
+    return Promise.resolve(new Response(JSON.stringify(cuerpo), { status: 200 }));
+  }));
+}
 
 describe("aviso de vista previa", () => {
   it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
@@ -68,6 +78,14 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
   });
 
+  it("Mis citas conectada no muestra el aviso de vista previa", async () => {
+    simularCitasVacias();
+    render(<Appointments onReschedule={vi.fn()} />);
+
+    expect(await screen.findByText("Cuando agendes una cita, aparecerá aquí.")).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+  });
+
   it("Eventos de comunidad no muestra aviso de vista previa", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ eventos: [] }),
@@ -88,7 +106,11 @@ describe("aviso de vista previa", () => {
           { status: 200 },
         )));
       }
+      if (_nombre === "Mis citas") simularCitasVacias();
       const { container } = render(crearPantalla());
+      if (_nombre === "Mis citas") {
+        await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
+      }
       const resultado = await axe(container);
 
       expect(
