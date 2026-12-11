@@ -10,10 +10,40 @@ se ignoran. Sin `titular_id`, la cita queda en autogestión con la persona de la
 y ejecutora.
 
 - **201**: `{ "cita": { ... } }`
-- **400**: cuerpo inválido o franja fuera del horario permitido.
+- **400**: cuerpo inválido, franja fuera del horario permitido o
+  `FECHA_EN_EL_PASADO` si el inicio no es posterior al momento actual.
 - **401/403**: sesión o autorización inválida.
 - **404**: profesional inexistente o inactivo.
 - **409**: la persona titular también es el profesional, o el horario se cruza con otra cita.
+
+## `PATCH /api/citas/:id/reprogramar`
+
+Reprograma una cita activa dentro del alcance del usuario: el paciente titular, el profesional
+asignado o un administrador. El cuerpo requiere `inicio` como fecha y hora ISO 8601 con zona horaria;
+`motivo` es opcional y admite hasta 500 caracteres. Si quien reprograma es el profesional asignado,
+`motivo` es obligatorio. La cita conserva su identificador. El motivo se acepta en la solicitud,
+pero actualmente no se almacena.
+
+- **200**: `{ "cita": { ... } }`
+- **400**: identificador, cuerpo o franja inválidos; si el inicio no es posterior al momento
+  actual (`FECHA_EN_EL_PASADO`); también si el profesional asignado omite el motivo.
+- **401/403**: sesión no válida o cambio obligatorio de contraseña.
+- **404**: cita inexistente o fuera del alcance.
+- **409**: cita cancelada, ya iniciada (`CITA_YA_OCURRIO`) o cruce de horario.
+- **503**: base de datos no disponible.
+
+## `POST /api/citas/:id/cancelacion`
+
+Cancela una cita dentro del alcance del usuario: el paciente titular, el profesional asignado o un
+administrador. El cuerpo requiere `motivo`, que se limpia de espacios sobrantes y debe quedar entre
+1 y 500 caracteres. La cita se conserva y registra quién la canceló, cuándo y el motivo.
+
+- **200**: `{ "cita": { ... } }` con `estado: "cancelada"`.
+- **400**: identificador o motivo inválidos.
+- **401/403**: sesión no válida o cambio obligatorio de contraseña.
+- **404**: cita inexistente o fuera del alcance.
+- **409**: la cita ya estaba cancelada o ya comenzó (`CITA_YA_OCURRIO`).
+- **503**: base de datos no disponible.
 
 ## `GET /api/citas`
 
@@ -75,7 +105,7 @@ y acepta `psicologia` u `odontologia`.
 Devuelve las horas de inicio libres del profesional para una fecha de Bogotá. Las franjas son de una
 hora, desde las 10:00 hasta las 19:00; los domingos no hay franjas.
 
-- **200**: `{ "fecha": "2026-12-07", "horarios": ["10:00", "11:00"] }`
+- **200**: `{ "fecha": "2026-12-14", "horarios": ["10:00", "11:00"] }`
 - **400**: identificador o fecha inválidos; los errores siguen `{ "error": { "codigo", "mensaje", "detalles?" } }`.
 - **401/403**: sesión o autorización inválida.
 - **404**: el profesional no existe o está inactivo.

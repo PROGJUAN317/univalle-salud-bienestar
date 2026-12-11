@@ -4,6 +4,7 @@ const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 const { AppError } = require('../middlewares/errors');
 const { calcularFin, validarFranja } = require('./rules/franja-horaria');
+const { validarFuturo } = require('./rules/fecha-futura');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
 
 const MENSAJE_TITULAR_NO_ENCONTRADO = 'La persona indicada no existe o no está activa.';
@@ -15,7 +16,7 @@ async function agendarCita(db, {
   profesionalId,
   inicio,
   motivo,
-}) {
+}, ahora = new Date()) {
   if (
     titularId === null || titularId === undefined || titularId === ''
     || ejecutorId === null || ejecutorId === undefined || ejecutorId === ''
@@ -51,6 +52,15 @@ async function agendarCita(db, {
       validar: false,
       mensaje: resultadoFranja.mensaje,
       codigo: 'FRANJA_INVALIDA',
+    };
+  }
+
+  const resultadoFuturo = validarFuturo(inicio, ahora);
+  if (!resultadoFuturo.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoFuturo.mensaje,
+      codigo: 'FECHA_EN_EL_PASADO',
     };
   }
 
