@@ -9,6 +9,7 @@ const eventosRouter = require('./routes/eventos');
 const consultaProfesionalesRouter = require('./routes/consulta-profesionales');
 const citasRouter = require('./routes/citas');
 const cronogramaRouter = require('./routes/cronograma');
+const inscripcionesRouter = require('./routes/inscripciones');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
@@ -123,6 +124,13 @@ function createApp({
     config,
     logger,
     servicioCitas,
+  }));
+
+  app.use('/api/inscripciones', inscripcionesRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioInscripciones,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.
