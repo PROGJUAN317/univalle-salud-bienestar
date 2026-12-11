@@ -91,9 +91,24 @@ async function listar(db, { usuario_id, evento_id, estado } = {}) {
   return rows;
 }
 
+// Participantes de un evento con su nombre, para el administrador. Solo el nombre: ni documento
+// ni correo (minimización de datos). Primero las activas y luego en orden de inscripción.
+async function listarParticipantes(db, eventoId) {
+  const { rows } = await db.query(
+    `SELECT i.id, i.usuario_id, u.nombre_completo, i.estado, i.origen, i.creada_en, i.cancelada_en
+     FROM inscripciones i
+     JOIN usuarios u ON u.id = i.usuario_id
+     WHERE i.evento_id = $1
+     ORDER BY (i.estado = 'activa') DESC, i.creada_en, i.id`,
+    [eventoId]
+  );
+  return rows;
+}
+
 module.exports = {
   InscripcionDuplicada,
   listar,
+  listarParticipantes,
   crear,
   contarActivasPorEvento,
   buscarActivaPorEventoYUsuario,
