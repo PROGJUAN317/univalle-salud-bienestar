@@ -3,6 +3,8 @@ import { EstadoCarga, EstadoError, EstadoVacio, Icon, Field, PageTitle } from "@
 import { api, ApiError } from "@/lib/api";
 import type {
   DisponibilidadProfesionalRespuesta,
+  CrearCitaPayload,
+  CrearCitaRespuesta,
   EspecialidadProfesional,
   EspecialidadesRespuesta,
   ProfesionalConsulta,
@@ -21,12 +23,19 @@ type EstadoErrorSolicitud = {
   tipo: "error";
   mensaje: string;
   reintentarHasta: number | null;
+  codigo?: string;
 };
 
 type EstadoSolicitud<T> =
   | { tipo: "inactivo" }
   | { tipo: "cargando" }
   | { tipo: "exito"; datos: T }
+  | EstadoErrorSolicitud;
+
+type EstadoConfirmacion =
+  | { tipo: "inactivo" }
+  | { tipo: "enviando" }
+  | { tipo: "exito"; mensaje: string }
   | EstadoErrorSolicitud;
 
 function etiquetaEspecialidad(especialidad: string): string {
@@ -44,6 +53,7 @@ function errorDeSolicitud(error: unknown, mensajeAlternativo: string): EstadoErr
     tipo: "error",
     mensaje: error instanceof ApiError ? error.message : mensajeAlternativo,
     reintentarHasta,
+    ...(error instanceof ApiError ? { codigo: error.codigo } : {}),
   };
 }
 
@@ -118,12 +128,14 @@ function Stepper({ step }: { step: number }) {
   return <div className="stepper">{["Especialidad", "Profesional", "Fecha", "Hora"].map((label, i) => <div className={step >= i + 1 ? "done" : ""} key={label}><span>{step > i + 1 ? <Icon name="check" size={16} /> : i + 1}</span><small>{label}</small></div>)}</div>;
 }
 
-function Schedule({ role }: { role: Role; onDone?: () => void }) {
+function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
   const [step, setStep] = useState(1);
   const [especialidad, setEspecialidad] = useState<EspecialidadProfesional | null>(null);
   const [profesional, setProfesional] = useState<ProfesionalConsulta | null>(null);
   const [time, setTime] = useState("");
   const [fecha, setFecha] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [estadoConfirmacion, setEstadoConfirmacion] = useState<EstadoConfirmacion>({ tipo: "inactivo" });
   const [intentoEspecialidades, setIntentoEspecialidades] = useState(0);
   const [intentoProfesionales, setIntentoProfesionales] = useState(0);
   const [intentoDisponibilidad, setIntentoDisponibilidad] = useState(0);
@@ -188,20 +200,66 @@ function Schedule({ role }: { role: Role; onDone?: () => void }) {
     setProfesional(null);
     setFecha(null);
     setTime("");
+    setEstadoConfirmacion({ tipo: "inactivo" });
     setEstadoDisponibilidad({ tipo: "inactivo" });
   };
 
   const seleccionarProfesional = (seleccionado: ProfesionalConsulta) => {
     setProfesional(seleccionado);
     setTime("");
+    setEstadoConfirmacion({ tipo: "inactivo" });
     setEstadoDisponibilidad({ tipo: "inactivo" });
   };
 
   const seleccionarFecha = (seleccionada: string) => {
     setFecha(seleccionada);
     setTime("");
+    setEstadoConfirmacion({ tipo: "inactivo" });
     setEstadoDisponibilidad({ tipo: "cargando" });
   };
+
+  const confirmarCita = async () => {
+    if (
+      !especialidad
+      || !profesional
+      || !fecha
+      || !time
+      || estadoDisponibilidad.tipo !== "exito"
+      || !estadoDisponibilidad.datos.horarios.includes(time)
+    ) {
+      return;
+    }
+
+    const [hora, minutos] = time.split(":");
+    const horaBogota = `${hora.padStart(2, "0")}:${minutos.padStart(2, "0")}`;
+    const motivoLimpio = motivo.trim();
+    const payload: CrearCitaPayload = {
+      profesional_id: profesional.id,
+      inicio: `${fecha}T${horaBogota}:00-05:00`,
+      ...(motivoLimpio ? { motivo: motivoLimpio } : {}),
+    };
+
+    setEstadoConfirmacion({ tipo: "enviando" });
+    try {
+      await api.post<CrearCitaRespuesta>("/citas", payload);
+      setEstadoConfirmacion({ tipo: "exito", mensaje: "Cita confirmada correctamente." });
+      onDone?.();
+    } catch (error: unknown) {
+      const estadoError = errorDeSolicitud(error, "No se pudo confirmar la cita. Intenta de nuevo.");
+      if (!estadoError) return;
+      setEstadoConfirmacion(estadoError);
+      if (estadoError.codigo === "CONFLICTO_HORARIO") {
+        setTime("");
+        setIntentoDisponibilidad((actual) => actual + 1);
+      }
+    }
+  };
+
+  const horarioSeleccionadoLibre = estadoDisponibilidad.tipo === "exito"
+    && estadoDisponibilidad.datos.horarios.includes(time);
+  const puedeConfirmar = Boolean(
+    especialidad && profesional && fecha && time && horarioSeleccionadoLibre
+  );
 
   return (
     <>
@@ -280,7 +338,10 @@ function Schedule({ role }: { role: Role; onDone?: () => void }) {
                     aria-label={`${etiquetaHora} · ${libre ? "Disponible" : "Ocupado"}`}
                     aria-pressed={libre && time === hora}
                     className={time === hora ? "selected" : ""}
-                    onClick={() => setTime(hora)}
+                    onClick={() => {
+                      setTime(hora);
+                      setEstadoConfirmacion({ tipo: "inactivo" });
+                    }}
                     key={hora}
                   >
                     <strong>{etiquetaHora}</strong>
@@ -291,19 +352,40 @@ function Schedule({ role }: { role: Role; onDone?: () => void }) {
             </div>
           )}
           <Field label="Motivo de la cita (opcional)" help="Solo el profesional que te atenderá podrá ver esta información.">
-            <textarea maxLength={180} placeholder="Cuéntale brevemente cómo puede acompañarte" />
+            <textarea
+              maxLength={500}
+              placeholder="Cuéntale brevemente cómo puede acompañarte"
+              value={motivo}
+              onChange={(event) => setMotivo(event.target.value)}
+            />
           </Field>
-          <p className="info-note" role="note">Esta versión solo consulta disponibilidad y aún no registra citas. No se creará ninguna cita.</p>
+          {estadoConfirmacion.tipo === "error" && (
+            estadoConfirmacion.codigo === "CONFLICTO_HORARIO"
+              ? <div className="error-state" role="alert"><p>{estadoConfirmacion.mensaje}</p></div>
+              : <ErrorSolicitud estado={estadoConfirmacion} onReintentar={() => { void confirmarCita(); }} />
+          )}
+          {estadoConfirmacion.tipo === "enviando" && <p role="status">Confirmando cita…</p>}
+          {estadoConfirmacion.tipo === "exito" && <p className="info-note" role="status">{estadoConfirmacion.mensaje}</p>}
         </>}
         <div className="form-actions">
           <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep(step - 1)}><Icon name="back" /> Atrás</button>
           <button
             type="button"
             className="btn primary"
-            disabled={step === 4 || (step === 1 && !especialidad) || (step === 2 && !profesional) || (step === 3 && !fecha)}
-            onClick={() => setStep(step + 1)}
+            disabled={step === 4
+              ? !puedeConfirmar || estadoConfirmacion.tipo === "enviando" || estadoConfirmacion.tipo === "exito"
+              : (step === 1 && !especialidad) || (step === 2 && !profesional) || (step === 3 && !fecha)}
+            onClick={() => {
+              if (step === 4) {
+                void confirmarCita();
+              } else {
+                setStep(step + 1);
+              }
+            }}
           >
-            {step === 4 ? "Confirmar cita" : "Continuar"} <Icon name={step === 4 ? "check" : "arrow"} />
+            {step === 4
+              ? estadoConfirmacion.tipo === "enviando" ? "Confirmando…" : "Confirmar cita"
+              : "Continuar"} <Icon name={step === 4 ? "check" : "arrow"} />
           </button>
         </div>
       </div>
