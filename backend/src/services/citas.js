@@ -36,18 +36,20 @@ const ERRORES_CANCELACION = Object.freeze({
 });
 
 const CODIGOS_CONEXION_BASE_DATOS = new Set([
+  '57P01',
+  '57P02',
+  '57P03',
+  '53300',
   'ECONNREFUSED',
   'ECONNRESET',
   'ETIMEDOUT',
-  'EHOSTUNREACH',
   'ENOTFOUND',
+  'EAI_AGAIN',
 ]);
 
 function esErrorBaseDatos(error) {
-  return Boolean(error)
-    && typeof error === 'object'
-    && typeof error.code === 'string'
-    && (/^[0-9A-Z]{5}$/.test(error.code) || CODIGOS_CONEXION_BASE_DATOS.has(error.code));
+  if (!error || typeof error !== 'object' || typeof error.code !== 'string') return false;
+  return /^08[0-9A-Z]{3}$/.test(error.code) || CODIGOS_CONEXION_BASE_DATOS.has(error.code);
 }
 
 function traducirErrorBaseDatos(error) {
@@ -237,4 +239,4 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
   return { agendar, listar, obtenerPorId, reprogramar, cancelar, listarCronograma };
 }
 
-module.exports = { crearServicioCitas };
+module.exports = { crearServicioCitas, esErrorBaseDatos };

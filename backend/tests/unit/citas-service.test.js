@@ -16,8 +16,8 @@ const citasRepository = require('../../src/repositories/citas');
 const { agendarCita: agendarCitaServicio } = require('../../src/services/agendar-cita');
 const { reprogramarCita: reprogramarCitaServicio } = require('../../src/services/reprogramar-cita');
 const { cancelarCita: cancelarCitaServicio } = require('../../src/services/cancelar-cita');
-const { AppError } = require('../../src/middlewares/errors');
-const { crearServicioCitas } = require('../../src/services/citas');
+const { AppError, errorHandler } = require('../../src/middlewares/errors');
+const { crearServicioCitas, esErrorBaseDatos } = require('../../src/services/citas');
 
 const db = {};
 const AHORA = new Date('2026-12-01T10:00:00-05:00');
@@ -28,6 +28,24 @@ const citaConAlcance = {
   profesional_id: '30',
   estado: 'activa',
 };
+const CODIGOS_503 = [
+  '08000',
+  '08001',
+  '08003',
+  '08004',
+  '08006',
+  '08007',
+  '08P01',
+  '57P01',
+  '57P02',
+  '57P03',
+  '53300',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+];
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -164,6 +182,88 @@ describe('servicio de citas', () => {
       status,
       codigo: codigoApi,
     });
+  });
+
+  test.each(CODIGOS_503)('clasifica %s como error de conexión', (codigo) => {
+    expect(esErrorBaseDatos({ code: codigo })).toBe(true);
+  });
+
+  test.each(['42703', '22P02', '42601', undefined])(
+    'clasifica %s como error de aplicación y no como conexión',
+    (codigo) => {
+      const error = new Error('database error');
+      if (codigo !== undefined) error.code = codigo;
+      expect(esErrorBaseDatos(error)).toBe(false);
+    }
+  );
+
+  test.each([
+    ...CODIGOS_503.map((codigo) => [codigo, 503]),
+    ['42703', 500],
+    ['22P02', 500],
+    ['42601', 500],
+    ['sin código', 500, null],
+  ])('responde %s con HTTP %i', async (nombre, status, codigo = nombre) => {
+    const servicio = crearServicioCitas({ db, ahora: () => AHORA });
+    const error = new Error('database error');
+    if (codigo !== null) error.code = codigo;
+    reprogramarCitaServicio.mockRejectedValue(error);
+
+    const errorDeServicio = await servicio.reprogramar(
+      { id: '10', rol: 'paciente' },
+      { citaId: '80', nuevoInicio: '2026-12-12T19:00:00-05:00' }
+    ).then(
+      () => {
+        throw new Error('La reprogramación debía fallar.');
+      },
+      (errorCapturado) => errorCapturado
+    );
+    const logger = { error: jest.fn() };
+    const respuesta = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+
+    errorHandler({ logger })(
+      errorDeServicio,
+      { originalUrl: '/api/citas/80/reprogramar' },
+      respuesta,
+      jest.fn()
+    );
+
+    expect(respuesta.status).toHaveBeenCalledWith(status);
+  });
+
+  test('un error de programación llega al manejador, responde 500 y queda registrado', () => {
+    const error = new Error('undefined column');
+    error.code = '42703';
+    const logger = { error: jest.fn() };
+    const respuesta = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+
+    errorHandler({ logger })(
+      error,
+      { originalUrl: '/api/citas/80/reprogramar' },
+      respuesta,
+      jest.fn()
+    );
+
+    expect(respuesta.status).toHaveBeenCalledWith(500);
+    expect(respuesta.json).toHaveBeenCalledWith({
+      error: {
+        codigo: 'ERROR_INTERNO',
+        mensaje: 'Ocurrió un error inesperado. Intenta de nuevo.',
+      },
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        err: expect.objectContaining({ message: 'undefined column' }),
+        url: '/api/citas/80/reprogramar',
+      }),
+      'Error no controlado'
+    );
   });
 
   test('mapea una cita iniciada a 409', async () => {
