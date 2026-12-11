@@ -1,4 +1,4 @@
-/* Prueba de interacción de las rutas de eventos (consultar, crear e inscribirse) con la base real
+/* Prueba de interacción de las rutas de eventos (consultar, crear, editar, cancelar, inscribirse y participantes) con la base real
    (ruta → servicio → repositorios → PostgreSQL). Los casos de negocio están en tests/unit.
    La aplicación usa el pool directamente, así que los datos se confirman de verdad:
    cada ejecución usa documentos únicos y borra lo que creó al terminar.
@@ -45,11 +45,11 @@ describeConBase('Rutas de eventos con la base real', () => {
     return rows[0].id;
   }
 
-  async function crearEvento({ cupos, estado = 'activo' }) {
+  async function crearEvento({ cupos, estado = 'activo', fechaHora = '2099-01-01T10:00:00-05:00' }) {
     const { rows } = await pool.query(
       `INSERT INTO eventos (nombre, fecha_hora, cupos, estado, creado_por_id)
-       VALUES ('Taller de prueba', '2099-01-01T10:00:00-05:00', $1, $2, $3) RETURNING id`,
-      [cupos, estado, adminId]
+       VALUES ('Taller de prueba', $4, $1, $2, $3) RETURNING id`,
+      [cupos, estado, adminId, fechaHora]
     );
     eventoIds.push(rows[0].id);
     return rows[0].id;
@@ -219,6 +219,142 @@ describeConBase('Rutas de eventos con la base real', () => {
       expect(respuesta.status).toBe(403);
       expect(respuesta.body.error.codigo).toBe('TITULAR_NO_PERMITIDO');
       expect(await filasDe(eventoId)).toEqual([]);
+    });
+  });
+
+  describe('GET /api/eventos/:id/inscripciones', () => {
+    test('el administrador ve a los participantes con su nombre, primero los activos', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      const otroId = await crearUsuario('paciente');
+      await inscribir(eventoId, otroId, 'cancelada');
+      await inscribir(eventoId, pacienteId);
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await request(app)
+        .get(`/api/eventos/${eventoId}/inscripciones`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.participantes).toEqual([
+        expect.objectContaining({ usuario_id: pacienteId, nombre_completo: 'Persona Prueba', estado: 'activa' }),
+        expect.objectContaining({ usuario_id: otroId, nombre_completo: 'Persona Prueba', estado: 'cancelada' }),
+      ]);
+      expect(respuesta.body.participantes[0]).not.toHaveProperty('correo');
+      expect(respuesta.body.participantes[0]).not.toHaveProperty('numero_documento');
+    });
+
+    test('un paciente no puede ver los participantes', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+
+      const respuesta = await get(`/api/eventos/${eventoId}/inscripciones`);
+
+      expect(respuesta.status).toBe(403);
+    });
+  });
+
+  describe('PATCH /api/eventos/:id', () => {
+    function editarPorRuta(eventoId, comoToken, cuerpo) {
+      return request(app).patch(`/api/eventos/${eventoId}`).set('Authorization', `Bearer ${comoToken}`).send(cuerpo);
+    }
+
+    async function filaDe(eventoId) {
+      const { rows } = await pool.query('SELECT nombre, cupos, fecha_hora FROM eventos WHERE id = $1', [eventoId]);
+      return rows[0];
+    }
+
+    test('el administrador cambia nombre, fecha y cupos, y se guardan en la base', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      await inscribir(eventoId, pacienteId);
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await editarPorRuta(eventoId, tokenAdmin, {
+        nombre: 'Taller editado',
+        fecha_hora: '2099-02-01T09:30',
+        cupos: '8',
+      });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.evento).toMatchObject({ id: eventoId, cupos: 8, cupos_ocupados: 1, cupos_restantes: 7 });
+      const fila = await filaDe(eventoId);
+      expect(fila).toMatchObject({ nombre: 'Taller editado', cupos: 8 });
+      expect(fila.fecha_hora.toISOString()).toBe('2099-02-01T14:30:00.000Z');
+    });
+
+    test('los cupos no bajan de las inscripciones activas y no se guarda nada', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      const otroId = await crearUsuario('paciente');
+      await inscribir(eventoId, pacienteId);
+      await inscribir(eventoId, otroId);
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await editarPorRuta(eventoId, tokenAdmin, { cupos: 1, nombre: 'No debe guardarse' });
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.error.mensaje).toBe('Los cupos no pueden ser menos que las 2 inscripciones activas.');
+      expect(await filaDe(eventoId)).toMatchObject({ nombre: 'Taller de prueba', cupos: 5 });
+    });
+
+    test('un paciente no puede editar y el evento no cambia', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+
+      const respuesta = await editarPorRuta(eventoId, token, { cupos: 50 });
+
+      expect(respuesta.status).toBe(403);
+      expect(await filaDe(eventoId)).toMatchObject({ cupos: 5 });
+    });
+  });
+
+  describe('DELETE /api/eventos/:id', () => {
+    function cancelarPorRuta(eventoId, comoToken) {
+      return request(app).delete(`/api/eventos/${eventoId}`).set('Authorization', `Bearer ${comoToken}`);
+    }
+
+    test('el administrador cancela: la inscripción se conserva y no se admiten nuevas', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      await inscribir(eventoId, pacienteId);
+      const otroId = await crearUsuario('paciente');
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+      const tokenOtro = jwt.sign({ sub: String(otroId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await cancelarPorRuta(eventoId, tokenAdmin);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.evento).toMatchObject({ id: eventoId, estado: 'cancelado', cupos_ocupados: 1 });
+      const { rows } = await pool.query('SELECT estado FROM inscripciones WHERE evento_id = $1', [eventoId]);
+      expect(rows).toEqual([{ estado: 'activa' }]);
+
+      const nueva = await request(app)
+        .post(`/api/eventos/${eventoId}/inscripciones`)
+        .set('Authorization', `Bearer ${tokenOtro}`)
+        .send({});
+      expect(nueva.status).toBe(409);
+      expect(nueva.body.error.mensaje).toBe('Este evento fue cancelado.');
+
+      const otraVez = await cancelarPorRuta(eventoId, tokenAdmin);
+      expect(otraVez.status).toBe(409);
+      expect(otraVez.body.error.codigo).toBe('EVENTO_YA_CANCELADO');
+    });
+
+    test('un evento que ya ocurrió no se cancela y sigue activo', async () => {
+      const eventoId = await crearEvento({ cupos: 5, fechaHora: '2020-01-01T10:00:00-05:00' });
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await cancelarPorRuta(eventoId, tokenAdmin);
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.error.mensaje).toBe('Este evento ya ocurrió.');
+      const { rows } = await pool.query('SELECT estado FROM eventos WHERE id = $1', [eventoId]);
+      expect(rows).toEqual([{ estado: 'activo' }]);
+    });
+
+    test('un paciente no puede cancelar y el evento sigue activo', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+
+      const respuesta = await cancelarPorRuta(eventoId, token);
+
+      expect(respuesta.status).toBe(403);
+      const { rows } = await pool.query('SELECT estado FROM eventos WHERE id = $1', [eventoId]);
+      expect(rows).toEqual([{ estado: 'activo' }]);
     });
   });
 

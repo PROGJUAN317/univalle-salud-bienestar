@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import AppShell from "@/components/AppShell";
-import { EstadoCarga } from "@/components/ui";
+import { EstadoCarga, EstadoError } from "@/components/ui";
 import type { Page, Role } from "@/lib/types";
 import Login from "@/pages/Login";
 import Perfil from "@/pages/Perfil";
@@ -51,7 +51,7 @@ function Aplicacion() {
 }
 
 function Raiz() {
-  const { estado } = useAuth();
+  const { estado, errorPerfil, usuario, cerrarSesion, reintentarPerfil } = useAuth();
   const [vista, setVista] = useState<"login" | "registro">("login");
   const [tras, setTras] = useState<{ aviso: string; documento: { tipo_documento: string; numero_documento: string } } | null>(null);
 
@@ -62,7 +62,31 @@ function Raiz() {
       </main>
     );
   }
-  if (estado === "autenticado") return <Aplicacion />;
+  if (estado === "error") {
+    return (
+      <main className="auth-page auth-loading-page">
+        <EstadoError
+          mensaje={errorPerfil}
+          onReintentar={() => { void reintentarPerfil(); }}
+          onCerrarSesion={cerrarSesion}
+        />
+      </main>
+    );
+  }
+  if (estado === "autenticado") {
+    const rolValido = usuario?.rol === "paciente"
+      || usuario?.rol === "profesional"
+      || usuario?.rol === "administrador";
+    if (!rolValido) {
+      return (
+        <main className="auth-page">
+          <p className="error-note" role="alert">No se pudo determinar el rol de la cuenta.</p>
+          <button className="btn primary" type="button" onClick={cerrarSesion}>Cerrar sesión</button>
+        </main>
+      );
+    }
+    return <Aplicacion />;
+  }
   if (vista === "registro") {
     return <Register onBack={() => setVista("login")} onDone={(aviso, documento) => { setTras({ aviso, documento }); setVista("login"); }} />;
   }

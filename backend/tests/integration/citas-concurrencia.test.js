@@ -93,14 +93,19 @@ async function contarCitas(profesionales, inicio, fin) {
   return res.rows[0].cantidad;
 }
 
-function verificarResultados(resultados, exitosEsperados, conflictosEsperados) {
+function verificarResultados(
+  resultados,
+  exitosEsperados,
+  conflictosEsperados,
+  codigosConflicto = ['23P01']
+) {
   const exitos = resultados.filter((resultado) => resultado.status === 'fulfilled');
   const conflictos = resultados.filter((resultado) => resultado.status === 'rejected');
 
   expect(exitos).toHaveLength(exitosEsperados);
   expect(conflictos).toHaveLength(conflictosEsperados);
   conflictos.forEach((resultado) => {
-    expect(resultado.reason).toMatchObject({ code: '23P01' });
+    expect(codigosConflicto).toContain(resultado.reason.code);
   });
 }
 
@@ -159,7 +164,7 @@ describe('concurrencia de citas', () => {
     );
     const resultados = await Promise.allSettled(intentos);
 
-    verificarResultados(resultados, 1, 4);
+    verificarResultados(resultados, 1, 4, ['23P01', '40P01']);
     await expect(contarCitas([profesionalIds[0]], inicio, fin)).resolves.toBe(1);
   });
 

@@ -68,8 +68,7 @@ acción. Luego aplica estas reglas:
 
 - Para `citas:consultar`, `citas:reprogramar` y `citas:cancelar`, permite al titular (`paciente_id`)
   o al profesional asignado (`profesional_usuario_id`).
-- Para `citas:cronograma`, permite al profesional asignado. El administrador puede actuar sobre
-  cualquier recurso para una acción que tenga permitida.
+- Para `citas:cronograma`, solo el profesional asignado puede consultar su cronograma.
 - Para `inscripciones:consultar` e `inscripciones:cancelar`, permite al titular (`usuario_id`).
 - El administrador puede actuar sobre cualquier recurso para una acción que tenga permitida; esto
   no convierte al administrador en titular.
@@ -119,7 +118,7 @@ pertenecen a la misma persona, devuelve `validar: false` y
 | `inscripciones:cancelar` | Sí | Sí | Sí |
 | `perfil:propio` | Sí | Sí | Sí |
 | `profesionales:consultar` | Sí | Sí | Sí |
-| `citas:cronograma` | No | Sí | Sí |
+| `citas:cronograma` | No | Sí | No |
 | `eventos:gestionar` | No | No | Sí |
 | `profesionales:gestionar` | No | No | Sí |
 | `usuarios:buscar` | No | No | Sí |

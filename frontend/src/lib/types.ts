@@ -1,4 +1,26 @@
 export type Role = "paciente" | "profesional" | "administrador";
+export type EspecialidadProfesional = "psicologia" | "odontologia";
+export type ProfesionalConsulta = {
+  id: string;
+  nombre_completo: string;
+  especialidad: EspecialidadProfesional;
+};
+export type EspecialidadesRespuesta = { especialidades: EspecialidadProfesional[] };
+export type ProfesionalesRespuesta = { profesionales: ProfesionalConsulta[] };
+export type DisponibilidadProfesionalRespuesta = { fecha: string; horarios: string[] };
+export type EstadoEvento = "activo" | "cancelado";
+export type Evento = {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  fecha_hora: string;
+  cupos: number;
+  estado: EstadoEvento;
+  cupos_ocupados: number;
+  cupos_restantes: number;
+};
+export type EventosRespuesta = { eventos: Evento[] };
+export type EventoRespuesta = { evento: Evento };
 export type Page =
   | "inicio"
   | "registro"

@@ -25,7 +25,10 @@ vi.mock("@/auth/AuthContext", () => ({
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
@@ -33,14 +36,18 @@ const pantallasConDatosDeEjemplo = [
   ["Profesionales", () => <Professionals />],
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar en representación", () => <Representation onContinue={vi.fn()} />],
-  ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
   ["Cronograma semanal", () => <ScheduleGrid />],
   ["Eventos", () => <Events />],
   ["Gestión de eventos", () => <Events admin />],
 ] as const;
 
+const pantallasParaAccesibilidad = [
+  ...pantallasConDatosDeEjemplo,
+  ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
+] as const;
+
 describe("aviso de vista previa", () => {
-  it.each(pantallasConDatosDeEjemplo)(
+  it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
     "%s indica que sus datos son de ejemplo",
     (_nombre, crearPantalla) => {
       render(crearPantalla());
@@ -51,9 +58,36 @@ describe("aviso de vista previa", () => {
     },
   );
 
-  it.each(pantallasConDatosDeEjemplo)(
+  it("Agendar cita conectada no muestra el aviso de vista previa", () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ especialidades: [] }),
+      { status: 200 },
+    )));
+    render(<Schedule role="paciente" onDone={vi.fn()} />);
+
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+  });
+
+  it("Eventos de comunidad no muestra aviso de vista previa", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ eventos: [] }),
+      { status: 200 },
+    )));
+    render(<Events />);
+
+    expect(await screen.findByRole("heading", { name: "Sin eventos" })).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+  });
+
+  it.each(pantallasParaAccesibilidad.filter(([nombre]) => nombre !== "Eventos"))(
     "%s no tiene violaciones graves de accesibilidad",
     async (_nombre, crearPantalla) => {
+      if (_nombre === "Agendar cita") {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+          JSON.stringify({ especialidades: [] }),
+          { status: 200 },
+        )));
+      }
       const { container } = render(crearPantalla());
       const resultado = await axe(container);
 

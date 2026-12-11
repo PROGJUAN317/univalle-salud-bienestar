@@ -5,6 +5,7 @@ const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
+const { puedeSobre, resolverTitular } = require('./permisos');
 
 const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
 const MENSAJE_YA_CANCELADA = 'Esta inscripción ya fue cancelada.';
@@ -76,12 +77,13 @@ function crearServicioInscripciones({
     }
   }
 
-  // Recibe ya resuelto quién cancela: que la inscripción sea suya o que sea administrador
-  // se comprueba en la ruta, antes de llamar aquí. No borra la fila: la marca como cancelada.
-  async function cancelarInscripcion({ inscripcionId, canceladaPorId }) {
+  // solicitante es quien tiene la sesión ({ id, rol }). Puede cancelar las suyas, y el
+  // administrador cualquiera. Una ajena responde igual que una inexistente (404), para no
+  // revelar que existe. No borra la fila: la marca como cancelada.
+  async function cancelarInscripcion({ inscripcionId, solicitante }) {
     return ejecutarEnTransaccion(pool, async (client) => {
       const inscripcion = await inscripciones.buscarPorId(client, inscripcionId);
-      if (!inscripcion) {
+      if (!inscripcion || !puedeSobre(solicitante, 'inscripciones:cancelar', { usuario_id: inscripcion.usuario_id })) {
         throw new AppError('La inscripción no existe.', 404, 'INSCRIPCION_NO_ENCONTRADA');
       }
       if (inscripcion.estado === 'cancelada') {
@@ -99,14 +101,44 @@ function crearServicioInscripciones({
       // la canceló mientras esta esperaba el bloqueo.
       const cancelada = await inscripciones.cancelar(client, {
         id: inscripcionId,
-        cancelada_por_id: canceladaPorId,
+        cancelada_por_id: solicitante.id,
       });
       if (!cancelada) throw new AppError(MENSAJE_YA_CANCELADA, 409, 'INSCRIPCION_YA_CANCELADA');
       return cancelada;
     });
   }
 
-  return { inscribirse, cancelarInscripcion };
+  // El administrador ve todas y puede filtrar por persona, evento y estado. Los demás ven solo
+  // las suyas: resolverTitular devuelve su propio id, o 403 si piden las de otra persona.
+  async function listarInscripciones({ solicitante, filtros = {} }) {
+    const usuarioId = solicitante.rol === 'administrador'
+      ? filtros.usuario_id
+      : resolverTitular(solicitante, filtros.usuario_id).titularId;
+
+    const filas = await inscripciones.listar(pool, {
+      usuario_id: usuarioId,
+      evento_id: filtros.evento_id,
+      estado: filtros.estado,
+    });
+    return filas.map((fila) => ({
+      id: fila.id,
+      estado: fila.estado,
+      origen: fila.origen,
+      usuario_id: fila.usuario_id,
+      inscrita_por_id: fila.inscrita_por_id,
+      cancelada_por_id: fila.cancelada_por_id,
+      cancelada_en: fila.cancelada_en,
+      creada_en: fila.creada_en,
+      evento: {
+        id: fila.evento_id,
+        nombre: fila.evento_nombre,
+        fecha_hora: fila.evento_fecha_hora,
+        estado: fila.evento_estado,
+      },
+    }));
+  }
+
+  return { inscribirse, cancelarInscripcion, listarInscripciones };
 }
 
 module.exports = { crearServicioInscripciones };

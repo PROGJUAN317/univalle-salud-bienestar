@@ -1,8 +1,115 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
-import { Icon, Field, PageTitle, Modal, EstadoVacio } from "@/components/ui";
+import { EstadoCarga, EstadoError, EstadoVacio, Icon, Field, PageTitle, Modal } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import type { Evento, EventosRespuesta } from "@/lib/types";
 
 function Events({ admin = false }: { admin?: boolean }) {
+  return admin ? <EventsAdmin /> : <EventsComunidad />;
+}
+
+function formatearFechaEvento(fechaHora: string): string {
+  return new Intl.DateTimeFormat("es-CO", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "America/Bogota",
+  }).format(new Date(fechaHora));
+}
+
+function EventsComunidad() {
+  const [intento, setIntento] = useState(0);
+  const [estado, setEstado] = useState<
+    | { tipo: "cargando" }
+    | { tipo: "error"; mensaje: string }
+    | { tipo: "exito"; eventos: Evento[] }
+  >({ tipo: "cargando" });
+
+  useEffect(() => {
+    let vigente = true;
+    setEstado({ tipo: "cargando" });
+
+    api.get<EventosRespuesta>("/eventos")
+      .then(({ eventos }) => {
+        if (vigente) setEstado({ tipo: "exito", eventos });
+      })
+      .catch((error: unknown) => {
+        if (!vigente) return;
+        const mensaje = error instanceof ApiError
+          ? error.message
+          : "No se pudieron cargar los eventos. Intenta de nuevo.";
+        setEstado({ tipo: "error", mensaje });
+      });
+
+    return () => { vigente = false; };
+  }, [intento]);
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="Bienestar Universitario"
+        title="Eventos para ti"
+        description="Conecta, aprende y comparte con tu comunidad."
+      />
+      {estado.tipo === "cargando" && <EstadoCarga mensaje="Cargando eventos…" />}
+      {estado.tipo === "error" && (
+        <EstadoError
+          mensaje={estado.mensaje}
+          onReintentar={() => setIntento((actual) => actual + 1)}
+        />
+      )}
+      {estado.tipo === "exito" && estado.eventos.length === 0 && (
+        <EstadoVacio titulo="Sin eventos" mensaje="No hay eventos disponibles por ahora." />
+      )}
+      {estado.tipo === "exito" && estado.eventos.length > 0 && (
+        <div className="event-grid">
+          {estado.eventos.map((evento, indice) => {
+            const cancelado = evento.estado === "cancelado";
+            const sinCupos = evento.cupos_restantes === 0;
+            const porcentajeOcupado = Math.min(
+              (evento.cupos_ocupados / evento.cupos) * 100,
+              100,
+            );
+
+            return (
+              <article className="event-card" key={evento.id}>
+                <div className={`event-art art-${indice}`}>
+                  <span>{formatearFechaEvento(evento.fecha_hora)}</span>
+                </div>
+                <div className="event-body">
+                  <h2>{evento.nombre}</h2>
+                  <p>{evento.descripcion ?? "Descripción no disponible."}</p>
+                  {cancelado && <p className="status">Evento cancelado</p>}
+                  <div className="capacity">
+                    <span aria-hidden="true">
+                      <i style={{ width: `${porcentajeOcupado}%` }} />
+                    </span>
+                    <small>
+                      {evento.cupos_ocupados} de {evento.cupos} cupos ocupados ·
+                      {" "}{evento.cupos_restantes} disponibles
+                    </small>
+                  </div>
+                  <button className="btn full secondary" type="button" disabled>
+                    {cancelado
+                      ? "Inscripción no disponible"
+                      : sinCupos
+                        ? "Sin cupos disponibles"
+                        : "Inscripciones próximamente"}
+                  </button>
+                  {!cancelado && !sinCupos && (
+                    <small>Las inscripciones estarán disponibles próximamente.</small>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+function EventsAdmin() {
+  const admin = true;
   const [joined, setJoined] = useState<Set<number>>(() => new Set());
   const [eventMessage, setEventMessage] = useState("");
   const [create, setCreate] = useState(false);

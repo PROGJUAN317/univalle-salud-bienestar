@@ -19,7 +19,7 @@ const permisosEsperados = {
   'inscripciones:cancelar': roles,
   'perfil:propio': roles,
   'profesionales:consultar': roles,
-  'citas:cronograma': ['profesional', 'administrador'],
+  'citas:cronograma': ['profesional'],
   'eventos:gestionar': ['administrador'],
   'profesionales:gestionar': ['administrador'],
   'usuarios:buscar': ['administrador'],
@@ -102,7 +102,7 @@ describe('puedeSobre', () => {
   test.each([
     ['paciente', false],
     ['profesional', true],
-    ['administrador', true],
+    ['administrador', false],
   ])('%s obtiene el acceso esperado al cronograma asignado', (rol, esperado) => {
     expect(puedeSobre({ id: '22', rol }, 'citas:cronograma', cita)).toBe(esperado);
   });
