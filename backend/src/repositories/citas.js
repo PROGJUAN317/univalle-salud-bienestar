@@ -1,6 +1,7 @@
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 
 function esConflictoDeHorario(error) {
+  // Dos reservas simultáneas pueden causar un deadlock (40P01) en vez de 23P01; para el usuario, el horario ya está tomado (ADR 0013).
   return error.code === '23P01' || error.code === '40P01';
 }
 
