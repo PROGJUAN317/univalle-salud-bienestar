@@ -8,6 +8,10 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: t
 const log = (msg) => process.stdout.write(`${msg}\n`);
 
 async function main() {
+  // Los datos de ejemplo son ficticios y traen contraseñas conocidas: nunca en producción.
+  if (process.argv.includes('--seed') && process.env.NODE_ENV === 'production') {
+    throw new Error('Los datos de ejemplo no se cargan con NODE_ENV=production.');
+  }
   if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL. Revisa .env.example');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   const dir = (n) => path.resolve(__dirname, `../../db/${n}`);

@@ -222,15 +222,25 @@ export function EstadoError({
   mensaje,
   onReintentar,
   onCerrarSesion,
+  reintentarEn,
 }: {
   mensaje: string;
   onReintentar: () => void;
   onCerrarSesion?: () => void;
+  reintentarEn?: number;
 }) {
   return (
     <div className="error-state" role="alert">
       <p>{mensaje}</p>
-      <button className="btn secondary" type="button" onClick={onReintentar}>
+      {reintentarEn !== undefined && reintentarEn > 0 && (
+        <p role="status">Podrás reintentar en {reintentarEn} s.</p>
+      )}
+      <button
+        className="btn secondary"
+        type="button"
+        disabled={reintentarEn !== undefined && reintentarEn > 0}
+        onClick={onReintentar}
+      >
         Reintentar
       </button>
       {onCerrarSesion && (

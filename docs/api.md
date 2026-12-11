@@ -106,3 +106,116 @@ hora, desde las 10:00 hasta las 19:00; los domingos no hay franjas.
 - **400**: identificador o fecha inválidos; los errores siguen `{ "error": { "codigo", "mensaje", "detalles?" } }`.
 - **401/403**: sesión o autorización inválida.
 - **404**: el profesional no existe o está inactivo.
+
+## Eventos e inscripciones
+
+Todas las rutas requieren una sesión válida (`Authorization: Bearer <token>`) sin cambio de
+contraseña pendiente. Las respuestas incluyen `Cache-Control: no-store` y los errores siguen
+`{ "error": { "codigo", "mensaje", "detalles?" } }`. Las fechas se devuelven en ISO 8601 (UTC).
+
+Errores comunes a todas las rutas:
+
+- **401** `SESION_NO_VALIDA` o `SESION_EXPIRADA`: "Sesión no válida. Inicia sesión de nuevo."
+- **403** `CAMBIO_CONTRASENA_REQUERIDO`: "Debes cambiar tu contraseña antes de continuar."
+- **403** `SIN_PERMISO`: "No tienes permiso para realizar esta acción." (rol sin el permiso).
+- **400** `DATOS_INVALIDOS`: "Hay datos por corregir.", con `detalles: [{ "campo", "mensaje" }]`.
+
+Un evento se devuelve así (sin `creado_por_id` ni `creado_en`):
+
+```json
+{
+  "id": "3",
+  "nombre": "Taller de manejo del estrés",
+  "descripcion": "Técnicas de respiración",
+  "fecha_hora": "2026-12-20T20:00:00.000Z",
+  "cupos": 20,
+  "estado": "activo",
+  "cupos_ocupados": 5,
+  "cupos_restantes": 15
+}
+```
+
+Una inscripción se devuelve con `id`, `evento_id`, `usuario_id`, `estado` (`activa` o `cancelada`),
+`origen` (`autogestion` o `administrativa`), `inscrita_por_id`, `cancelada_por_id`, `cancelada_en`
+y `creada_en`.
+
+## `GET /api/eventos`
+
+Lista todos los eventos, incluidos los cancelados y los pasados, ordenados por fecha. Permiso
+`eventos:consultar` (los tres roles).
+
+- **200**: `{ "eventos": [ <evento>, ... ] }`
+
+## `GET /api/eventos/:id`
+
+Devuelve un evento con sus cupos ocupados y restantes. Permiso `eventos:consultar`.
+
+- **200**: `{ "evento": <evento> }`
+- **400**: "El identificador del evento no es válido." (debe ser un entero positivo).
+- **404** `EVENTO_NO_ENCONTRADO`: "El evento no existe."
+
+## `POST /api/eventos`
+
+Crea un evento. Solo `administrador` (permiso `eventos:gestionar`). Quien lo crea se toma de la
+sesión; `estado`, `id` y `creado_por_id` enviados en el cuerpo se ignoran.
+
+```json
+{ "nombre": "Taller de manejo del estrés", "descripcion": "Opcional", "fecha_hora": "2026-12-20T15:00", "cupos": 20 }
+```
+
+- `fecha_hora` sin zona horaria se interpreta en hora de Bogotá (-05:00); también acepta una zona explícita.
+- `cupos` acepta número o texto con un entero (`"20"`).
+- **201**: `{ "evento": <evento> }`, con `estado: "activo"` y `cupos_ocupados: 0`.
+- **400** `DATOS_INVALIDOS`, con el campo y uno de estos mensajes: "Escribe el nombre del evento.",
+  "Los cupos deben ser un número entero mayor que 0.", "Indica la fecha y la hora del evento, por
+  ejemplo 2026-12-20T15:00.", "La fecha del evento debe ser futura." o "La descripción debe ser texto."
+- **403** `SIN_PERMISO`: si no es administrador.
+
+## `POST /api/eventos/:id/inscripciones`
+
+Inscribe en un evento. Permiso `eventos:inscribirse` (los tres roles). El cuerpo es opcional:
+
+- Sin `titular_id`: inscribe a quien tiene la sesión (`origen: "autogestion"`).
+- Con `titular_id`: solo el administrador puede inscribir a otra persona (`origen: "administrativa"`).
+
+```json
+{ "titular_id": "12" }
+```
+
+Los cupos se reservan dentro de una transacción que bloquea el evento, así que dos peticiones
+simultáneas no pueden sobrepasar el cupo (decisión 0015).
+
+- **201**: `{ "inscripcion": <inscripción> }`
+- **400**: identificador del evento inválido, `TITULAR_INVALIDO` ("El titular indicado no es
+  válido.") o "El cuerpo de la petición debe ser un objeto."
+- **403** `TITULAR_NO_PERMITIDO`: "No puedes actuar en nombre de otra persona."
+- **404** `EVENTO_NO_ENCONTRADO` ("El evento no existe.") o `TITULAR_NO_ENCONTRADO` ("La persona
+  indicada no existe o no está activa.").
+- **409** `EVENTO_NO_DISPONIBLE`: "Este evento fue cancelado." o "Este evento ya ocurrió."
+- **409** `CUPOS_AGOTADOS`: "Este evento ya no tiene cupos disponibles."
+- **409** `INSCRIPCION_DUPLICADA`: "Ya tienes una inscripción activa en este evento."
+
+## `GET /api/inscripciones`
+
+Lista inscripciones, ordenadas por fecha del evento. En lugar de `evento_id`, cada una trae el
+evento anidado: `"evento": { "id", "nombre", "fecha_hora", "estado" }`. Permiso `inscripciones:consultar` (los tres roles). Filtros
+opcionales en la consulta: `usuario_id`, `evento_id` y `estado` (`activa` o `cancelada`).
+
+- Paciente y profesional: siempre ven solo las suyas. Pedir las de otra persona con `usuario_id` responde 403 `TITULAR_NO_PERMITIDO`.
+- Administrador: sin `usuario_id` ve todas; con `usuario_id`, las de esa persona.
+- **200**: `{ "inscripciones": [ <inscripción con su evento>, ... ] }`
+- **400**: "El identificador de la persona no es válido.", "El identificador del evento no es
+  válido." o "El estado debe ser activa o cancelada."
+
+## `DELETE /api/inscripciones/:id`
+
+Cancela una inscripción; la fila no se borra, queda con `estado: "cancelada"`, quién la canceló y
+cuándo. Permiso `inscripciones:cancelar` (los tres roles): cada persona cancela las suyas y el
+administrador cualquiera.
+
+- **200**: `{ "inscripcion": <inscripción cancelada> }`
+- **400**: "El identificador de la inscripción no es válido."
+- **404** `INSCRIPCION_NO_ENCONTRADA`: "La inscripción no existe." También si la inscripción es de
+  otra persona, para no revelar que existe.
+- **409** `INSCRIPCION_YA_CANCELADA`: "Esta inscripción ya fue cancelada."
+- **409** `EVENTO_NO_DISPONIBLE`: "Este evento fue cancelado." (la inscripción se conserva).

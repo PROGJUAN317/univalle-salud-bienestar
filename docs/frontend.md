@@ -117,6 +117,41 @@ detalle independiente en esta entrega. Las inscripciones tampoco están conectad
 deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
 ejemplo y el aviso correspondiente.
 
+## Agendar cita: catálogo y disponibilidad (D5a)
+
+La pantalla `frontend/src/pages/citas/Schedule.tsx` consulta el catálogo y los horarios mediante el
+cliente HTTP compartido. Las tres rutas requieren sesión válida, contraseña actualizada y permiso
+`profesionales:consultar`, habilitado para `paciente`, `profesional` y `administrador`.
+
+- `GET /api/especialidades` responde `{ "especialidades": ["psicologia", "odontologia"] }`.
+- `GET /api/profesionales?especialidad=psicologia` filtra por una especialidad opcional y responde
+  `{ "profesionales": [{ "id": "12", "nombre_completo": "Ana Prueba", "especialidad": "psicologia" }] }`.
+  `id` es texto; la lista puede estar vacía y contiene solo profesionales y usuarios activos.
+- `GET /api/profesionales/:id/disponibilidad?fecha=AAAA-MM-DD` responde
+  `{ "fecha": "2026-12-09", "horarios": ["10:00", "11:00"] }`. `horarios` contiene solo las
+  horas de inicio libres como texto `HH:00`, en hora de Bogotá; no incluye las horas ocupadas.
+
+El backend calcula franjas de una hora de lunes a sábado, con inicios en punto desde las 10:00 hasta
+las 19:00 inclusive, usando la zona UTC−05:00 de Bogotá. No ofrece franjas los domingos. La pantalla
+presenta las horas con `Intl.DateTimeFormat` en `America/Bogota`, anclando cada texto de hora a la
+fecha y al offset `-05:00`; infiere las franjas ocupadas de las diez posibles que no aparecen en la
+respuesta y las deshabilita con la indicación «Ocupado». Si la lista recibida está vacía, muestra el
+estado «Sin horas libres».
+
+El calendario toma el día actual de `America/Bogota` y deshabilita domingos y fechas anteriores; el
+servidor sigue siendo la autoridad y sus errores se muestran sin sustituir el mensaje. Para `400`
+(`DATOS_INVALIDOS`), `403` (`SIN_PERMISO`), `404` (`PROFESIONAL_NO_ENCONTRADO`) y `429`, se conserva
+el mensaje del servidor. Si un `429` incluye `Retry-After`, se muestra la cuenta regresiva y se
+bloquea el reintento; sin esa cabecera, no se muestra temporizador. Los `401` de sesión
+(`SESION_NO_VALIDA` o `SESION_EXPIRADA`) vuelven al Login con «Tu sesión terminó. Ingresa de nuevo.»
+El `403 CAMBIO_CONTRASENA_REQUERIDO` lo resuelve globalmente `AuthContext`, no la pantalla.
+
+La confirmación permanece deshabilitada y explica que D5a solo consulta disponibilidad y todavía no
+registra citas. No se envía `POST /api/citas` ni se navega a «Mis citas» como si se hubiera creado
+una. Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porque su catálogo y
+disponibilidad ya proceden del backend; el aviso se mantiene en las demás pantallas con datos de
+ejemplo, según la regla general siguiente.
+
 # Aviso de datos de ejemplo
 
 Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso
