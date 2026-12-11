@@ -159,7 +159,15 @@ function crearServicioEventos({
     return aPublico(cancelado, ocupados);
   }
 
-  return { crearEvento, listarEventos, obtenerEvento, cancelarEvento, editarEvento };
+  // Recibe ya comprobado que quien consulta es administrador (en la ruta). Incluye las
+  // inscripciones canceladas, con su estado, para ver quién se retiró.
+  async function listarParticipantes(id) {
+    const evento = await eventos.buscarPorId(db, id);
+    if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
+    return inscripciones.listarParticipantes(db, id);
+  }
+
+  return { crearEvento, listarEventos, obtenerEvento, cancelarEvento, editarEvento, listarParticipantes };
 }
 
 module.exports = { crearServicioEventos, MENSAJES };

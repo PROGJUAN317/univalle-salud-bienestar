@@ -1,4 +1,4 @@
-/* Prueba de interacción de las rutas de eventos (consultar, crear, editar, cancelar e inscribirse) con la base real
+/* Prueba de interacción de las rutas de eventos (consultar, crear, editar, cancelar, inscribirse y participantes) con la base real
    (ruta → servicio → repositorios → PostgreSQL). Los casos de negocio están en tests/unit.
    La aplicación usa el pool directamente, así que los datos se confirman de verdad:
    cada ejecución usa documentos únicos y borra lo que creó al terminar.
@@ -219,6 +219,36 @@ describeConBase('Rutas de eventos con la base real', () => {
       expect(respuesta.status).toBe(403);
       expect(respuesta.body.error.codigo).toBe('TITULAR_NO_PERMITIDO');
       expect(await filasDe(eventoId)).toEqual([]);
+    });
+  });
+
+  describe('GET /api/eventos/:id/inscripciones', () => {
+    test('el administrador ve a los participantes con su nombre, primero los activos', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+      const otroId = await crearUsuario('paciente');
+      await inscribir(eventoId, otroId, 'cancelada');
+      await inscribir(eventoId, pacienteId);
+      const tokenAdmin = jwt.sign({ sub: String(adminId) }, config.jwtSecret, { algorithm: 'HS256' });
+
+      const respuesta = await request(app)
+        .get(`/api/eventos/${eventoId}/inscripciones`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.participantes).toEqual([
+        expect.objectContaining({ usuario_id: pacienteId, nombre_completo: 'Persona Prueba', estado: 'activa' }),
+        expect.objectContaining({ usuario_id: otroId, nombre_completo: 'Persona Prueba', estado: 'cancelada' }),
+      ]);
+      expect(respuesta.body.participantes[0]).not.toHaveProperty('correo');
+      expect(respuesta.body.participantes[0]).not.toHaveProperty('numero_documento');
+    });
+
+    test('un paciente no puede ver los participantes', async () => {
+      const eventoId = await crearEvento({ cupos: 5 });
+
+      const respuesta = await get(`/api/eventos/${eventoId}/inscripciones`);
+
+      expect(respuesta.status).toBe(403);
     });
   });
 
