@@ -1,51 +1,358 @@
-import { useState } from "react";
-import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
-import { Icon, Field, PageTitle } from "@/components/ui";
-import type { Role } from "@/lib/types";
+import { useEffect, useState } from "react";
+import { EstadoCarga, EstadoError, EstadoVacio, Icon, Field, PageTitle } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import type {
+  DisponibilidadProfesionalRespuesta,
+  EspecialidadProfesional,
+  EspecialidadesRespuesta,
+  ProfesionalConsulta,
+  ProfesionalesRespuesta,
+  Role,
+} from "@/lib/types";
+
+const ZONA_BOGOTA = "America/Bogota";
+const HORAS_POSIBLES = Array.from({ length: 10 }, (_, indice) => `${indice + 10}:00`);
+const ETIQUETAS_ESPECIALIDAD: Record<EspecialidadProfesional, string> = {
+  psicologia: "Psicología",
+  odontologia: "Odontología",
+};
+
+type EstadoErrorSolicitud = {
+  tipo: "error";
+  mensaje: string;
+  reintentarHasta: number | null;
+};
+
+type EstadoSolicitud<T> =
+  | { tipo: "inactivo" }
+  | { tipo: "cargando" }
+  | { tipo: "exito"; datos: T }
+  | EstadoErrorSolicitud;
+
+function etiquetaEspecialidad(especialidad: string): string {
+  const conocida = ETIQUETAS_ESPECIALIDAD[especialidad as EspecialidadProfesional];
+  if (conocida) return conocida;
+  return especialidad.replace(/[_-]+/g, " ").replace(/^\p{L}/u, (letra) => letra.toLocaleUpperCase("es-CO"));
+}
+
+function errorDeSolicitud(error: unknown, mensajeAlternativo: string): EstadoErrorSolicitud | null {
+  if (error instanceof ApiError && error.esCambioContrasenaRequerido) return null;
+  const reintentarHasta = error instanceof ApiError && error.reintentarEn !== undefined
+    ? Date.now() + error.reintentarEn * 1000
+    : null;
+  return {
+    tipo: "error",
+    mensaje: error instanceof ApiError ? error.message : mensajeAlternativo,
+    reintentarHasta,
+  };
+}
+
+function useSegundosParaReintento(reintentarHasta: number | null): number | undefined {
+  const [ahora, setAhora] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (reintentarHasta === null) return;
+    const actualizar = () => setAhora(Date.now());
+    actualizar();
+    const intervalo = window.setInterval(actualizar, 250);
+    return () => window.clearInterval(intervalo);
+  }, [reintentarHasta]);
+
+  return reintentarHasta === null
+    ? undefined
+    : Math.max(0, Math.ceil((reintentarHasta - ahora) / 1000));
+}
+
+function ErrorSolicitud({
+  estado,
+  onReintentar,
+}: {
+  estado: EstadoErrorSolicitud;
+  onReintentar: () => void;
+}) {
+  const reintentarEn = useSegundosParaReintento(estado.reintentarHasta);
+  return <EstadoError mensaje={estado.mensaje} onReintentar={onReintentar} reintentarEn={reintentarEn} />;
+}
+
+function fechaHoyBogota(): string {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_BOGOTA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? "";
+  return `${valor("year")}-${valor("month")}-${valor("day")}`;
+}
+
+function fechaParaFormato(fecha: string): Date {
+  return new Date(`${fecha}T12:00:00-05:00`);
+}
+
+function formatearFecha(fecha: string, opciones: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("es-CO", { ...opciones, timeZone: ZONA_BOGOTA })
+    .format(fechaParaFormato(fecha));
+}
+
+function formatearHoraBogota(fecha: string, hora: string): string {
+  const instante = new Date(`${fecha}T${hora}:00-05:00`);
+  return new Intl.DateTimeFormat("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: ZONA_BOGOTA,
+  }).format(instante);
+}
+
+function esDomingo(fecha: string): boolean {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() === 0;
+}
+
+function mesDeFecha(fecha: string): { anio: number; mes: number } {
+  const [anio, mes] = fecha.split("-").map(Number);
+  return { anio, mes: mes - 1 };
+}
 
 function Stepper({ step }: { step: number }) {
   return <div className="stepper">{["Especialidad", "Profesional", "Fecha", "Hora"].map((label, i) => <div className={step >= i + 1 ? "done" : ""} key={label}><span>{step > i + 1 ? <Icon name="check" size={16} /> : i + 1}</span><small>{label}</small></div>)}</div>;
 }
 
-function Schedule({ role, onDone }: { role: Role; onDone: () => void }) {
+function Schedule({ role }: { role: Role; onDone?: () => void }) {
   const [step, setStep] = useState(1);
-  const [specialty, setSpecialty] = useState("Psicología");
-  const [professional, setProfessional] = useState("");
+  const [especialidad, setEspecialidad] = useState<EspecialidadProfesional | null>(null);
+  const [profesional, setProfesional] = useState<ProfesionalConsulta | null>(null);
   const [time, setTime] = useState("");
-  const [date, setDate] = useState<Date | null>(null);
-  const times = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"];
+  const [fecha, setFecha] = useState<string | null>(null);
+  const [intentoEspecialidades, setIntentoEspecialidades] = useState(0);
+  const [intentoProfesionales, setIntentoProfesionales] = useState(0);
+  const [intentoDisponibilidad, setIntentoDisponibilidad] = useState(0);
+  const [estadoEspecialidades, setEstadoEspecialidades] = useState<EstadoSolicitud<EspecialidadProfesional[]>>({ tipo: "cargando" });
+  const [estadoProfesionales, setEstadoProfesionales] = useState<EstadoSolicitud<ProfesionalConsulta[]>>({ tipo: "inactivo" });
+  const [estadoDisponibilidad, setEstadoDisponibilidad] = useState<EstadoSolicitud<DisponibilidadProfesionalRespuesta>>({ tipo: "inactivo" });
+  const hoy = fechaHoyBogota();
+
+  useEffect(() => {
+    let vigente = true;
+    setEstadoEspecialidades({ tipo: "cargando" });
+    api.get<EspecialidadesRespuesta>("/especialidades")
+      .then(({ especialidades }) => {
+        if (vigente) setEstadoEspecialidades({ tipo: "exito", datos: especialidades });
+      })
+      .catch((error: unknown) => {
+        const estadoError = errorDeSolicitud(error, "No se pudieron cargar las especialidades. Intenta de nuevo.");
+        if (vigente && estadoError) setEstadoEspecialidades(estadoError);
+      });
+    return () => { vigente = false; };
+  }, [intentoEspecialidades]);
+
+  useEffect(() => {
+    if (!especialidad) {
+      setEstadoProfesionales({ tipo: "inactivo" });
+      return;
+    }
+    let vigente = true;
+    setEstadoProfesionales({ tipo: "cargando" });
+    api.get<ProfesionalesRespuesta>(`/profesionales?especialidad=${encodeURIComponent(especialidad)}`)
+      .then(({ profesionales }) => {
+        if (vigente) setEstadoProfesionales({ tipo: "exito", datos: profesionales });
+      })
+      .catch((error: unknown) => {
+        const estadoError = errorDeSolicitud(error, "No se pudieron cargar los profesionales. Intenta de nuevo.");
+        if (vigente && estadoError) setEstadoProfesionales(estadoError);
+      });
+    return () => { vigente = false; };
+  }, [especialidad, intentoProfesionales]);
+
+  useEffect(() => {
+    if (!profesional || !fecha) {
+      setEstadoDisponibilidad({ tipo: "inactivo" });
+      return;
+    }
+    let vigente = true;
+    setEstadoDisponibilidad({ tipo: "cargando" });
+    const ruta = `/profesionales/${encodeURIComponent(profesional.id)}/disponibilidad?fecha=${encodeURIComponent(fecha)}`;
+    api.get<DisponibilidadProfesionalRespuesta>(ruta)
+      .then((disponibilidad) => {
+        if (vigente) setEstadoDisponibilidad({ tipo: "exito", datos: disponibilidad });
+      })
+      .catch((error: unknown) => {
+        const estadoError = errorDeSolicitud(error, "No se pudo cargar la disponibilidad. Intenta de nuevo.");
+        if (vigente && estadoError) setEstadoDisponibilidad(estadoError);
+      });
+    return () => { vigente = false; };
+  }, [profesional?.id, fecha, intentoDisponibilidad]);
+
+  const seleccionarEspecialidad = (seleccionada: EspecialidadProfesional) => {
+    setEspecialidad(seleccionada);
+    setProfesional(null);
+    setFecha(null);
+    setTime("");
+    setEstadoDisponibilidad({ tipo: "inactivo" });
+  };
+
+  const seleccionarProfesional = (seleccionado: ProfesionalConsulta) => {
+    setProfesional(seleccionado);
+    setTime("");
+    setEstadoDisponibilidad({ tipo: "inactivo" });
+  };
+
+  const seleccionarFecha = (seleccionada: string) => {
+    setFecha(seleccionada);
+    setTime("");
+    setEstadoDisponibilidad({ tipo: "cargando" });
+  };
+
   return (
     <>
-      <AvisoVistaPrevia />
       <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title="Agenda tu cita" description="Elige la atención y el horario que mejor se adapte a ti." />
       <Stepper step={step} />
       <div className="surface schedule-card">
-        {step === 1 && <><h2>¿Qué atención necesitas?</h2><p className="muted">Selecciona una especialidad para continuar.</p><div className="choice-grid">
-          {["Psicología", "Odontología"].map((item) => <button className={`choice ${specialty === item ? "selected" : ""}`} onClick={() => setSpecialty(item)} key={item}><span className="choice-art">{item === "Psicología" ? "PSI" : "ODO"}</span><span><strong>{item}</strong><small>{item === "Psicología" ? "Un espacio seguro para conversar" : "Cuida tu salud oral"}</small></span><span className="radio">{specialty === item && <i />}</span></button>)}
-        </div></>}
-        {step === 2 && <><h2>Elige al profesional</h2><p className="muted">Profesionales disponibles en {specialty.toLowerCase()}.</p><div className="professional-list">
-          {[["Dra. Laura Mendoza", "Psicóloga"], ["Dr. Andrés Cabrera", specialty === "Psicología" ? "Psicólogo" : "Odontólogo"], ["Dra. Valentina Ruiz", specialty === "Psicología" ? "Psicóloga" : "Odontóloga"]].map((p, i) => <button className={`professional-row ${professional === p[0] ? "selected" : ""}`} onClick={() => setProfessional(p[0])} key={p[0]}><span className="avatar pale">{p[0].split(" ").slice(-1)[0][0]}{i + 1}</span><span><strong>{p[0]}</strong><small>{p[1]} · Sede Tuluá</small></span><span className="radio">{professional === p[0] && <i />}</span></button>)}
-        </div>{role === "profesional" && <p className="info-note">No puedes agendar una cita contigo mismo como profesional.</p>}</>}
-        {step === 3 && <><h2>Selecciona una fecha</h2><p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00.</p><Calendar selected={date} onSelect={setDate} /></>}
-        {step === 4 && <><h2>Selecciona una hora</h2><p className="muted">{date?.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })} · citas de 1 hora.</p><div className="time-grid">{times.map((item, i) => <button disabled={i === 2 || i === 5} className={time === item ? "selected" : ""} onClick={() => setTime(item)} key={item}><strong>{item}</strong>{i === 2 || i === 5 ? <small>No disponible</small> : <small>Disponible</small>}</button>)}</div><Field label="Motivo de la cita (opcional)" help="Solo el profesional que te atenderá podrá ver esta información."><textarea maxLength={180} placeholder="Cuéntale brevemente cómo puede acompañarte" /></Field></>}
-        <div className="form-actions"><button className="btn secondary" disabled={step === 1} onClick={() => setStep(step - 1)}><Icon name="back" /> Atrás</button><button className="btn primary" disabled={(step === 2 && !professional) || (step === 3 && !date) || (step === 4 && !time)} onClick={() => step < 4 ? setStep(step + 1) : onDone()}>{step === 4 ? "Confirmar cita" : "Continuar"} <Icon name={step === 4 ? "check" : "arrow"} /></button></div>
+        {step === 1 && <>
+          <h2>¿Qué atención necesitas?</h2>
+          <p className="muted">Selecciona una especialidad para continuar.</p>
+          {estadoEspecialidades.tipo === "cargando" && <EstadoCarga mensaje="Cargando especialidades…" />}
+          {estadoEspecialidades.tipo === "error" && <ErrorSolicitud estado={estadoEspecialidades} onReintentar={() => setIntentoEspecialidades((actual) => actual + 1)} />}
+          {estadoEspecialidades.tipo === "exito" && estadoEspecialidades.datos.length === 0 && <EstadoVacio titulo="Sin especialidades" mensaje="No hay especialidades disponibles por ahora." />}
+          {estadoEspecialidades.tipo === "exito" && estadoEspecialidades.datos.length > 0 && (
+            <div className="choice-grid">
+              {estadoEspecialidades.datos.map((item) => (
+                <button
+                  type="button"
+                  aria-pressed={especialidad === item}
+                  className={`choice ${especialidad === item ? "selected" : ""}`}
+                  onClick={() => seleccionarEspecialidad(item)}
+                  key={item}
+                >
+                  <span className="choice-art">{item === "psicologia" ? "PSI" : item === "odontologia" ? "ODO" : ""}</span>
+                  <span><strong>{etiquetaEspecialidad(item)}</strong></span>
+                  <span className="radio" aria-hidden="true">{especialidad === item && <i />}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>}
+        {step === 2 && <>
+          <h2>Elige al profesional</h2>
+          <p className="muted">Profesionales disponibles en {especialidad ? etiquetaEspecialidad(especialidad).toLocaleLowerCase("es-CO") : "la especialidad seleccionada"}.</p>
+          {estadoProfesionales.tipo === "cargando" && <EstadoCarga mensaje="Cargando profesionales…" />}
+          {estadoProfesionales.tipo === "error" && <ErrorSolicitud estado={estadoProfesionales} onReintentar={() => setIntentoProfesionales((actual) => actual + 1)} />}
+          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length === 0 && <EstadoVacio titulo="Sin profesionales" mensaje="No hay profesionales activos para esta especialidad." />}
+          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length > 0 && (
+            <div className="professional-list">
+              {estadoProfesionales.datos.map((item) => (
+                <button
+                  type="button"
+                  aria-pressed={profesional?.id === item.id}
+                  className={`professional-row ${profesional?.id === item.id ? "selected" : ""}`}
+                  onClick={() => seleccionarProfesional(item)}
+                  key={item.id}
+                >
+                  <span className="avatar pale" aria-hidden="true">{item.nombre_completo.split(/\s+/).map((parte) => parte[0]).slice(0, 2).join("")}</span>
+                  <span><strong>{item.nombre_completo}</strong></span>
+                  <span className="radio" aria-hidden="true">{profesional?.id === item.id && <i />}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {role === "profesional" && <p className="info-note">No puedes agendar una cita contigo mismo como profesional.</p>}
+        </>}
+        {step === 3 && <>
+          <h2>Selecciona una fecha</h2>
+          <p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00.</p>
+          <Calendar selected={fecha} onSelect={seleccionarFecha} hoy={hoy} />
+        </>}
+        {step === 4 && <>
+          <h2>Selecciona una hora</h2>
+          {fecha && <p className="muted">{formatearFecha(fecha, { weekday: "long", day: "numeric", month: "long" })} · citas de 1 hora.</p>}
+          {estadoDisponibilidad.tipo === "cargando" && <EstadoCarga mensaje="Cargando horas libres…" />}
+          {estadoDisponibilidad.tipo === "error" && <ErrorSolicitud estado={estadoDisponibilidad} onReintentar={() => setIntentoDisponibilidad((actual) => actual + 1)} />}
+          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length === 0 && <EstadoVacio titulo="Sin horas libres" mensaje="No hay horas disponibles para esta fecha. Selecciona otra fecha." />}
+          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length > 0 && (
+            <div className="time-grid">
+              {HORAS_POSIBLES.map((hora) => {
+                const libre = estadoDisponibilidad.datos.horarios.includes(hora);
+                const etiquetaHora = fecha ? formatearHoraBogota(fecha, hora) : hora;
+                return (
+                  <button
+                    type="button"
+                    disabled={!libre}
+                    aria-label={`${etiquetaHora} · ${libre ? "Disponible" : "Ocupado"}`}
+                    aria-pressed={libre && time === hora}
+                    className={time === hora ? "selected" : ""}
+                    onClick={() => setTime(hora)}
+                    key={hora}
+                  >
+                    <strong>{etiquetaHora}</strong>
+                    <small>{libre ? "Disponible" : "Ocupado"}</small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Field label="Motivo de la cita (opcional)" help="Solo el profesional que te atenderá podrá ver esta información.">
+            <textarea maxLength={180} placeholder="Cuéntale brevemente cómo puede acompañarte" />
+          </Field>
+          <p className="info-note" role="note">Esta versión solo consulta disponibilidad y aún no registra citas. No se creará ninguna cita.</p>
+        </>}
+        <div className="form-actions">
+          <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep(step - 1)}><Icon name="back" /> Atrás</button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={step === 4 || (step === 1 && !especialidad) || (step === 2 && !profesional) || (step === 3 && !fecha)}
+            onClick={() => setStep(step + 1)}
+          >
+            {step === 4 ? "Confirmar cita" : "Continuar"} <Icon name={step === 4 ? "check" : "arrow"} />
+          </button>
+        </div>
       </div>
     </>
   );
 }
 
-function Calendar({ selected, onSelect }: { selected: Date | null; onSelect: (date: Date) => void }) {
-  const [month, setMonth] = useState(() => new Date(2025, 4, 1));
-  const monthName = month.toLocaleDateString("es-CO", { month: "long", year: "numeric" });
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const mondayOffset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
-  const changeMonth = (amount: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
-  const isSelected = (day: number) => selected?.getFullYear() === month.getFullYear() && selected?.getMonth() === month.getMonth() && selected?.getDate() === day;
-  return <div className="calendar-card"><div className="calendar-nav"><button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => changeMonth(-1)}><Icon name="back" /></button><strong className="calendar-month">{monthName}</strong><button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => changeMonth(1)}><Icon name="arrow" /></button></div><div className="calendar-grid">{["L", "M", "M", "J", "V", "S", "D"].map((d, i) => <b key={i}>{d}</b>)}{Array.from({ length: mondayOffset }, (_, index) => <span aria-hidden="true" key={`empty-${index}`} />)}{Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => {
-    const date = new Date(month.getFullYear(), month.getMonth(), day);
-    const unavailable = date.getDay() === 0;
-    return <button type="button" aria-label={date.toLocaleDateString("es-CO")} key={day} disabled={unavailable} className={isSelected(day) ? "selected" : ""} onClick={() => onSelect(date)}>{day}</button>;
-  })}</div></div>;
+function Calendar({ selected, onSelect, hoy }: { selected: string | null; onSelect: (fecha: string) => void; hoy: string }) {
+  const [mes, setMes] = useState(() => mesDeFecha(fechaHoyBogota()));
+  const primerDia = new Date(Date.UTC(mes.anio, mes.mes, 1)).getUTCDay();
+  const desplazamientoLunes = (primerDia + 6) % 7;
+  const diasDelMes = new Date(Date.UTC(mes.anio, mes.mes + 1, 0)).getUTCDate();
+  const primerDiaDelMes = `${mes.anio}-${String(mes.mes + 1).padStart(2, "0")}-01`;
+  const nombreMes = formatearFecha(primerDiaDelMes, { month: "long", year: "numeric" });
+  const cambiarMes = (cantidad: number) => {
+    const nuevaFecha = new Date(Date.UTC(mes.anio, mes.mes + cantidad, 1));
+    setMes({ anio: nuevaFecha.getUTCFullYear(), mes: nuevaFecha.getUTCMonth() });
+  };
+
+  return (
+    <div className="calendar-card">
+      <div className="calendar-nav">
+        <button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => cambiarMes(-1)}><Icon name="back" /></button>
+        <strong className="calendar-month">{nombreMes}</strong>
+        <button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => cambiarMes(1)}><Icon name="arrow" /></button>
+      </div>
+      <div className="calendar-grid">
+        {["L", "M", "M", "J", "V", "S", "D"].map((dia, indice) => <b key={indice}>{dia}</b>)}
+        {Array.from({ length: desplazamientoLunes }, (_, indice) => <span aria-hidden="true" key={`vacio-${indice}`} />)}
+        {Array.from({ length: diasDelMes }, (_, indice) => indice + 1).map((dia) => {
+          const fechaDelDia = `${mes.anio}-${String(mes.mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+          const deshabilitada = fechaDelDia < hoy || esDomingo(fechaDelDia);
+          return (
+            <button
+              type="button"
+              aria-label={formatearFecha(fechaDelDia, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+              aria-pressed={selected === fechaDelDia}
+              key={fechaDelDia}
+              disabled={deshabilitada}
+              className={selected === fechaDelDia ? "selected" : ""}
+              onClick={() => onSelect(fechaDelDia)}
+            >
+              {dia}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export default Schedule;
