@@ -1,6 +1,11 @@
 const { Router } = require('express');
 const { crearProtegida } = require('../middlewares/protegida');
-const { eventoIdSchema, crearEventoSchema, inscribirseSchema } = require('../schemas/eventos');
+const {
+  eventoIdSchema,
+  crearEventoSchema,
+  editarEventoSchema,
+  inscribirseSchema,
+} = require('../schemas/eventos');
 const { resolverTitular } = require('../services/permisos');
 
 // Las rutas no llevan lógica de negocio: validan la entrada, llaman al servicio y responden.
@@ -30,6 +35,23 @@ module.exports = function eventosRouter({
   router.get('/:id', ...protegida('eventos:consultar'), async (req, res) => {
     const { id } = eventoIdSchema.parse(req.params);
     const evento = await servicioEventos.obtenerEvento(id);
+    res.set('Cache-Control', 'no-store').json({ evento });
+  });
+
+  // Edición parcial, solo el administrador. Los campos que no son editables (estado, id,
+  // creado_por_id) se descartan; para cancelar está DELETE.
+  router.patch('/:id', ...protegida('eventos:gestionar'), async (req, res) => {
+    const { id } = eventoIdSchema.parse(req.params);
+    const cambios = editarEventoSchema.parse(req.body ?? {});
+    const evento = await servicioEventos.editarEvento(id, cambios);
+    res.set('Cache-Control', 'no-store').json({ evento });
+  });
+
+  // Cancela sin borrar, igual que DELETE /api/inscripciones/:id: el evento queda en estado
+  // cancelado y conserva sus inscripciones. Solo el administrador (eventos:gestionar).
+  router.delete('/:id', ...protegida('eventos:gestionar'), async (req, res) => {
+    const { id } = eventoIdSchema.parse(req.params);
+    const evento = await servicioEventos.cancelarEvento(id);
     res.set('Cache-Control', 'no-store').json({ evento });
   });
 
