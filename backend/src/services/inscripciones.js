@@ -5,6 +5,7 @@ const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
+const { resolverTitular } = require('./permisos');
 
 const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
 const MENSAJE_YA_CANCELADA = 'Esta inscripción ya fue cancelada.';
@@ -106,7 +107,37 @@ function crearServicioInscripciones({
     });
   }
 
-  return { inscribirse, cancelarInscripcion };
+  // El administrador ve todas y puede filtrar por persona, evento y estado. Los demás ven solo
+  // las suyas: resolverTitular devuelve su propio id, o 403 si piden las de otra persona.
+  async function listarInscripciones({ solicitante, filtros = {} }) {
+    const usuarioId = solicitante.rol === 'administrador'
+      ? filtros.usuario_id
+      : resolverTitular(solicitante, filtros.usuario_id).titularId;
+
+    const filas = await inscripciones.listar(pool, {
+      usuario_id: usuarioId,
+      evento_id: filtros.evento_id,
+      estado: filtros.estado,
+    });
+    return filas.map((fila) => ({
+      id: fila.id,
+      estado: fila.estado,
+      origen: fila.origen,
+      usuario_id: fila.usuario_id,
+      inscrita_por_id: fila.inscrita_por_id,
+      cancelada_por_id: fila.cancelada_por_id,
+      cancelada_en: fila.cancelada_en,
+      creada_en: fila.creada_en,
+      evento: {
+        id: fila.evento_id,
+        nombre: fila.evento_nombre,
+        fecha_hora: fila.evento_fecha_hora,
+        estado: fila.evento_estado,
+      },
+    }));
+  }
+
+  return { inscribirse, cancelarInscripcion, listarInscripciones };
 }
 
 module.exports = { crearServicioInscripciones };
