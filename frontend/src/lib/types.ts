@@ -60,6 +60,12 @@ export type ListarCitasRespuesta = {
 
 export type DetalleCitaRespuesta = { cita: CitaDetalle };
 
+export type CronogramaCita = CitaDetalle;
+
+export type CronogramaRespuesta = { citas: CronogramaCita[] };
+
+export type DetalleCitaProfesionalRespuesta = { cita: CronogramaCita };
+
 export type EstadoEvento = "activo" | "cancelado";
 
 export type Evento = {

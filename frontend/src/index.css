@@ -306,14 +306,14 @@
 .schedule-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .pro-layout { display: grid; grid-template-columns: minmax(600px, 1fr) 310px; gap: 16px; align-items: start; }
 .week-grid { overflow-x: auto; background: white; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: 62px minmax(640px, 1fr); }
-.day-head { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--line); }
+.day-head { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line); }
 .day-head span { min-height: 52px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--line); }
 .day-head span.today { color: var(--red); background: #fff7f7; }
 .week-row { display: contents; }
 .hour { min-height: 76px; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .week-row > .slot:first-of-type { grid-column: 2; }
 .slot { min-height: 76px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); position: relative; }
-.week-row { grid-column: 1 / -1; grid-template-columns: 62px repeat(6, minmax(105px, 1fr)); display: grid; }
+.week-row { grid-column: 1 / -1; grid-template-columns: 62px repeat(7, minmax(105px, 1fr)); display: grid; }
 .booking { position: absolute; inset: 5px; border: 0; border-left: 3px solid var(--squirrel); border-radius: 6px; background: #e8f0ff; padding: 7px; text-align: left; cursor: pointer; overflow: hidden; }
 .booking strong, .booking small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .booking strong { font-size: 12px; }
