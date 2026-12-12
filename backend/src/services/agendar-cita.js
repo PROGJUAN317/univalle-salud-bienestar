@@ -6,6 +6,8 @@ const { AppError } = require('../middlewares/errors');
 const { calcularFin, validarFranja } = require('./rules/franja-horaria');
 const { validarFuturo } = require('./rules/fecha-futura');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
+const { validarNoAutoAsignacion } = require('./rules/no-auto-asignacion');
+const { validarHorasCitas } = require('./rules/horas-validas');
 
 const MENSAJE_TITULAR_NO_ENCONTRADO = 'La persona indicada no existe o no está activa.';
 
@@ -65,6 +67,16 @@ async function agendarCita(db, {
   }
 
   const fin = calcularFin(inicio);
+  // Defensa explícita por si cambia el cálculo; hoy calcularFin debe producir un fin posterior.
+  const resultadoHoras = validarHorasCitas(inicio, fin);
+  if (!resultadoHoras.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoHoras.mensaje,
+      codigo: 'HORAS_INVALIDAS',
+    };
+  }
+
   const profesional = await profesionalesRepository.buscarPorId(db, profesionalId);
   if (profesional === null) {
     return {
@@ -82,10 +94,14 @@ async function agendarCita(db, {
     };
   }
 
-  if (String(titularId) === String(profesional.usuario_id)) {
+  const resultadoAutoAsignacion = validarNoAutoAsignacion(
+    titularId,
+    profesional.usuario_id
+  );
+  if (!resultadoAutoAsignacion.validar) {
     return {
       validar: false,
-      mensaje: 'No puedes agendar una cita contigo mismo como profesional.',
+      mensaje: resultadoAutoAsignacion.mensaje,
       codigo: 'TITULAR_ES_PROFESIONAL',
     };
   }
