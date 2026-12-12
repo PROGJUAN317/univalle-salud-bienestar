@@ -134,6 +134,28 @@ Solo el rol `administrador` puede crear profesionales. La ruta asigna el rol y e
 de contraseña. La entrega de la contraseña temporal está documentada en el
 [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
 
+## Uso actual de `usuarios:buscar` y `usuarios:gestionar`
+
+| Ruta | Acción |
+|---|---|
+| `GET /api/usuarios?documento=` | `usuarios:buscar` |
+| `PATCH /api/usuarios/:id/rol` | `usuarios:gestionar` |
+| `PATCH /api/usuarios/:id/estado` | `usuarios:gestionar` |
+
+Las tres usan `protegida(accion)`, así que paciente y profesional reciben 403. Reglas adicionales:
+
+- Siempre debe quedar al menos un administrador activo. Un administrador puede quitarse el rol o
+  desactivarse solo si queda otro.
+- Solo puede pasar a `profesional` quien ya tiene un perfil con especialidad. Las cuentas
+  profesionales nuevas se crean con `POST /api/profesionales`.
+- Cuando un profesional cambia de rol o queda inactivo, su perfil también se desactiva y deja de
+  aparecer para agendar. Si recupera el rol y el estado, vuelve a aparecer.
+- `autenticar` lee el rol y el estado en cada petición, por lo que el cambio aplica desde la
+  siguiente petición de la persona, aunque su token siga vigente.
+
+El detalle de las decisiones está en el
+[ADR 0018](./decisiones/0018-administracion-de-usuarios.md).
+
 ## Límites de la matriz
 
 - Los permisos comunes permiten intentar la operación, pero no conceden acceso general a datos de

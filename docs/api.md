@@ -25,6 +25,38 @@ su contraseña, rechazan la petición con 403 hasta que lo haga. Roles y permiso
   consulta de profesionales y horas libres, más abajo en este documento.
 - Modelo de datos: [`modelo-de-datos-profesionales.md`](./modelo-de-datos-profesionales.md).
 
+## Usuarios (`/api/usuarios`)
+
+Solo para administradores con la contraseña actualizada. Las respuestas incluyen
+`Cache-Control: no-store`. Decisiones en el
+[ADR 0018](./decisiones/0018-administracion-de-usuarios.md).
+
+### `GET /api/usuarios?documento=`
+
+Busca por número de documento exacto, sin importar el tipo, el rol ni el estado de la cuenta.
+Devuelve como máximo 10 resultados y solo estos campos:
+
+- **200**: `{ "usuarios": [{ "id": "7", "nombre_completo": "Ana Prueba", "tipo_documento": "CC", "numero_documento": "900123" }] }`.
+  Sin coincidencias, la lista llega vacía.
+- **400** `DATOS_INVALIDOS`: falta el documento o no tiene entre 4 y 20 letras o números.
+
+### `PATCH /api/usuarios/:id/rol`
+
+Cuerpo: `{ "rol": "paciente" | "profesional" | "administrador" }`.
+
+### `PATCH /api/usuarios/:id/estado`
+
+Cuerpo: `{ "activo": true | false }`. Desactivar no borra la cuenta ni su historial.
+
+Respuestas de las dos rutas `PATCH`:
+
+- **200**: `{ "usuario": { "id": "7", "nombre_completo": "Ana Prueba", "rol": "paciente", "activo": true } }`
+- **400** `DATOS_INVALIDOS`: identificador, rol o estado inválidos.
+- **401/403**: sesión no válida, cambio obligatorio de contraseña o rol sin permiso.
+- **404** `USUARIO_NO_ENCONTRADO`.
+- **409** `ULTIMO_ADMINISTRADOR`: el cambio dejaría el sistema sin administradores activos.
+- **409** `PROFESIONAL_SIN_ESPECIALIDAD`: solo en `/rol`; la persona no tiene perfil profesional.
+
 ## `POST /api/citas`
 
 Agenda una cita activa. El cuerpo requiere `profesional_id` (ID positivo) e `inicio` (fecha y hora

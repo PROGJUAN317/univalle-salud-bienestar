@@ -102,7 +102,48 @@ function crearRepositorioUsuarios(db) {
     return rows[0];
   }
 
+  // Coincidencia exacta. El mismo número puede existir con varios tipos de documento.
+  async function buscarPorNumeroDocumento(numeroDocumento) {
+    const { rows } = await db.query(
+      `SELECT id, nombre_completo, tipo_documento, numero_documento
+       FROM usuarios
+       WHERE numero_documento = $1
+       ORDER BY nombre_completo, id
+       LIMIT 10`,
+      [numeroDocumento]
+    );
+    return rows;
+  }
+
+  // Debe llamarse dentro de una transacción. ORDER BY hace que todas bloqueen en el mismo
+  // orden; sin él, dos cambios simultáneos podrían esperarse mutuamente (deadlock).
+  async function bloquearConAdministradoresActivos(id) {
+    const { rows } = await db.query(
+      `SELECT id, rol, activo
+       FROM usuarios
+       WHERE id = $1 OR (rol = 'administrador' AND activo)
+       ORDER BY id
+       FOR UPDATE`,
+      [id]
+    );
+    return rows;
+  }
+
+  async function actualizarRolYEstado({ id, rol, activo }) {
+    const { rows } = await db.query(
+      `UPDATE usuarios
+       SET rol = $2, activo = $3
+       WHERE id = $1
+       RETURNING id, nombre_completo, rol, activo`,
+      [id, rol, activo]
+    );
+    return rows[0] || null;
+  }
+
   return {
+    buscarPorNumeroDocumento,
+    bloquearConAdministradoresActivos,
+    actualizarRolYEstado,
     bloquearCreacionPrimerAdmin,
     existeAdministrador,
     buscarUsuarioAutenticadoPorId,
