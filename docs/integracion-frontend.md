@@ -99,14 +99,21 @@ y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx`.
 - `Schedule`: especialidades, lista de profesionales y horarios son fijos (`10:00`…`19:00`). Deben salir
   de la API (profesionales por especialidad y horas libres de la fecha elegida). El calendario arranca
   en mayo de 2025 (`new Date(2025, 4, 1)`): debe arrancar en el mes actual.
-- `Appointments`: la lista inicial es de ejemplo; cancelar solo cambia el estado local.
+- `Appointments`: el listado, la cancelación y la reprogramación están conectados al backend. La
+  búsqueda de disponibilidad para reprogramar usa la fecha elegida y el profesional de la cita.
 - `ScheduleGrid`: semana fija «12–17 de mayo de 2025»; las flechas y «Hoy» no hacen nada.
 - `Representation`: la búsqueda por documento siempre «encuentra» a Daniela Gómez.
 
-**Endpoints que necesita.** En la rama que se revisó solo existen `/api/auth/*` y `/api/salud`; hay que
-acordar nombres y formato con quien haga el backend de citas: listar profesionales por especialidad,
-disponibilidad por profesional y fecha, crear / listar / cancelar citas, citas de un profesional por
-semana, y buscar paciente por documento (solo admin).
+**Endpoints conectados para citas.** `Appointments` lista con `GET /api/citas` y consulta
+`GET /api/profesionales` para mostrar el nombre y la especialidad. Cancelar envía
+`POST /api/citas/:id/cancelacion` con `{ motivo }`. Reprogramar consulta
+`GET /api/profesionales/:id/disponibilidad?fecha=AAAA-MM-DD` y envía
+`PATCH /api/citas/:id/reprogramar` con `{ inicio, motivo? }`; `inicio` lleva el offset `-05:00`
+de `America/Bogota`. El motivo de reprogramación es obligatorio para el profesional asignado y
+opcional para paciente y administrador. Un `200 { cita }` actualiza la cita en la lista; los errores
+preservan el formulario y muestran el mensaje del servidor. Para `429` se presenta `Retry-After` y
+los `401` mantienen el manejo global de sesión. La búsqueda de paciente por documento en
+`Representation` no está disponible.
 
 **Reglas de negocio que el front debe respetar y mostrar bien** (`docs/reglas-de-negocio.md`): no hay
 dos citas activas cruzadas por profesional y la hora de fin es posterior a la de inicio. El diseño
