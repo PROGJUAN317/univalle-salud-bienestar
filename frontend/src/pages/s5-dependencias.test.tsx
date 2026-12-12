@@ -32,7 +32,9 @@ const pantallas = [
 
 function MisInscripcionesConSesion() {
   const { estado, usuario } = useAuth();
-  return estado === "autenticado" && usuario ? <MisInscripciones /> : null;
+  return estado === "autenticado" && usuario
+    ? <MisInscripciones onVolverEventos={vi.fn()} />
+    : null;
 }
 
 function prepararSesionAutenticada() {
