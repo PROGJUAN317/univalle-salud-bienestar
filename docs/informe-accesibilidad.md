@@ -2,12 +2,14 @@
  
 
 ## 1. Objetivo y alcance
- 
-Comprobar que la aplicación puede ser usada por personas con discapacidades visuales, motrices y cognitivas, y dejar evidencia de lo revisado, de lo que se corrigió y de lo que queda pendiente.
- 
-**Pantallas evaluadas:** inicio de sesión, registro, inicio del paciente, agendar cita (4 pasos), mis citas, eventos, agenda del profesional, panel del administrador, usuarios (tabla y buscador) y ventanas modales.
- 
-**Fuera de alcance:** el backend y los documentos descargables. Algunas pantallas usan datos de ejemplo mientras se conectan al servidor; se evaluó su estructura y estilo, no los datos.
+
+Registrar la revisión de accesibilidad realizada sobre el frontend mediante inspección del código y pruebas automatizadas, distinguiendo esa evidencia de las comprobaciones manuales pendientes.
+
+Las pruebas automatizadas cubren nueve pantallas en su estado inicial, ocho estados de ventanas modales, el componente `Modal`, el componente `Field` y la ausencia de URLs HTTP(S) en los recursos locales revisados. Estas pruebas no equivalen a una auditoría visual en navegador.
+
+**Comprobaciones manuales no realizadas:** navegación completa con teclado, lector de pantalla NVDA, zoom al 200 %, viewport de 390 px, Lighthouse y verificación de contraste con una herramienta del navegador. No se generaron capturas.
+
+**Fuera de alcance:** el backend y los documentos descargables.
  
 ## 2. Norma de referencia
  
@@ -32,25 +34,30 @@ Se usó como guía **WCAG 2.2, nivel AA**. Los criterios citados en este informe
  
 | Prueba | Herramienta | Cómo se hizo |
 |---|---|---|
-| Teclado | Solo teclado, sin mouse | Recorrer cada pantalla con **Tab** y **Shift + Tab**, activar con **Enter** y **Espacio**, cerrar modales con **Esc** |
-| Lector de pantalla | NVDA (gratuito) | Navegar por encabezados (**H**), campos (**F**), botones (**B**) y regiones (**D**); escuchar cómo se anuncian etiquetas, errores y avisos |
-| Zoom al 200 % | Navegador | **Ctrl + +** hasta 200 % en una ventana de 1280 px, revisando que no se pierda contenido ni función |
-| Vista móvil | Herramientas de desarrollo | **F12**, luego **Ctrl + Shift + M**, ancho de 390 px |
-| Lighthouse | Pestaña Lighthouse de Chrome o Edge | Categoría *Accessibility*, modo escritorio y móvil |
-| Automática | `vitest-axe` (incluido en el proyecto) | Pruebas dirigidas y suite completa con `npm test` desde `frontend/`; los resultados reales se registran en la sección 4 |
-| Contraste | Fórmula WCAG 2.x aplicada a la paleta | Ver sección 5; verificado además con el selector de color de las herramientas de desarrollo **[COMPLETAR: confirmar]** |
+| Teclado manual | Teclado, sin mouse | No ejecutado en las pantallas de la aplicación. Hay cuatro pruebas automatizadas del componente `Modal`; no sustituyen un recorrido manual |
+| Lector de pantalla | NVDA | No ejecutado |
+| Zoom al 200 % | Navegador | No ejecutado |
+| Vista móvil a 390 px | Herramientas de desarrollo del navegador | No ejecutada |
+| Lighthouse | Chrome o Edge | No ejecutado |
+| Accesibilidad automatizada | Vitest, Testing Library y `vitest-axe` | Desde `frontend/`: `npm test -- src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx src/recursos-locales.test.ts`. Resultado: 25 pruebas aprobadas en 4 archivos. Las comprobaciones axe desactivan la regla `color-contrast` y filtran impactos `serious` y `critical` |
+| Límite Retry-After | Vitest | Desde `frontend/`: `npm test -- src/pages/auth-429.test.tsx`. Resultado: 2 pruebas aprobadas |
+| Contraste | Cálculos de luminancia relativa WCAG 2.x ya documentados en la sección 5 | No se repitió el cálculo ni se verificaron los valores con una herramienta del navegador durante esta revisión |
  
 ## 4. Resumen de resultados
  
-| Prueba | Estado inicial | Estado tras correcciones (S4) |
-|---|---|---|
-| Teclado | **[COMPLETAR]** | Parcial: 4 pruebas automatizadas del componente `Modal` pasaron; la comprobación manual por pantalla sigue pendiente |
-| Lector de pantalla | **[COMPLETAR]** | **[COMPLETAR]** |
-| Zoom al 200 % | **[COMPLETAR]** | **[COMPLETAR]** |
-| Vista de 390 px | **[COMPLETAR]** | Pendiente de comprobación visual y captura; el CSS configura scroll interno para la grilla y la tabla |
-| Lighthouse (promedio de accesibilidad) | **[COMPLETAR]** | **[COMPLETAR]** |
-| axe (`npm test`) | **[COMPLETAR]** | Prueba dirigida: 19 pruebas en 4 archivos pasaron. Suite completa: 48 pasaron y 2 fallaron en `auth-429.test.tsx`; el contraste está desactivado y se comprueban solo impactos serious/critical |
-| Contraste de la paleta | Cálculos registrados en sección 5; confirmación con herramienta pendiente | **[COMPLETAR]** |
+| Prueba | Resultado registrado |
+|---|---|
+| Teclado manual por pantalla | Pendiente; no se realizó el recorrido manual |
+| Teclado en `Modal` | Cuatro pruebas automatizadas pasaron; falta comprobación manual en la aplicación |
+| Lector de pantalla | Pendiente; NVDA no se ejecutó |
+| Zoom al 200 % | Pendiente; no se comprobó en navegador |
+| Vista de 390 px | Pendiente; no se realizó comprobación visual ni se generó captura |
+| Lighthouse | Pendiente; no se ejecutó la auditoría |
+| Pruebas automatizadas dirigidas | 25 pruebas aprobadas en 4 archivos. Las pruebas axe excluyen contraste y verifican únicamente impactos `serious` o `critical` |
+| Pruebas de Retry-After | 2 pruebas aprobadas en `auth-429.test.tsx` |
+| Contraste de la paleta | Se conservan los cálculos previamente documentados en la sección 5; no se verificaron con una herramienta del navegador durante esta revisión |
+
+No se ejecutó la suite completa del frontend para esta actualización; por tanto, aquí no se informa un resultado de suite completa.
  
 ## 5. Revisión del código y la paleta
  
@@ -61,21 +68,20 @@ Se usó como guía **WCAG 2.2, nivel AA**. Los criterios citados en este informe
 | Idioma declarado | `<html lang="es">` en `index.html` | 3.1.1 |
 | Zoom permitido | La etiqueta `viewport` no bloquea el escalado | 1.4.4 |
 | Título de página descriptivo | `nexo UV · Salud y Bienestar` | 2.4.2 |
-| Foco con regla global | `:focus-visible` definido para botones, campos, listas y áreas de texto | 2.4.7 |
-| Foco del buscador de usuarios | Anillo de 3 px en color `#1d3557` (contraste de 12,4:1), agregado en la tarea S1 | 2.4.7, 1.4.11 |
+| Foco visible | Botones, campos y áreas de texto usan `outline: 3px solid var(--ink)` con separación de 2 px; el campo de búsqueda también declara un foco de 3 px en `--ink` | 2.4.7 |
 | Respeto por el movimiento reducido | Bloque `prefers-reduced-motion` que desactiva animaciones y transiciones | Buena práctica |
 | Objetivos táctiles amplios | Botones, pestañas y navegación entre 40 y 58 px de alto (el mínimo AA es 24 px) | 2.5.8 |
 | Diseño adaptable | Puntos de quiebre a 1000 px y 760 px, con navegación inferior en móvil | 1.4.10 |
 | Grilla semanal (S3) | En `frontend/src/pages/citas/ScheduleGrid.tsx` el código presenta lunes a sábado y las horas de 10:00 a 19:00. Inspección de código; no se ejecutó una prueba funcional específica de esos valores | Alcance S3 |
 | Foco de modal (S4) | `Modal` enfoca al abrir, cicla Tab/Shift+Tab, cierra con Escape y restaura el foco; 4 pruebas automatizadas pasaron | 2.1.2, 2.4.3 |
-| Ayuda y error de campo (S4) | `Field` enlaza ayuda/error con `aria-describedby` y marca errores con `aria-invalid`; las pruebas del componente y la asociación del error de documento en Login pasaron en la ejecución dirigida | 1.3.1, 3.3.1, 3.3.2 |
-| Avisos (S4) | Los avisos usan `role="status"` o `role="alert"`. El aviso accesible del contador 429 es estable y el contador visual está oculto a lectores de pantalla; dos expectativas de pruebas 429 aún no coinciden con este comportamiento | 4.1.3 |
+| Ayuda y error de campo (S4) | `Field` enlaza ayuda/error con `aria-describedby` y marca errores con `aria-invalid`; las dos pruebas del componente pasaron en la ejecución dirigida | 1.3.1, 3.3.1, 3.3.2 |
+| Avisos (S4) | Los avisos usan `role="status"` o `role="alert"`. El texto accesible del límite 429 es estable y el contador visual está oculto a lectores de pantalla; las dos pruebas actuales de Retry-After pasaron | 4.1.3 |
 | Fuentes propias | Poppins y Lato autoalojadas con `@fontsource`; no dependen de servicios externos | Disponibilidad |
 | Texto de error legible | `#a51f2b` sobre blanco, 7,4:1 | 1.4.3 |
  
 ### 5.2 Contraste de la paleta
  
-Los valores se calcularon con la fórmula de luminancia relativa de WCAG 2.x. El mínimo es **4,5:1** para texto normal y **3:1** para elementos de interfaz.
+Los valores de contraste de la tabla son los cálculos de luminancia relativa ya consignados en el informe. No se repitieron ni se verificaron con una herramienta del navegador durante esta revisión. El mínimo es **4,5:1** para texto normal y **3:1** para elementos de interfaz.
  
 | Uso | Primer plano / fondo | Contraste | Resultado |
 |---|---|---|---|
@@ -87,72 +93,73 @@ Los valores se calcularon con la fórmula de luminancia relativa de WCAG 2.x. El
 | Texto en rojo (etiquetas, enlaces) | `#c62f3c` / `#ffffff` | 5,4:1 | Cumple (AA) |
 | Mensajes de error | `#a51f2b` / `#ffffff` | 7,4:1 | Cumple (AAA) |
 | Borde de campos de formulario | `#457b9d` / `#ffffff` | 4,6:1 | Cumple (3:1) |
-| Texto de ayuda dentro de campos (*placeholder*) | `#7d8998` / `#ffffff` | 3,6:1 | **No cumple** (mínimo 4,5:1) |
-| Borde de tarjetas y botones de elección | `#a8dadc` / `#ffffff` | 1,5:1 | **No cumple** como límite de un control (mínimo 3:1) |
-| Anillo de foco global | `rgba(91, 141, 239, .38)` sobre blanco, equivale a `#c1d4f9` | 1,5:1 | **No cumple** (mínimo 3:1) |
-| Anillo de foco del buscador (S1) | `#1d3557` / `#ffffff` | 12,4:1 | Cumple |
+| Texto de ayuda dentro de campos (*placeholder*) | `#566881` / `#ffffff` | 5,7:1 | Cumple AA según el cálculo previo; `--muted` es el color declarado actualmente |
+| Borde claro | `#a8dadc` / `#ffffff` | 1,5:1 | No alcanza 3:1 si se usa como único límite visual necesario para identificar un control; no se verificó visualmente cada uso |
+| Anillo de foco sobre blanco | `#1d3557` / `#ffffff` | 12,4:1 | Cumple según el cálculo previo; el CSS actual declara `outline: 3px solid var(--ink)` |
  
-> **[COMPLETAR]** Agrega una captura de la herramienta de contraste del navegador para al menos dos de las combinaciones anteriores (una que cumple y una que no).
+No se adjuntan capturas de una herramienta de contraste del navegador: no se realizó esa comprobación en esta revisión.
  
 ## 6. Prueba de teclado
- 
-Marca **Cumple**, **Parcial** o **No cumple** y describe lo observado.
- 
+
+No se realizó un recorrido manual con teclado en las pantallas de la aplicación. Por ello, las celdas indican **No verificado** y no deben interpretarse como resultados de cumplimiento o incumplimiento. La regla de foco visible se inspeccionó en CSS; esa inspección no demuestra el orden ni la operabilidad durante la navegación.
+
 | Pantalla | Se llega a todo con Tab | Orden lógico | Foco visible | Se opera con Enter/Espacio | Observaciones | Captura |
 |---|---|---|---|---|---|---|
-| Inicio de sesión | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Registro | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Inicio del paciente | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Agendar cita (4 pasos) | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Mis citas | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Eventos | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Agenda del profesional | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Panel del administrador | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Usuarios (tabla y buscador) | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
+| Inicio de sesión | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Registro | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Inicio del paciente | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Agendar cita (4 pasos) | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Mis citas | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Eventos | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Agenda del profesional | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Panel del administrador | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
+| Usuarios (tabla y buscador) | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
  
 ### Ventanas modales
  
 | Comprobación | Resultado | Observaciones |
 |---|---|---|
-| El foco entra al modal al abrirlo | 1 prueba automatizada pasó | Falta comprobar manualmente en la aplicación |
+| El foco entra al modal al abrirlo | 1 prueba automatizada pasó | Falta comprobar manualmente el modal en la aplicación |
 | El foco no escapa al fondo mientras está abierto | 2 pruebas automatizadas de ciclo Tab/Shift+Tab pasaron | Falta recorrer los modales reales con teclado |
-| **Esc** cierra el modal | 1 prueba automatizada pasó | Falta comprobar manualmente en la aplicación |
-| El foco vuelve al botón que lo abrió | Probado junto con Escape; la prueba automatizada pasó | Falta comprobar manualmente en la aplicación |
+| **Esc** cierra el modal | 1 prueba automatizada pasó | Falta comprobar manualmente el modal en la aplicación |
+| El foco vuelve al botón que lo abrió | La prueba automatizada de Escape verifica también el retorno del foco | Falta comprobar manualmente en la aplicación |
  
 ## 7. Prueba con lector de pantalla
+
+No se ejecutó NVDA. Las observaciones siguientes describen atributos y estructura inspeccionados en el código, no resultados de lectura con tecnología asistiva.
  
 | Comprobación | Resultado | Observaciones |
 |---|---|---|
-| Cada campo se anuncia con su etiqueta | **[COMPLETAR]** | **[COMPLETAR]** |
-| Los textos de ayuda se leen junto al campo | Asociación con `aria-describedby` verificada por pruebas automatizadas; lectura con NVDA pendiente | **[COMPLETAR]** |
-| Los errores del servidor se anuncian al aparecer | El código usa `role="alert"` para errores; comprobación con NVDA pendiente | **[COMPLETAR]** |
-| Los botones con solo icono tienen nombre | Los controles de semana y cierre de consulta en `ScheduleGrid` tienen `aria-label`; comprobación con NVDA pendiente | **[COMPLETAR]** |
-| Los encabezados permiten navegar la pantalla | **[COMPLETAR]** | **[COMPLETAR]** |
-| La tabla de usuarios se lee con sus encabezados | **[COMPLETAR]** | **[COMPLETAR]** |
-| Los estados (cargando, vacío, error) se anuncian | Pendiente de comprobación con NVDA | En el código, carga usa `role="status"` y `aria-busy="true"`; error usa `role="alert"`. El estado vacío no tiene una región ARIA de anuncio dinámico. No se realizó una prueba con lector de pantalla. |
+| Cada campo se anuncia con su etiqueta | Estructura de etiqueta presente en `Field`; lectura no comprobada | `Field` envuelve el control y su texto en un `<label>`. No se comprobó cada pantalla con NVDA |
+| Los textos de ayuda se leen junto al campo | Asociación `aria-describedby` comprobada por pruebas automatizadas; lectura no comprobada | Las pruebas de `Field` verifican la asociación de ayuda/error y `aria-invalid`; NVDA está pendiente |
+| Los errores del servidor se anuncian al aparecer | El código usa `role="alert"` en errores; anuncio no comprobado | No se realizó una prueba con NVDA |
+| Los botones con solo icono tienen nombre | Hay `aria-label` en los controles de semana y cierre de detalle de `ScheduleGrid`; anuncio no comprobado | No se realizó una prueba con NVDA |
+| Los encabezados permiten navegar la pantalla | No comprobado con NVDA | La prueba automatizada no verifica navegación por encabezados |
+| La tabla de usuarios se lee con sus encabezados | No aplica a la pantalla actual | `Usuarios` muestra un aviso de función pendiente; no hay una tabla de usuarios implementada en esa pantalla |
+| Los estados (cargando, vacío, error) se anuncian | No comprobado con NVDA | En el código, carga usa `role="status"` y `aria-busy="true"`; error usa `role="alert"`. `EstadoVacio` no define una región ARIA viva. No se realizó una prueba con lector de pantalla |
  
 ## 8. Zoom al 200 % y vista móvil
  
 | Pantalla | 200 % en escritorio | 390 px | Observaciones | Captura |
 |---|---|---|---|---|
-| Inicio de sesión | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Registro | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Agendar cita | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Agenda del profesional | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Usuarios (tabla) | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
+| Inicio de sesión | No comprobado | No comprobado | Revisión visual pendiente | No generada |
+| Registro | No comprobado | No comprobado | Revisión visual pendiente | No generada |
+| Agendar cita | No comprobado | No comprobado | Revisión visual pendiente | No generada |
+| Agenda del profesional | No comprobado | No comprobado | Revisión visual pendiente | No generada |
+| Gestión de usuarios | No comprobado | No comprobado | La pantalla actual presenta un aviso; no una tabla | No generada |
  
-La tabla de usuarios tiene un ancho mínimo de 680 px dentro de `.table-wrap` con desplazamiento horizontal. La grilla semanal tiene contenido ancho dentro de `.week-grid`, también con `overflow-x: auto`. A 390 px el desplazamiento debe quedar dentro del contenedor y no mover toda la página. La comprobación visual no se pudo realizar porque `http://localhost:5173` rechazó la conexión; no hay captura. **[COMPLETAR: confirmar con captura]**
+El CSS establece breakpoints responsive y desplazamiento horizontal en `.week-grid` y `.table-wrap`; la tabla tiene un ancho mínimo declarado de 680 px. Estas reglas describen la implementación, pero no prueban que a 390 px el desplazamiento quede limitado al contenedor ni que la página no se desborde. No se realizó la comprobación visual en navegador y no se generaron capturas.
  
 ## 9. Lighthouse
  
 | Pantalla | Dispositivo | Puntaje de accesibilidad (antes) | Puntaje (después) | Captura |
 |---|---|---|---|---|
-| Inicio de sesión | Escritorio | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Inicio de sesión | Móvil | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Registro | Escritorio | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
-| Pantalla interna (por ejemplo, Mis citas) | Escritorio | **[COMPLETAR]** | **[COMPLETAR]** | **[COMPLETAR]** |
+| Inicio de sesión | Escritorio | No ejecutado | No ejecutado | No disponible |
+| Inicio de sesión | Móvil | No ejecutado | No ejecutado | No disponible |
+| Registro | Escritorio | No ejecutado | No ejecutado | No disponible |
+| Pantalla interna (por ejemplo, Mis citas) | Escritorio | No ejecutado | No ejecutado | No disponible |
  
-Auditorías que Lighthouse marque como fallidas y su corrección: **[COMPLETAR]**.
+No se obtuvieron resultados de Lighthouse: la herramienta no se ejecutó y no hay auditorías fallidas ni correcciones que registrar.
  
 ## 10. Hallazgos y plan de corrección
  
@@ -160,16 +167,16 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
  
 | ID | Hallazgo | Criterio | Severidad | Pantallas | Corrección propuesta | Estado |
 |---|---|---|---|---|---|---|
-| H-01 | El anillo de foco global tiene un contraste de aproximadamente 1,5:1 contra el fondo | 2.4.7, 1.4.11 | Alta | Todas | Usar un color oscuro (`var(--ink)`) en la regla global `:focus-visible`, como ya se hizo en el buscador | Pendiente (S4) |
-| H-02 | El texto de ayuda dentro de los campos (*placeholder*) tiene 3,6:1 | 1.4.3 | Media | Formularios | Oscurecerlo a `#566881` (5,7:1) | Pendiente (S4) |
-| H-03 | Los bordes de tarjetas y botones de elección (`#a8dadc`) tienen 1,5:1 y son lo único que delimita el control | 1.4.11 | Media | Agendar cita, eventos, pestañas | Usar `var(--blue)` (4,6:1) en bordes de componentes interactivos y dejar `--line` solo para divisores decorativos | Pendiente (S4) |
-| H-04 | Hay textos de 9 a 11 px (etiquetas de la agenda, notas del asistente, subtítulos de la cuenta, tablas) | 1.4.4 | Baja | Varias | Subir el mínimo a 12 px | Pendiente (S4) |
-| H-05 | La tabla de usuarios y la grilla semanal tienen contenido más ancho que el viewport móvil; el CSS prevé scroll interno, pero no se ha confirmado que la página no desborde a 390 px | 1.4.10 | Media | Usuarios, agenda del profesional | Comprobar ambas pantallas a 390 px y guardar captura; corregir CSS solo si la página completa se desborda | Pendiente de comprobación visual (S4) |
-| H-06 | Los modales deben mover el foco al abrirse y devolverlo al cerrarse | 2.1.2, 2.4.3 | Alta | Modales | Gestionar el foco y cerrar con **Esc** | Implementado; 4 pruebas automatizadas pasaron; falta comprobación manual (S4) |
-| H-07 | Los avisos deben anunciarse sin mover el foco; el contador 429 no debe anunciar cada segundo | 4.1.3 | Media | Login, registro, varias | Usar regiones `status`/`alert` y mantener estable el aviso accesible del contador | Implementado en código; 2 expectativas de pruebas 429 fallan por esperar el texto anterior; NVDA pendiente (S4) |
-| H-08 | Los textos de ayuda y los errores de cada campo deben asociarse al control | 1.3.1, 3.3.2 | Media | Formularios | Asociarlos con `aria-describedby` y marcar errores con `aria-invalid` | Implementado en `Field`; pruebas dirigidas pasaron; comprobación con NVDA pendiente (S4) |
-| H-09 | Las pruebas de Retry-After esperan el contador cambiante dentro de `role="status"`, mientras la interfaz presenta un aviso estable y un contador visual oculto a lectores de pantalla | 4.1.3 | Media | Login, registro | Actualizar las expectativas para verificar por separado el aviso estable y el contador visible | Pendiente; 2 pruebas fallan en `auth-429.test.tsx` |
-| H-10 | No se han obtenido resultados manuales de NVDA, zoom al 200 %, Lighthouse ni capturas móviles/contraste | Validación pendiente | Baja | Varias | Ejecutar las comprobaciones de las secciones 3, 6–9 y adjuntar evidencias reales | Pendiente de ejecución |
+| H-01 | El CSS actual define un anillo de foco de 3 px en `--ink`; el contraste de 12,4:1 sobre blanco es un cálculo previo, no revalidado con herramienta | 2.4.7, 1.4.11 | Alta | Controles interactivos | Mantener el foco visible y comprobarlo manualmente en las pantallas | Corregido en CSS; verificación visual pendiente |
+| H-02 | Los placeholders usan actualmente `--muted` (`#566881`); el ratio de 5,7:1 sobre blanco proviene del cálculo previo | 1.4.3 | Media | Formularios | Mantener un color legible y comprobar el contraste de los estados reales | Corregido en CSS; medición visual pendiente |
+| H-03 | `--line` (`#a8dadc`) tiene 1,5:1 sobre blanco según el cálculo previo; el riesgo depende de si ese borde es el único indicador necesario de un control | 1.4.11 | Media | Componentes que usan `--line` | Revisar en contexto los límites interactivos; usar un borde de mayor contraste si resulta necesario | Pendiente de revisión de uso; sin comprobación visual |
+| H-04 | La hoja de estilos declara texto de 11 px para `th`. Ese tamaño, por sí solo, no demuestra incumplimiento de WCAG 1.4.4, que trata de la posibilidad de redimensionar texto | 1.4.4 | Baja | Encabezados de tabla | Comprobar manualmente la redimensión al 200 % y decidir si se requiere un ajuste de legibilidad | Pendiente de comprobación |
+| H-05 | La grilla semanal y las tablas tienen contenido ancho; el CSS define scroll interno, pero no se verificó el reflow de página a 390 px | 1.4.10 | Media | Agenda profesional y pantallas con tabla | Comprobar el viewport y guardar evidencia real; ajustar CSS solo si se confirma desbordamiento de página | Pendiente de comprobación visual |
+| H-06 | El modal debe contener el foco, cerrarse con **Esc** y devolver el foco al control que lo abrió | 2.1.2, 2.4.3 | Alta | Modales | Mantener la gestión del foco del componente `Modal` | Implementado; 4 pruebas automatizadas aprobadas; comprobación manual pendiente |
+| H-07 | Los avisos deben anunciarse sin mover el foco; el texto accesible del límite 429 es estable | 4.1.3 | Media | Login, registro y estados compartidos | Mantener las regiones `status`/`alert` y evitar anunciar cada cambio del contador | Implementado en código; 2 pruebas Retry-After aprobadas; NVDA pendiente |
+| H-08 | Los textos de ayuda y error deben quedar asociados al control | 1.3.1, 3.3.2 | Media | Formularios | Mantener `aria-describedby` y `aria-invalid` en `Field` | Implementado; pruebas automatizadas del componente aprobadas; NVDA pendiente |
+| H-09 | Las expectativas anteriores de Retry-After no coincidían con el texto accesible estable | 4.1.3 | Media | Login, registro | Verificar por separado el aviso estable y el estado temporal | Resuelto en las pruebas actuales; `auth-429.test.tsx`: 2 pruebas aprobadas |
+| H-10 | No hay resultados manuales de NVDA, zoom al 200 %, Lighthouse ni capturas móviles/contraste | Validación pendiente | Baja | Varias | Ejecutar las comprobaciones de las secciones 3 y 6–9 y adjuntar evidencias reales | Pendiente de ejecución |
 
  
 ## 11. Justificación de decisiones de diseño
@@ -187,27 +194,25 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
 | Movimiento reducido respetado | Evita malestar a personas sensibles al movimiento |
  
 ## 12. Conclusiones
- 
-En S3, la inspección del código confirma que la grilla semanal presenta lunes a sábado y horas de 10:00 a 19:00; no se ejecutó una prueba funcional específica para esos valores. En S4, el foco del modal y la asociación de ayudas/errores tienen pruebas automatizadas; la ejecución dirigida pasó 19 pruebas en 4 archivos. `npm run typecheck` también pasó.
 
-La ejecución más reciente de la suite completa (`npm test`) tuvo 48 pruebas aprobadas y 2 fallidas, ambas en `auth-429.test.tsx`, porque las expectativas aún buscan el mensaje dinámico anterior en `role="status"`. No se reporta la suite completa como aprobada. Las pruebas axe desactivan contraste y solo comprueban impactos serious o critical. No se presentan resultados de NVDA, navegación manual completa, zoom, vista real a 390 px, Lighthouse ni capturas; esas comprobaciones siguen pendientes.
+La inspección de `ScheduleGrid.tsx` muestra una grilla de lunes a sábado, de 10:00 a 19:00; no se ejecutó una prueba funcional específica para esos valores. El CSS actual define foco visible en controles y placeholders con `--muted`; los ratios consignados en la sección 5 son cálculos previos, no mediciones realizadas en esta revisión.
 
-Actualización posterior (2026-12-08): tras actualizar las expectativas de Retry-After, la suite completa pasó con 50 pruebas en 12 archivos antes de añadir las pruebas axe de modales. En esta tarea, `npm test -- src/pages/accessibility.test.tsx` pasó con 17 pruebas: 9 pantallas en su estado inicial y 8 estados de modal abiertos. `npm run typecheck` también pasó. La prueba axe mantiene desactivada la regla de contraste y comprueba únicamente impactos serious o critical. La suite completa no se volvió a ejecutar después de añadir estos 8 casos.
+El 2026-12-11, las pruebas dirigidas de accesibilidad y recursos locales pasaron con **25 pruebas en 4 archivos**. Incluyen comprobaciones axe de nueve pantallas y ocho estados modales; axe desactiva `color-contrast` y verifica únicamente impactos `serious` y `critical`. Las pruebas del modal y de `Field` también pasaron. Por separado, `auth-429.test.tsx` pasó **2 pruebas**. La suite completa del frontend no se ejecutó para esta actualización.
+
+No se realizaron pruebas manuales de teclado, NVDA, zoom al 200 %, viewport a 390 px, Lighthouse ni contraste con herramienta del navegador. No se generaron capturas. Esas validaciones siguen pendientes y no se presentan aquí como resultados obtenidos.
  
 ## 13. Anexo: evidencias
  
-Guarda las capturas con nombres claros y enlázalas aquí.
+No se generaron capturas para esta revisión. Las comprobaciones automatizadas se documentan con sus comandos y archivos de prueba; las salidas de terminal no se guardaron como archivos.
  
 | N.º | Descripción | Archivo |
 |---|---|---|
-| 1 | Reporte de Lighthouse del inicio de sesión (antes) | **[COMPLETAR]** |
-| 2 | Reporte de Lighthouse del inicio de sesión (después) | **[COMPLETAR]** |
-| 3 | Foco visible en el buscador de usuarios | **[COMPLETAR]** |
-| 4 | Pantalla al 200 % de zoom | **[COMPLETAR]** |
-| 5 | Pantalla a 390 px | **[COMPLETAR]** |
-| 6 | Selector de contraste del navegador | **[COMPLETAR]** |
-| 7 | Pruebas dirigidas: `npm test -- src/pages/auth-forms.test.tsx src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx` — 19 pruebas aprobadas en 4 archivos; axe excluye contraste y filtra serious/critical. Salida no guardada como archivo | Registro de ejecución en terminal (2026-12-08) |
-| 8 | Suite completa: `npm test` — 48 aprobadas y 2 fallidas en `auth-429.test.tsx`; `npm run typecheck` — aprobado. Salidas no guardadas como archivos | Registro de ejecución en terminal (2026-12-08) |
-| 9 | Evidencia de código S3: grilla semanal de lunes a sábado, 10:00–19:00 | `frontend/src/pages/citas/ScheduleGrid.tsx` |
-| 10 | Pruebas axe de `npm test -- src/pages/accessibility.test.tsx` — 17 pruebas aprobadas: 9 pantallas iniciales y 8 estados modales abiertos; `npm run typecheck` — aprobado. Axe excluye contraste y filtra impactos serious/critical. La suite completa no se ejecutó después de esta ampliación | Registro de ejecución en terminal (2026-12-08) |
+| 1 | Lighthouse: no ejecutado; sin reporte ni captura | No disponible |
+| 2 | Zoom al 200 %: no comprobado; sin captura | No disponible |
+| 3 | Viewport a 390 px: no comprobado; sin captura | No disponible |
+| 4 | Selector de contraste del navegador: no utilizado; sin captura | No disponible |
+| 5 | Pruebas dirigidas: `npm test -- src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx src/recursos-locales.test.ts` — 25 pruebas aprobadas en 4 archivos; salida de terminal no guardada | `frontend/src/pages/accessibility.test.tsx`, `frontend/src/components/modal-accessibility.test.tsx`, `frontend/src/components/ui-field.test.tsx`, `frontend/src/recursos-locales.test.ts` |
+| 6 | Retry-After: `npm test -- src/pages/auth-429.test.tsx` — 2 pruebas aprobadas; salida de terminal no guardada | `frontend/src/pages/auth-429.test.tsx` |
+| 7 | Inspección de código S3: la grilla muestra lunes a sábado y horas de 10:00 a 19:00; no se ejecutó prueba funcional específica | `frontend/src/pages/citas/ScheduleGrid.tsx` |
+| 8 | Suite completa del frontend: no ejecutada para esta actualización | No disponible |
  
