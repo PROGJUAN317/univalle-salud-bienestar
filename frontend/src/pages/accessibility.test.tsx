@@ -99,6 +99,36 @@ const abrirModales = [
     },
   },
   {
+    nombre: "confirmación de cancelación de cita",
+    abrir: async () => {
+      const cita = {
+        id: 22,
+        paciente_id: 42,
+        profesional_id: "8",
+        inicio: "2099-12-10T16:00:00.000Z",
+        fin: "2099-12-10T17:00:00.000Z",
+        motivo: "Consulta de bienestar",
+        estado: "activa",
+        origen: "autogestion",
+        creada_por_id: 42,
+        cancelada_por_id: null,
+        cancelada_en: null,
+        motivo_cancelacion: null,
+        creado_en: "2099-12-01T15:00:00.000Z",
+      };
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const cuerpo = String(entrada) === "/api/profesionales"
+          ? { profesionales: [] }
+          : { datos: [cita], pagina: 1, limite: 50, total: 1 };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
+      const { container } = render(<Appointments onReschedule={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+      await screen.findByRole("dialog", { name: "Cancelar cita" });
+      return container;
+    },
+  },
+  {
     nombre: "creación de profesional",
     abrir: () => {
       const { container } = render(<Professionals />);

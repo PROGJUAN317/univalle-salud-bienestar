@@ -61,8 +61,10 @@ function configurarBackend({
   errorLista,
   errorProfesionales,
   errorDetalle,
+  errorCancelacion,
   onLista,
   onDetalle,
+  citaCancelada,
   detalle,
 }: {
   citas?: CitaDetalle[];
@@ -70,8 +72,10 @@ function configurarBackend({
   errorLista?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   errorProfesionales?: { status: number; codigo: string; mensaje: string };
   errorDetalle?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
+  errorCancelacion?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   onLista?: (pagina: number, limite: number) => ListarCitasRespuesta;
   onDetalle?: (id: string) => Response | Promise<Response>;
+  citaCancelada?: CitaDetalle;
   detalle?: CitaDetalle;
 } = {}) {
   fetchSimulado.mockImplementation(async (entrada, opciones) => {
@@ -86,6 +90,13 @@ function configurarBackend({
           : undefined);
       }
       return respuestaJson(onLista?.(pagina, limite) ?? respuestaLista(citas, pagina, limite));
+    }
+    if (ruta.endsWith("/cancelacion") && opciones?.method === "POST") {
+      if (errorCancelacion) {
+        return respuestaJson({ error: errorCancelacion }, errorCancelacion.status,
+          errorCancelacion.retryAfter ? { "Retry-After": errorCancelacion.retryAfter } : undefined);
+      }
+      return respuestaJson({ cita: citaCancelada ?? citas[0] }, 200);
     }
     if (ruta === "/api/profesionales") {
       if (errorProfesionales) {
@@ -137,7 +148,7 @@ afterEach(() => {
 });
 
 describe("Appointments", () => {
-  it("carga citas y profesionales en paralelo, presenta datos en Bogotá y no simula acciones", async () => {
+  it("carga citas y profesionales en paralelo y presenta los datos en Bogotá", async () => {
     const cita = crearCita({ id: 101, inicio: "2026-12-10T16:00:00.000Z", estado: "activa" });
     const resolverCitas: { actual?: (respuesta: Response) => void } = {};
     const resolverProfesionales: { actual?: (respuesta: Response) => void } = {};
@@ -166,7 +177,7 @@ describe("Appointments", () => {
     expect(screen.getByText(/jueves, 10 de diciembre de 2026/i)).toBeTruthy();
     expect(document.querySelector(".appointment-card")?.textContent).toContain("11:00 – 12:00");
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
-    expect(screen.queryByRole("button", { name: /cancelar/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancelar cita" })).toBeTruthy();
   });
 
   it.each(["error", "inactivo"] as const)(
@@ -247,6 +258,7 @@ describe("Appointments", () => {
         101
       ),
     });
+
     render(<Appointments onReschedule={vi.fn()} />);
     expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
 
@@ -257,6 +269,103 @@ describe("Appointments", () => {
     fireEvent.click(screen.getByRole("button", { name: "Página anterior" }));
     expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
     expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas?pagina=1&limite=50")).toBe(true);
+  });
+
+  it("valida el motivo y cancela la cita actualizando su estado y pestaña", async () => {
+    const citaActiva = crearCita({ id: 450, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" });
+    const citaCancelada = {
+      ...citaActiva,
+      estado: "cancelada" as const,
+      cancelada_por_id: 7,
+      cancelada_en: "2026-12-10T14:30:00.000Z",
+      motivo_cancelacion: "No puedo asistir.",
+    };
+    configurarBackend({ citas: [citaActiva], citaCancelada });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar cita" });
+    const motivo = within(dialog).getByRole("textbox", { name: "Motivo de cancelación" });
+    const confirmar = within(dialog).getByRole("button", { name: "Confirmar cancelación" });
+    expect(within(dialog).getByText(/Ana Prueba/)).toBeTruthy();
+    expect(confirmar.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(motivo, { target: { value: " ".repeat(501) } });
+    expect(confirmar.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(motivo, { target: { value: "  No puedo asistir.  " } });
+    expect(confirmar.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(confirmar);
+
+    expect((await screen.findByRole("status")).textContent).toContain("La cita se canceló correctamente.");
+    expect(screen.queryByRole("dialog", { name: "Cancelar cita" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Canceladas/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Cancelada")).toBeTruthy();
+    const solicitud = fetchSimulado.mock.calls.find(([ruta, opciones]) =>
+      String(ruta) === "/api/citas/450/cancelacion" && opciones?.method === "POST");
+    expect(solicitud).toBeTruthy();
+    expect(JSON.parse(String(solicitud?.[1]?.body))).toEqual({ motivo: "No puedo asistir." });
+  });
+
+  it.each([
+    { status: 400, codigo: "DATOS_INVALIDOS", mensaje: "El motivo no es válido." },
+    { status: 403, codigo: "SIN_PERMISO", mensaje: "No tienes permiso para cancelar." },
+    { status: 404, codigo: "CITA_NO_ENCONTRADA", mensaje: "La cita no existe." },
+    { status: 409, codigo: "CITA_YA_CANCELADA", mensaje: "La cita ya estaba cancelada." },
+    { status: 409, codigo: "CITA_YA_OCURRIO", mensaje: "La cita ya comenzó." },
+    { status: 503, codigo: "BASE_DATOS_NO_DISPONIBLE", mensaje: "Servicio no disponible." },
+    { status: 429, codigo: "LIMITE_DE_SOLICITUDES", mensaje: "Demasiadas solicitudes.", retryAfter: "30" },
+  ])("conserva el motivo y muestra error de cancelación HTTP $status ($codigo)", async (error) => {
+    configurarBackend({
+      citas: [crearCita({ id: 451, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      errorCancelacion: error,
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar cita" });
+    const motivo = within(dialog).getByRole("textbox", { name: "Motivo de cancelación" });
+    fireEvent.change(motivo, { target: { value: "  Motivo conservado  " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar cancelación" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(error.mensaje);
+    expect((motivo as HTMLTextAreaElement).value).toBe("  Motivo conservado  ");
+    expect(screen.getByRole("dialog", { name: "Cancelar cita" })).toBeTruthy();
+    if (error.retryAfter) {
+      expect(within(dialog).getByText("Podrás reintentar en 30 s.")).toBeTruthy();
+      expect(within(dialog).getByRole("button", { name: "Confirmar cancelación" }).hasAttribute("disabled")).toBe(true);
+    }
+  });
+
+  it("ante 401 al cancelar vuelve a Login con el manejo global de sesión", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 452, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      errorCancelacion: {
+        status: 401,
+        codigo: "SESION_EXPIRADA",
+        mensaje: "Sesión no válida. Inicia sesión de nuevo.",
+      },
+    });
+    render(<AuthProvider><AgendaConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar cita" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo de cancelación" }), {
+      target: { value: "No puedo asistir." },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar cancelación" }));
+
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+    expect(screen.getByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
+  });
+
+  it("no presenta violaciones graves o críticas de axe con el diálogo de cancelación abierto", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 453, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+    });
+    const { container } = render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+    await screen.findByRole("dialog", { name: "Cancelar cita" });
+    const resultado = await axe(container);
+
+    expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });
 
   it("carga los detalles completos de una cita cancelada con fecha y horas de Bogotá", async () => {
