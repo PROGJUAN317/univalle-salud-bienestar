@@ -7,6 +7,7 @@ const { calcularFin, validarFranja } = require('./rules/franja-horaria');
 const { validarFuturo } = require('./rules/fecha-futura');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
 const { validarNoAutoAsignacion } = require('./rules/no-auto-asignacion');
+const { validarHorasCitas } = require('./rules/horas-validas');
 
 const MENSAJE_TITULAR_NO_ENCONTRADO = 'La persona indicada no existe o no está activa.';
 
@@ -66,6 +67,16 @@ async function agendarCita(db, {
   }
 
   const fin = calcularFin(inicio);
+  // Defensa explícita por si cambia el cálculo; hoy calcularFin debe producir un fin posterior.
+  const resultadoHoras = validarHorasCitas(inicio, fin);
+  if (!resultadoHoras.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoHoras.mensaje,
+      codigo: 'HORAS_INVALIDAS',
+    };
+  }
+
   const profesional = await profesionalesRepository.buscarPorId(db, profesionalId);
   if (profesional === null) {
     return {
