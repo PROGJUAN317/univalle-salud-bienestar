@@ -190,6 +190,20 @@ siguen bajo el manejo global del cliente. El backend no tiene rutas de cancelaci
 por lo que la pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra
 «Vista previa con datos de ejemplo».
 
+# Cronograma profesional (D6-1)
+
+`frontend/src/pages/citas/ScheduleGrid.tsx` consulta
+`GET /api/cronograma?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` al abrir y al navegar semanas. El intervalo
+se calcula de lunes a domingo en `America/Bogota`; «Hoy» vuelve a la semana actual. La respuesta
+`{ citas }` se presenta en una grilla con fecha y horas en esa zona, `Paciente #<paciente_id>`, el
+estado real y el motivo cuando existe.
+
+Al seleccionar una cita se consulta `GET /api/citas/:id` y se muestra el detalle `{ cita }`:
+identificador, paciente, fecha y horario, motivo, estado, origen, creación y datos de cancelación
+cuando aplican. Ambas consultas muestran estado de carga, mensaje del servidor y reintento; para
+`429` usan `Retry-After` cuando está presente. Los `401` y `403 CAMBIO_CONTRASENA_REQUERIDO` siguen
+bajo el manejo global de `api.ts`. Reprogramar y cancelar quedan fuera de D6-1.
+
 # Aviso de datos de ejemplo
 
 Toda pantalla que muestre datos ficticios o escritos directamente en el código debe incluir el aviso

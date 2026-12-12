@@ -35,7 +35,6 @@ const pantallasConDatosDeEjemplo = [
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Profesionales", () => <Professionals />],
   ["Agendar en representación", () => <Representation onContinue={vi.fn()} />],
-  ["Cronograma semanal", () => <ScheduleGrid />],
   ["Eventos", () => <Events />],
   ["Gestión de eventos", () => <Events admin />],
 ] as const;
@@ -44,6 +43,7 @@ const pantallasParaAccesibilidad = [
   ...pantallasConDatosDeEjemplo,
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
+  ["Cronograma semanal", () => <ScheduleGrid />],
 ] as const;
 
 function simularCitasVacias() {
@@ -86,6 +86,16 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
   });
 
+  it("Cronograma semanal conectado no muestra el aviso de vista previa", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ citas: [] }),
+      { status: 200 },
+    )));
+    render(<ScheduleGrid />);
+    expect(await screen.findByText("Cronograma semanal")).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+  });
+
   it("Eventos de comunidad no muestra aviso de vista previa", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ eventos: [] }),
@@ -107,6 +117,12 @@ describe("aviso de vista previa", () => {
         )));
       }
       if (_nombre === "Mis citas") simularCitasVacias();
+      if (_nombre === "Cronograma semanal") {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+          JSON.stringify({ citas: [] }),
+          { status: 200 },
+        )));
+      }
       const { container } = render(crearPantalla());
       if (_nombre === "Mis citas") {
         await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
