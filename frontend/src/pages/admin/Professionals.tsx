@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { EstadoCarga, EstadoError, EstadoVacio, Field, Icon, Modal, PageTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { mensajeDeError as mensajeGeneral, seAtiendeGlobalmente } from "@/lib/errores";
 import type {
   CrearProfesionalRespuesta,
   EspecialidadProfesional,
@@ -31,17 +32,10 @@ const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, 
 const iniciales = (nombre: string) =>
   nombre.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join("").toUpperCase();
 
-/** Los 401 y el cambio de contraseña obligatorio ya se atienden de forma global. */
-const seAtiendeGlobalmente = (error: unknown) =>
-  error instanceof ApiError && (error.status === 401 || error.esCambioContrasenaRequerido);
-
 function mensajeDeError(error: unknown, alternativa: string): string {
-  if (!(error instanceof ApiError)) return alternativa;
   // El mensaje del servidor está escrito para quien se registra, no para administración.
-  if (error.codigo === "CUENTA_EXISTENTE") return "Ya existe una cuenta con el documento o el correo ingresados.";
-  return error.reintentarEn === undefined
-    ? error.message
-    : `${error.message} Puedes intentarlo de nuevo en ${error.reintentarEn} segundos.`;
+  if (error instanceof ApiError && error.codigo === "CUENTA_EXISTENTE") return "Ya existe una cuenta con el documento o el correo ingresados.";
+  return mensajeGeneral(error, alternativa);
 }
 
 function Professionals() {

@@ -502,3 +502,19 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
 @media (hover: none), (pointer: coarse) {
   #root::after { display: none; }
 }
+
+/* Búsqueda de personas: Usuarios y Agendar por alguien */
+.search-result { flex-wrap: wrap; }
+.search-result > div:nth-child(2) { min-width: 160px; overflow-wrap: anywhere; }
+.search-result .avatar { color: var(--ink); }
+.search-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.cambio-persona { margin: 0 0 18px; }
+.cambio-persona span { color: var(--muted); font-size: 13px; }
+.cambio-guardado { max-width: 720px; }
+.acting-note { flex-wrap: wrap; }
+.acting-note > span { flex: 1; min-width: 180px; }
+
+@media (max-width: 760px) {
+  .search-actions { width: 100%; }
+  .search-actions .btn { flex: 1; }
+}

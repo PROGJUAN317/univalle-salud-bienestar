@@ -115,7 +115,7 @@ Los resultados se registran según las comprobaciones realizadas. Las pantallas 
 | Eventos | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-eventos-1.png` |
 | Agenda del profesional | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
 | Panel del administrador | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
-| Usuarios (tabla y buscador) | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Usuarios (buscador y diálogos) | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
 | Mis inscripciones | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-mis-inscripciones-1.png` |
 | Mi perfil | Sí | Sí | Sí | Sí | Navegación y activación de elementos comprobadas. | `imagenes/teclado-mi-perfil-1.png` |
 
@@ -187,7 +187,7 @@ Durante la revisión se verificaron las etiquetas de los campos, los textos de a
 | Los errores del servidor se anuncian al aparecer | Correcto | Los mensajes de error se identificaron mediante el lector de pantalla. |
 | Los botones con solo icono tienen nombre | Correcto | NVDA identificó los nombres accesibles de los botones de navegación semanal y cierre de detalles. |
 | Los encabezados permiten navegar la pantalla | Correcto | Se comprobó la navegación por los encabezados mediante los comandos de NVDA. |
-| La tabla de usuarios se lee con sus encabezados | No aplica | La pantalla de Gestión de usuarios muestra un aviso de funcionalidad pendiente y todavía no contiene una tabla implementada. |
+| La tabla de usuarios se lee con sus encabezados | No aplica | La pantalla de Gestión de usuarios muestra los resultados de la búsqueda como tarjetas, sin tabla. Falta revisarla con lector de pantalla. |
 | Los estados de carga, vacío y error se anuncian | Correcto, con observaciones | Se identificaron los mensajes de carga y error. El estado vacío requiere una revisión adicional de su anuncio automático, ya que no cuenta con una región ARIA viva propia. |
 
 **Resultado general:** la prueba permitió comprobar el reconocimiento de los principales elementos de la interfaz mediante NVDA. Se identificaron correctamente las etiquetas, los mensajes y los nombres accesibles de los controles evaluados. Se mantiene como aspecto por revisar el anuncio automático de los estados vacíos.

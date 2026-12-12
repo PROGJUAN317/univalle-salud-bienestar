@@ -103,7 +103,7 @@ y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx`.
 - `Appointments`: el listado, la cancelación y la reprogramación están conectados al backend. La
   búsqueda de disponibilidad para reprogramar usa la fecha elegida y el profesional de la cita.
 - `ScheduleGrid`: semana fija «12–17 de mayo de 2025»; las flechas y «Hoy» no hacen nada.
-- `Representation`: la búsqueda por documento siempre «encuentra» a Daniela Gómez.
+- `Representation`: conectada. Busca a la persona por documento y agenda a su nombre (ver abajo).
 
 **Endpoints conectados para citas.** `Appointments` lista con `GET /api/citas` y consulta
 `GET /api/profesionales` para mostrar el nombre y la especialidad. Cancelar envía
@@ -113,8 +113,13 @@ y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx`.
 de `America/Bogota`. El motivo de reprogramación es obligatorio para el profesional asignado y
 opcional para paciente y administrador. Un `200 { cita }` actualiza la cita en la lista; los errores
 preservan el formulario y muestran el mensaje del servidor. Para `429` se presenta `Retry-After` y
-los `401` mantienen el manejo global de sesión. La búsqueda de paciente por documento en
-`Representation` no está disponible.
+los `401` mantienen el manejo global de sesión.
+
+**Agendar por alguien** (solo administrador). `Representation` busca con
+`GET /api/usuarios?documento=` y, al elegir a la persona, reutiliza `Schedule`, que envía
+`POST /api/citas` con su `titular_id`. Un aviso visible en todos los pasos dice a nombre de quién se
+agenda. La búsqueda no indica si la cuenta está inactiva: en ese caso el servidor rechaza la cita al
+confirmar y la pantalla muestra su mensaje.
 
 **Reglas de negocio que el front debe respetar y mostrar bien** (`docs/reglas-de-negocio.md`): no hay
 dos citas activas cruzadas por profesional y la hora de fin es posterior a la de inicio. El diseño
@@ -143,6 +148,12 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
 - `Professionals`: conectada. Lista los profesionales activos con `GET /api/profesionales` y crea
   cuentas con `POST /api/profesionales`. La contraseña temporal de la respuesta `201` se muestra una
   sola vez, vive solo en el estado del diálogo y se descarta al cerrarlo.
+
+- `Usuarios`: conectada. Busca con `GET /api/usuarios?documento=` y cambia el rol o el estado con
+  `PATCH /api/usuarios/:id/rol` y `/estado`. La búsqueda no trae el rol ni el estado actual
+  ([ADR 0018](./decisiones/0018-administracion-de-usuarios.md)), así que el diálogo no preselecciona
+  ninguno; el resultado se muestra después de guardar. Si el administrador cambia su propia cuenta, la
+  sesión se actualiza de inmediato.
 
 **Cambio de contraseña obligatorio.** El perfil ya trae `debe_cambiar_contrasena`
 (`useUsuario().debe_cambiar_contrasena`). Falta la pantalla que obligue a cambiarla antes de usar la

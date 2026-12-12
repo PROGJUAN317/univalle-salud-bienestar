@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { EstadoCarga, EstadoError, EstadoVacio, Icon, Field, PageTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type {
@@ -10,6 +11,7 @@ import type {
   ProfesionalConsulta,
   ProfesionalesRespuesta,
   Role,
+  UsuarioEncontrado,
 } from "@/lib/types";
 
 const ZONA_BOGOTA = "America/Bogota";
@@ -128,7 +130,13 @@ function Stepper({ step }: { step: number }) {
   return <div className="stepper">{["Especialidad", "Profesional", "Fecha", "Hora"].map((label, i) => <div className={step >= i + 1 ? "done" : ""} key={label}><span>{step > i + 1 ? <Icon name="check" size={16} /> : i + 1}</span><small>{label}</small></div>)}</div>;
 }
 
-function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
+/** Con `titular`, un administrador agenda a nombre de esa persona y `aviso` dice por quién actúa. */
+function Schedule({ role, onDone, titular, aviso }: {
+  role: Role;
+  onDone?: () => void;
+  titular?: UsuarioEncontrado;
+  aviso?: ReactNode;
+}) {
   const [step, setStep] = useState(1);
   const [especialidad, setEspecialidad] = useState<EspecialidadProfesional | null>(null);
   const [profesional, setProfesional] = useState<ProfesionalConsulta | null>(null);
@@ -234,6 +242,7 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
     const horaBogota = `${hora.padStart(2, "0")}:${minutos.padStart(2, "0")}`;
     const motivoLimpio = motivo.trim();
     const payload: CrearCitaPayload = {
+      ...(titular ? { titular_id: titular.id } : {}),
       profesional_id: profesional.id,
       inicio: `${fecha}T${horaBogota}:00-05:00`,
       ...(motivoLimpio ? { motivo: motivoLimpio } : {}),
@@ -263,11 +272,12 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
 
   return (
     <>
-      <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title="Agenda tu cita" description="Elige la atención y el horario que mejor se adapte a ti." />
+      <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title={titular ? "Agendar por alguien" : "Agenda tu cita"} description={titular ? "Elige la atención y el horario para esta persona." : "Elige la atención y el horario que mejor se adapte a ti."} />
+      {aviso}
       <Stepper step={step} />
       <div className="surface schedule-card">
         {step === 1 && <>
-          <h2>¿Qué atención necesitas?</h2>
+          <h2>{titular ? "¿Qué atención necesita?" : "¿Qué atención necesitas?"}</h2>
           <p className="muted">Selecciona una especialidad para continuar.</p>
           {estadoEspecialidades.tipo === "cargando" && <EstadoCarga mensaje="Cargando especialidades…" />}
           {estadoEspecialidades.tipo === "error" && <ErrorSolicitud estado={estadoEspecialidades} onReintentar={() => setIntentoEspecialidades((actual) => actual + 1)} />}
@@ -351,10 +361,10 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
               })}
             </div>
           )}
-          <Field label="Motivo de la cita (opcional)" help="El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información.">
+          <Field label="Motivo de la cita (opcional)" help={titular ? "El profesional que atenderá la cita y el personal administrativo autorizado pueden ver esta información." : "El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información."}>
             <textarea
               maxLength={500}
-              placeholder="Cuéntale brevemente cómo puede acompañarte"
+              placeholder={titular ? "Describe brevemente el motivo" : "Cuéntale brevemente cómo puede acompañarte"}
               value={motivo}
               onChange={(event) => setMotivo(event.target.value)}
             />
