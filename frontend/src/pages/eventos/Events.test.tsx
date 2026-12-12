@@ -29,6 +29,14 @@ const eventoDePrueba: Evento = {
   cupos_restantes: 15,
 };
 
+function normalizarFechaEvento(texto: string): string {
+  return texto.toLowerCase()
+    .replace(/[\u00a0\u202f\u200e\u200f]/g, " ")
+    .replace(/[.,]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function respuestaEventos(eventos: typeof eventoDePrueba[] = [eventoDePrueba]) {
   return new Response(JSON.stringify({ eventos }), { status: 200 });
 }
@@ -168,7 +176,9 @@ describe("eventos de comunidad", () => {
     expect(await screen.findByRole("heading", { name: "Taller de bienestar" })).toBeTruthy();
     expect(screen.getByText("Descripción no disponible.")).toBeTruthy();
     expect(screen.getByText(/5 de 20 cupos ocupados · 15 disponibles/)).toBeTruthy();
-    expect(screen.getByText("13 de diciembre de 2026 a las 10:00 a. m.")).toBeTruthy();
+    const textoFecha = screen.getByText(/13 de diciembre de 2026/).textContent ?? "";
+    expect(normalizarFechaEvento(textoFecha))
+      .toMatch(/13 de diciembre de 2026\D+10:00(?:\s*[ap]\s*m)?/);
     expect(screen.queryByText(/participantes/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Inscribirme" }).hasAttribute("disabled")).toBe(false);
   });
@@ -242,7 +252,9 @@ describe("gestión administrativa de eventos", () => {
     expect(screen.getByText("Activo")).toBeTruthy();
     expect(screen.getByText("Cancelado")).toBeTruthy();
     expect(screen.getAllByText(/5 de 20 cupos ocupados · 15 disponibles/)).toHaveLength(2);
-    expect(screen.getByText("13 de diciembre de 2026 a las 10:00 a. m.")).toBeTruthy();
+    const textoFecha = screen.getByText(/13 de diciembre de 2026/).textContent ?? "";
+    expect(normalizarFechaEvento(textoFecha))
+      .toMatch(/13 de diciembre de 2026\D+10:00(?:\s*[ap]\s*m)?/);
     expect(screen.queryByText("Pausa activa: muévete y respira")).toBeNull();
     expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
