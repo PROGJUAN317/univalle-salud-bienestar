@@ -8,15 +8,24 @@ jest.mock('../../src/repositories/profesionales', () => ({
 jest.mock('../../src/repositories/usuarios', () => ({
   crearRepositorioUsuarios: jest.fn(),
 }));
+jest.mock('../../src/services/rules/franja-horaria', () => {
+  const regla = jest.requireActual('../../src/services/rules/franja-horaria');
+  return {
+    ...regla,
+    calcularFin: jest.fn(regla.calcularFin),
+  };
+});
 
 const citasRepository = require('../../src/repositories/citas');
 const profesionalesRepository = require('../../src/repositories/profesionales');
 const { crearRepositorioUsuarios } = require('../../src/repositories/usuarios');
+const { calcularFin } = require('../../src/services/rules/franja-horaria');
 const { ConflictoDeHorario } = require('../../src/errors/conflicto-de-horario');
 const { agendarCita } = require('../../src/services/agendar-cita');
 
 const db = {};
 const AHORA = new Date('2026-12-01T10:00:00-05:00');
+const calcularFinOriginal = jest.requireActual('../../src/services/rules/franja-horaria').calcularFin;
 const usuariosRepository = { buscarUsuarioAutenticadoPorId: jest.fn() };
 const profesionalActivo = {
   id: '30',
@@ -57,6 +66,7 @@ async function esperarRechazo(datos, mensaje, codigo, crearEsperado = false) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  calcularFin.mockImplementation(calcularFinOriginal);
   profesionalesRepository.buscarPorId.mockResolvedValue(profesionalActivo);
   crearRepositorioUsuarios.mockReturnValue(usuariosRepository);
   usuariosRepository.buscarUsuarioAutenticadoPorId.mockResolvedValue({ id: '10', activo: true });
@@ -82,6 +92,21 @@ describe('agendarCita', () => {
       creada_por_id: datos.ejecutorId,
     });
     expect(cita.fin.getTime()).toBe(Date.parse(datos.inicio) + 60 * 60 * 1000);
+  });
+
+  test('rechaza un fin calculado inválido antes de consultar los repositorios', async () => {
+    const datos = datosSolicitud();
+    calcularFin.mockReturnValue(new Date(datos.inicio));
+
+    await esperarRechazo(
+      datos,
+      'La hora de fin debe ser posterior a la hora de inicio.',
+      'HORAS_INVALIDAS'
+    );
+
+    expect(profesionalesRepository.buscarPorId).not.toHaveBeenCalled();
+    expect(crearRepositorioUsuarios).not.toHaveBeenCalled();
+    expect(citasRepository.listarActivasDelProfesional).not.toHaveBeenCalled();
   });
 
   test('rechaza una franja inválida antes de consultar los repositorios', async () => {

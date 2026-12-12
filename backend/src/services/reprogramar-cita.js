@@ -3,6 +3,7 @@ const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 const { calcularFin, validarFranja } = require('./rules/franja-horaria');
 const { validarFuturo } = require('./rules/fecha-futura');
 const { noCrucesCitas } = require('./rules/no-cruces-citas');
+const { validarHorasCitas } = require('./rules/horas-validas');
 
 async function reprogramarCita(db, {
   citaId,
@@ -20,6 +21,25 @@ async function reprogramarCita(db, {
       validar: false,
       mensaje: 'Completa la cita, quien ejecuta la acción y la nueva fecha y hora.',
       codigo: 'DATOS_INVALIDOS',
+    };
+  }
+
+  if (nuevoInicio === null || nuevoInicio === undefined || nuevoInicio === '') {
+    return {
+      validar: false,
+      mensaje: 'Completa la cita, quien ejecuta la acción y la nueva fecha y hora.',
+      codigo: 'DATOS_INVALIDOS',
+    };
+  }
+
+  const fin = calcularFin(nuevoInicio);
+  // Defensa explícita por si cambia el cálculo; hoy calcularFin debe producir un fin posterior.
+  const resultadoHoras = validarHorasCitas(nuevoInicio, fin);
+  if (!resultadoHoras.validar) {
+    return {
+      validar: false,
+      mensaje: resultadoHoras.mensaje,
+      codigo: 'HORAS_INVALIDAS',
     };
   }
 
@@ -48,14 +68,6 @@ async function reprogramarCita(db, {
     };
   }
 
-  if (nuevoInicio === null || nuevoInicio === undefined || nuevoInicio === '') {
-    return {
-      validar: false,
-      mensaje: 'Completa la cita, quien ejecuta la acción y la nueva fecha y hora.',
-      codigo: 'DATOS_INVALIDOS',
-    };
-  }
-
   const resultadoFranja = validarFranja(nuevoInicio);
   if (!resultadoFranja.validar) {
     return {
@@ -73,8 +85,6 @@ async function reprogramarCita(db, {
       codigo: 'FECHA_EN_EL_PASADO',
     };
   }
-
-  const fin = calcularFin(nuevoInicio);
 
   const motivoNormalizado = typeof motivo === 'string' ? motivo.trim() : '';
   if (
