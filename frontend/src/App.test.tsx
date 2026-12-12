@@ -191,6 +191,32 @@ describe("raíz de la aplicación", () => {
     expect(screen.queryByRole("navigation", { name: "Menú de Administrador" })).toBeNull();
   });
 
+  it("permite al profesional abrir Mis citas desde su menú", async () => {
+    cargarSesion();
+    fetchSimulado.mockImplementation(async (entrada: RequestInfo | URL) => {
+      const ruta = String(entrada);
+      if (ruta === "/api/auth/yo") {
+        return new Response(JSON.stringify({
+          usuario: { ...usuarioDePrueba, rol: "profesional" },
+        }), { status: 200 });
+      }
+      if (ruta === "/api/profesionales") {
+        return new Response(JSON.stringify({ profesionales: [] }), { status: 200 });
+      }
+      if (ruta.startsWith("/api/citas?")) {
+        return new Response(JSON.stringify({ datos: [], pagina: 1, limite: 50, total: 0 }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ citas: [] }), { status: 200 });
+    });
+
+    render(<App />);
+    const menu = await screen.findByRole("navigation", { name: "Menú de Profesional" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Mis citas" }));
+
+    expect(await screen.findByRole("heading", { name: "Mis citas" })).toBeTruthy();
+    expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta).startsWith("/api/citas?"))).toBe(true);
+  });
+
   it.each([
     ["desconocido", { ...usuarioDePrueba, rol: "otro" }],
     ["ausente", Object.fromEntries(Object.entries(usuarioDePrueba).filter(([campo]) => campo !== "rol"))],

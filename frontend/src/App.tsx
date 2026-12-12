@@ -35,12 +35,12 @@ function Aplicacion() {
     if (page === "perfil") return <Perfil />;
     if (page === "inicio") return <Welcome setPage={setPage} />;
     if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
-    if (page === "citas") return <Appointments onReschedule={() => setPage("agendar")} />;
+    if (page === "citas") return <Appointments role={role} onReschedule={() => setPage("agendar")} />;
     if (page === "eventos") return <Events />;
-    if (page === "inscripciones") return <MisInscripciones />;
+    if (page === "inscripciones") return <MisInscripciones onVolverEventos={() => setPage("eventos")} />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
-    if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;
+    if (page === "representacion") return <Representation />;
     if (page === "admin-eventos") return <Events admin />;
     if (role === "administrador" && page === "usuarios") return <Usuarios />;
     if (role === "administrador" && page === "bitacora") return <Bitacora />;

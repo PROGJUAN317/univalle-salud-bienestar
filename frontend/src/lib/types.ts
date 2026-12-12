@@ -1,14 +1,78 @@
+
 export type Role = "paciente" | "profesional" | "administrador";
+
 export type EspecialidadProfesional = "psicologia" | "odontologia";
+
 export type ProfesionalConsulta = {
   id: string;
   nombre_completo: string;
   especialidad: EspecialidadProfesional;
 };
-export type EspecialidadesRespuesta = { especialidades: EspecialidadProfesional[] };
-export type ProfesionalesRespuesta = { profesionales: ProfesionalConsulta[] };
-export type DisponibilidadProfesionalRespuesta = { fecha: string; horarios: string[] };
+
+export type EspecialidadesRespuesta = {
+  especialidades: EspecialidadProfesional[];
+};
+
+export type ProfesionalesRespuesta = {
+  profesionales: ProfesionalConsulta[];
+};
+
+export type DisponibilidadProfesionalRespuesta = {
+  fecha: string;
+  horarios: string[];
+};
+
+export type CrearCitaPayload = {
+  profesional_id: string;
+  inicio: string;
+  motivo?: string;
+};
+export type EstadoCita = "activa" | "cancelada";
+
+export type CitaDetalle = {
+  id: string | number;
+  paciente_id: string | number;
+  profesional_id: string | number;
+  inicio: string;
+  fin: string;
+  motivo: string | null;
+  estado: EstadoCita;
+  origen: "autogestion" | "administrativa";
+  creada_por_id: string | number;
+  cancelada_por_id: string | number | null;
+  cancelada_en: string | null;
+  motivo_cancelacion: string | null;
+  creado_en: string;
+};
+
+export type CitaCreada = Omit<CitaDetalle, "estado"> & { estado: "activa" };
+
+export type CrearCitaRespuesta = {
+  cita: CitaCreada;
+};
+
+export type ListarCitasRespuesta = {
+  datos: CitaDetalle[];
+  pagina: number;
+  limite: number;
+  total: number;
+};
+
+export type DetalleCitaRespuesta = { cita: CitaDetalle };
+
+export type CronogramaCita = CitaDetalle;
+
+export type CronogramaRespuesta = { citas: CronogramaCita[] };
+
+export type DetalleCitaProfesionalRespuesta = { cita: CronogramaCita };
+
+export type ReprogramarCitaPayload = { inicio: string; motivo: string };
+export type CancelarCitaPayload = { motivo: string };
+export type ReprogramarCitaRespuesta = { cita: CronogramaCita };
+export type CancelarCitaRespuesta = { cita: CronogramaCita };
+
 export type EstadoEvento = "activo" | "cancelado";
+
 export type Evento = {
   id: string;
   nombre: string;
@@ -19,8 +83,39 @@ export type Evento = {
   cupos_ocupados: number;
   cupos_restantes: number;
 };
-export type EventosRespuesta = { eventos: Evento[] };
-export type EventoRespuesta = { evento: Evento };
+
+export type EventosRespuesta = {
+  eventos: Evento[];
+};
+
+export type EventoRespuesta = {
+  evento: Evento;
+};
+
+export type EstadoInscripcion = "activa" | "cancelada";
+
+export type Inscripcion = {
+  id: string;
+  estado: EstadoInscripcion;
+  evento: {
+    id: string;
+    nombre: string;
+    fecha_hora: string;
+    estado: EstadoEvento;
+  };
+};
+
+export type InscripcionesRespuesta = {
+  inscripciones: Inscripcion[];
+};
+
+export type InscripcionRespuesta = {
+  inscripcion: {
+    id: string;
+    estado: EstadoInscripcion;
+  };
+};
+
 export type Page =
   | "inicio"
   | "registro"

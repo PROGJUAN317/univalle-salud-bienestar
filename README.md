@@ -70,6 +70,14 @@ npm ci
 npm run dev          # http://localhost:5173
 ```
 
+> **Advertencia (Docker y datos de ejemplo):** la imagen Docker fija `NODE_ENV=production` y
+> `npm run seed` / `migrate.js --seed` se niegan a correr en ese modo, así que con Docker los datos de
+> ejemplo **no se cargan** por defecto (el comando termina con el error "Los datos de ejemplo no se
+> cargan con NODE_ENV=production"). `migrate.js` sin `--seed` sí funciona. Para sembrar una base
+> **local de desarrollo** desde Docker, sobrescribe la variable solo para ese comando:
+> `docker compose run --rm -e NODE_ENV=development app node backend/scripts/migrate.js --seed`.
+> Nunca lo hagas contra Neon ni contra una base real: las cuentas demo tienen contraseñas conocidas.
+
 Para probar el sitio tal como va a producción: `cd frontend && npm run build` y abrir http://localhost:3000
 (Express sirve `frontend/dist`).
 

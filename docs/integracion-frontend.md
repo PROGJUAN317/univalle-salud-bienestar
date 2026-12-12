@@ -44,7 +44,7 @@ sin duplicar). Contraseña de las tres: `Demo12345`.
 | Vista | Tipo y número de documento | Entra a |
 |---|---|---|
 | Administrador | CC · 900000001 | Panel, agendar por alguien, citas, profesionales, eventos |
-| Profesional | CC · 800000001 | Cronograma, agendar cita, eventos |
+| Profesional | CC · 800000001 | Cronograma, agendar cita, mis citas, eventos |
 | Paciente | CC · 700000001 | Inicio, agendar, mis citas, eventos |
 
 Son datos ficticios: nunca correr `--seed` contra una base real ni de producción.
@@ -99,14 +99,21 @@ y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx`.
 - `Schedule`: especialidades, lista de profesionales y horarios son fijos (`10:00`…`19:00`). Deben salir
   de la API (profesionales por especialidad y horas libres de la fecha elegida). El calendario arranca
   en mayo de 2025 (`new Date(2025, 4, 1)`): debe arrancar en el mes actual.
-- `Appointments`: la lista inicial es de ejemplo; cancelar solo cambia el estado local.
+- `Appointments`: el listado, la cancelación y la reprogramación están conectados al backend. La
+  búsqueda de disponibilidad para reprogramar usa la fecha elegida y el profesional de la cita.
 - `ScheduleGrid`: semana fija «12–17 de mayo de 2025»; las flechas y «Hoy» no hacen nada.
 - `Representation`: la búsqueda por documento siempre «encuentra» a Daniela Gómez.
 
-**Endpoints que necesita.** En la rama que se revisó solo existen `/api/auth/*` y `/api/salud`; hay que
-acordar nombres y formato con quien haga el backend de citas: listar profesionales por especialidad,
-disponibilidad por profesional y fecha, crear / listar / cancelar citas, citas de un profesional por
-semana, y buscar paciente por documento (solo admin).
+**Endpoints conectados para citas.** `Appointments` lista con `GET /api/citas` y consulta
+`GET /api/profesionales` para mostrar el nombre y la especialidad. Cancelar envía
+`POST /api/citas/:id/cancelacion` con `{ motivo }`. Reprogramar consulta
+`GET /api/profesionales/:id/disponibilidad?fecha=AAAA-MM-DD` y envía
+`PATCH /api/citas/:id/reprogramar` con `{ inicio, motivo? }`; `inicio` lleva el offset `-05:00`
+de `America/Bogota`. El motivo de reprogramación es obligatorio para el profesional asignado y
+opcional para paciente y administrador. Un `200 { cita }` actualiza la cita en la lista; los errores
+preservan el formulario y muestran el mensaje del servidor. Para `429` se presenta `Retry-After` y
+los `401` mantienen el manejo global de sesión. La búsqueda de paciente por documento en
+`Representation` no está disponible.
 
 **Reglas de negocio que el front debe respetar y mostrar bien** (`docs/reglas-de-negocio.md`): no hay
 dos citas activas cruzadas por profesional y la hora de fin es posterior a la de inicio. El diseño
@@ -125,9 +132,12 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
 
 **Qué está de ejemplo y hay que reemplazar**
 
-- `Events`: los cuatro eventos, los cupos y los participantes son fijos; inscribirse, crear, editar y
-  eliminar solo modifican el estado local. El choque «mismo día y hora» se valida en el front con datos
-  falsos; las reglas de cupos e inscripción única (reglas 3 y 4) deben responderlas el servidor.
+- `Events`: la vista comunitaria ya consulta eventos reales y permite inscribirse mediante el backend;
+  tras el éxito actualiza localmente el estado de inscripción y los cupos de la tarjeta. La cancelación
+  de la inscripción propia está conectada en «Mis inscripciones». La vista administrativa todavía usa
+  eventos y participantes de ejemplo; crear, editar y cancelar eventos y gestionar participantes siguen
+  pendientes de conectarse a sus endpoints. El servidor es la autoridad para las reglas de cupos e
+  inscripción única.
 - `AdminPanel`: las cifras (248 usuarios, 36 citas, 67 %…) son inventadas.
 - `Professionals`: la tabla y la creación son de ejemplo; al crear un profesional se muestra una
   contraseña temporal una sola vez.
@@ -137,14 +147,26 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
 app (el backend aún no tiene el endpoint). `useAuth().refrescarPerfil()` sirve para actualizar el
 perfil después de cambiarla.
 
-**Endpoints que necesita:** listar eventos con cupos disponibles, inscribirse / cancelar inscripción,
-crear / editar / eliminar evento (admin), participantes de un evento, resumen para el panel,
-crear / listar profesionales (admin) y cambiar contraseña. Existe un repositorio de eventos en otra
-rama del backend: confirmar con su autor qué rutas expondrá.
+**Endpoints:** la consulta comunitaria usa `GET /api/eventos`; la inscripción usa
+`POST /api/eventos/:id/inscripciones`; «Mis inscripciones» usa `GET /api/inscripciones` y
+`DELETE /api/inscripciones/:id`. El backend también dispone de rutas administrativas para crear,
+editar y cancelar eventos y consultar participantes. Siguen pendientes de integración la gestión
+administrativa de eventos y profesionales, el resumen del panel y el cambio obligatorio de contraseña.
 
-**Hecho cuando:** un paciente puede inscribirse y cancelar con los mensajes del servidor (cupos
-agotados, inscripción duplicada), el administrador gestiona eventos y profesionales con datos reales, el
-panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede pasar de esa pantalla.
+**Mis inscripciones (D7c):** `GET /api/inscripciones` y `GET /api/eventos` cargan las inscripciones
+propias y sus cupos. La pantalla muestra estados activos/cancelados, fechas en `America/Bogota`,
+carga, vacío y errores con reintento. «Cancelar inscripción» solo aparece para una inscripción activa
+de un evento no cancelado y envía `DELETE /api/inscripciones/:id`; al responder `200`, actualiza
+inmediatamente estado y cupos, muestra confirmación y sincroniza los datos. Los `401` conservan la
+redirección global a Login; los `404` y `409` muestran el mensaje del servidor y los `429` muestran
+`Retry-After` cuando viene en la respuesta. «Volver a Eventos» permite retornar al catálogo y volver
+a inscribirse si hay disponibilidad; la gestión de errores de duplicado y cupos sigue siendo del
+backend.
+
+**Hecho cuando:** la inscripción comunitaria y la cancelación propia usan los endpoints reales y
+presentan sus resultados y errores contractuales; el administrador gestiona eventos y profesionales
+con datos reales, el panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede
+pasar de esa pantalla.
 
 ---
 
