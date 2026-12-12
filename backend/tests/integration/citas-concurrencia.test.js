@@ -8,6 +8,9 @@ const pool = new Pool({
   max: 5,
 });
 
+// Inserciones simultáneas que chocan pueden producir un deadlock en vez de una violación de exclusión.
+const CODIGOS_CONFLICTO_HORARIO = ['23P01', '40P01'];
+
 jest.setTimeout(30000);
 
 const identificador = `${Date.now().toString(36).slice(-7)}${crypto.randomBytes(4).toString('hex')}`;
@@ -93,11 +96,30 @@ async function contarCitas(profesionales, inicio, fin) {
   return res.rows[0].cantidad;
 }
 
+async function esperarBloqueo(applicationName) {
+  const limite = Date.now() + 2000;
+  while (Date.now() < limite) {
+    const { rows } = await pool.query(
+      `SELECT pid
+       FROM pg_stat_activity
+       WHERE application_name = $1
+         AND wait_event_type = 'Lock'
+       LIMIT 1`,
+      [applicationName]
+    );
+    if (rows.length > 0) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('La conexión de prueba no quedó bloqueada dentro de 2 segundos.');
+}
+
 function verificarResultados(
   resultados,
   exitosEsperados,
   conflictosEsperados,
-  codigosConflicto = ['23P01']
+  codigosConflicto = CODIGOS_CONFLICTO_HORARIO
 ) {
   const exitos = resultados.filter((resultado) => resultado.status === 'fulfilled');
   const conflictos = resultados.filter((resultado) => resultado.status === 'rejected');
@@ -164,8 +186,88 @@ describe('concurrencia de citas', () => {
     );
     const resultados = await Promise.allSettled(intentos);
 
-    verificarResultados(resultados, 1, 4, ['23P01', '40P01']);
+    verificarResultados(resultados, 1, 4);
     await expect(contarCitas([profesionalIds[0]], inicio, fin)).resolves.toBe(1);
+  });
+
+  test('rechaza con 23P01 cuando una inserción espera a que se confirme la otra', async () => {
+    const inicio = '2026-12-08T13:00:00-05:00';
+    const fin = '2026-12-08T14:00:00-05:00';
+    const applicationName = `citas-concurrencia-${identificador}`;
+    let clientA;
+    let clientB;
+    let resultadoInsercionB;
+
+    try {
+      clientA = await pool.connect();
+      clientB = await pool.connect();
+      await clientB.query(
+        'SELECT set_config($1, $2, false)',
+        ['application_name', applicationName]
+      );
+
+      await clientA.query('BEGIN');
+      await clientA.query(
+        `INSERT INTO citas
+           (paciente_id, profesional_id, inicio, fin, origen, creada_por_id)
+         VALUES ($1, $2, $3, $4, 'autogestion', $1)`,
+        [pacienteId, profesionalIds[0], inicio, fin]
+      );
+
+      // Adjuntar el manejador de rechazo antes de esperar el bloqueo de la segunda inserción.
+      resultadoInsercionB = clientB.query(
+        `INSERT INTO citas
+           (paciente_id, profesional_id, inicio, fin, origen, creada_por_id)
+         VALUES ($1, $2, $3, $4, 'autogestion', $1)`,
+        [pacienteId, profesionalIds[0], inicio, fin]
+      ).then(
+        () => ({ status: 'fulfilled' }),
+        (error) => ({ status: 'rejected', error })
+      );
+
+      await esperarBloqueo(applicationName);
+      await clientA.query('COMMIT');
+
+      const resultado = await resultadoInsercionB;
+      expect(resultado).toMatchObject({
+        status: 'rejected',
+        error: { code: '23P01' },
+      });
+      await expect(contarCitas([profesionalIds[0]], inicio, fin)).resolves.toBe(1);
+    } finally {
+      try {
+        if (clientA) {
+          await clientA.query('ROLLBACK');
+        }
+      } finally {
+        try {
+          if (resultadoInsercionB) {
+            await resultadoInsercionB;
+          }
+        } finally {
+          try {
+            if (clientB) {
+              await clientB.query('ROLLBACK');
+            }
+            await pool.query(
+              `DELETE FROM citas
+               WHERE profesional_id = $1 AND inicio = $2::timestamptz`,
+              [profesionalIds[0], inicio]
+            );
+          } finally {
+            try {
+              if (clientB) {
+                clientB.release();
+              }
+            } finally {
+              if (clientA) {
+                clientA.release();
+              }
+            }
+          }
+        }
+      }
+    }
   });
 
   test('permite reservas simultáneas en horas pegadas para el mismo profesional', async () => {

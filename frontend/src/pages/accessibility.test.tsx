@@ -44,7 +44,7 @@ const pantallas = [
   },
   {
     nombre: "Agendamiento en representación",
-    renderizar: () => <Representation onContinue={vi.fn()} />,
+    renderizar: () => <Representation />,
   },
   {
     nombre: "Agendamiento de citas",
@@ -99,6 +99,70 @@ const abrirModales = [
     },
   },
   {
+    nombre: "confirmación de cancelación de cita",
+    abrir: async () => {
+      const cita = {
+        id: 22,
+        paciente_id: 42,
+        profesional_id: "8",
+        inicio: "2099-12-10T16:00:00.000Z",
+        fin: "2099-12-10T17:00:00.000Z",
+        motivo: "Consulta de bienestar",
+        estado: "activa",
+        origen: "autogestion",
+        creada_por_id: 42,
+        cancelada_por_id: null,
+        cancelada_en: null,
+        motivo_cancelacion: null,
+        creado_en: "2099-12-01T15:00:00.000Z",
+      };
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const cuerpo = String(entrada) === "/api/profesionales"
+          ? { profesionales: [] }
+          : { datos: [cita], pagina: 1, limite: 50, total: 1 };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
+      const { container } = render(<Appointments onReschedule={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
+      await screen.findByRole("dialog", { name: "Cancelar cita" });
+      return container;
+    },
+  },
+  {
+    nombre: "diálogo de reprogramación de cita",
+    abrir: async () => {
+      const cita = {
+        id: 23,
+        paciente_id: 42,
+        profesional_id: "8",
+        inicio: "2099-12-10T16:00:00.000Z",
+        fin: "2099-12-10T17:00:00.000Z",
+        motivo: "Consulta de bienestar",
+        estado: "activa",
+        origen: "autogestion",
+        creada_por_id: 42,
+        cancelada_por_id: null,
+        cancelada_en: null,
+        motivo_cancelacion: null,
+        creado_en: "2099-12-01T15:00:00.000Z",
+      };
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const ruta = String(entrada);
+        const cuerpo = ruta === "/api/profesionales"
+          ? { profesionales: [] }
+          : ruta.includes("/disponibilidad?")
+            ? { fecha: "2099-12-10", horarios: ["10:00", "11:00"] }
+            : { datos: [cita], pagina: 1, limite: 50, total: 1 };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
+      const { container } = render(<Appointments onReschedule={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+      await screen.findByRole("dialog", { name: "Reprogramar cita" });
+      await screen.findByRole("option", { name: "10:00" });
+      return container;
+    },
+  },
+  {
     nombre: "creación de profesional",
     abrir: () => {
       const { container } = render(<Professionals />);
@@ -117,37 +181,84 @@ const abrirModales = [
   },
   {
     nombre: "creación de evento",
-    abrir: () => {
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [] }),
+        { status: 200 },
+      )));
       const { container } = render(<Events admin />);
-      fireEvent.click(screen.getByRole("button", { name: "Crear evento" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Crear evento" }));
       return container;
     },
   },
   {
     nombre: "edición de evento",
-    abrir: () => {
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [{
+          id: "42",
+          nombre: "Taller accesible",
+          descripcion: "Descripción",
+          fecha_hora: "2099-12-20T15:00:00.000Z",
+          cupos: 20,
+          estado: "activo",
+          cupos_ocupados: 0,
+          cupos_restantes: 20,
+        }] }),
+        { status: 200 },
+      )));
       const { container } = render(<Events admin />);
-      fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+      fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+      await screen.findByRole("dialog", { name: "Editar evento" });
       return container;
     },
   },
   {
-    nombre: "lista de participantes de evento",
-    abrir: () => {
+    nombre: "confirmación de cancelación de evento",
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [{
+          id: "42",
+          nombre: "Taller accesible",
+          descripcion: null,
+          fecha_hora: "2099-12-20T15:00:00.000Z",
+          cupos: 20,
+          estado: "activo",
+          cupos_ocupados: 0,
+          cupos_restantes: 20,
+        }] }),
+        { status: 200 },
+      )));
       const { container } = render(<Events admin />);
-      fireEvent.click(screen.getAllByRole("button", { name: "Participantes" })[0]);
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar evento" }));
+      await screen.findByRole("dialog", { name: "Cancelar evento" });
       return container;
     },
   },
   {
-    nombre: "confirmación de eliminación de evento",
-    abrir: () => {
+    nombre: "consulta de personas inscritas",
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const ruta = String(entrada);
+        const cuerpo = ruta.includes("/inscripciones")
+          ? { participantes: [
+            { id: "1", nombre_completo: "Ana Persona", estado: "activa" },
+          ] }
+          : { eventos: [{
+            id: "42",
+            nombre: "Taller accesible",
+            descripcion: null,
+            fecha_hora: "2099-12-20T15:00:00.000Z",
+            cupos: 20,
+            estado: "cancelado",
+            cupos_ocupados: 0,
+            cupos_restantes: 20,
+          }] };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
       const { container } = render(<Events admin />);
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "Eliminar Pausa activa: muévete y respira",
-        }),
-      );
+      fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+      await screen.findByText("Ana Persona");
       return container;
     },
   },
@@ -180,7 +291,16 @@ describe("accesibilidad de pantallas con axe", () => {
         { status: 200 },
       )));
     }
+    if (nombre === "Gestión de eventos") {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [] }),
+        { status: 200 },
+      )));
+    }
     const { container } = render(renderizar());
+    if (nombre === "Gestión de eventos") {
+      await screen.findByRole("heading", { name: "Sin eventos" });
+    }
 
     await esperarSinViolacionesGraves(container);
   });
