@@ -126,6 +126,27 @@ Esta pantalla no solicita por separado `GET /api/eventos/:id`: no hay una vista 
 independiente en esta entrega. La vista administrativa conserva sus datos y acciones de ejemplo y el
 aviso correspondiente. La cancelación de la inscripción propia está disponible en «Mis inscripciones».
 
+## Mis inscripciones y cancelación (D7c)
+
+`frontend/src/pages/eventos/MisInscripciones.tsx` carga en paralelo
+`GET /api/inscripciones` y `GET /api/eventos`; combina las inscripciones con los datos actuales de cupos
+y presenta fechas en `America/Bogota`. Muestra carga, lista vacía o el mensaje del servidor con opción
+de reintentar. El administrador limita la consulta a sus propias inscripciones mediante `usuario_id`;
+pacientes y profesionales reciben las propias según el contrato del backend.
+
+Cada inscripción conserva su estado (`activa` o `cancelada`). «Cancelar inscripción» solo aparece en
+inscripciones activas cuyo evento no esté cancelado y envía `DELETE /api/inscripciones/:id`. Ante
+`200`, se refleja inmediatamente el estado cancelado, se oculta la acción, se actualizan los cupos y
+se presenta confirmación; después se vuelven a consultar inscripciones y eventos para sincronizar.
+Los errores `404 INSCRIPCION_NO_ENCONTRADA`, `409 INSCRIPCION_YA_CANCELADA` y
+`409 EVENTO_NO_DISPONIBLE` muestran el mensaje del servidor. Los `401` de sesión siguen el manejo
+global que vuelve a Login; para `429` se conserva el mensaje y se presenta el tiempo de espera de
+`Retry-After` cuando está disponible.
+
+La acción «Volver a Eventos» retorna al catálogo comunitario. Desde allí se puede inscribir de nuevo
+si el evento sigue disponible; al hacerlo, `Events` muestra la inscripción activa y los cupos
+actualizados. La navegación de esta aplicación usa estado en `App.tsx`, no una URL por pantalla.
+
 ## Agendar cita: catálogo, disponibilidad y confirmación (D5a/D5b)
 
 La pantalla `frontend/src/pages/citas/Schedule.tsx` consulta el catálogo y los horarios mediante el
