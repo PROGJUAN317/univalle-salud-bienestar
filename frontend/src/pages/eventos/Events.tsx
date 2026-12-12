@@ -28,6 +28,10 @@ function formatearFechaEvento(fechaHora: string): string {
   }).format(new Date(fechaHora));
 }
 
+function eventoYaOcurrio(fechaHora: string): boolean {
+  return new Date(fechaHora).getTime() <= Date.now();
+}
+
 function EventsComunidad() {
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<
@@ -35,9 +39,11 @@ function EventsComunidad() {
     | { tipo: "error"; mensaje: string }
     | { tipo: "exito"; eventos: Evento[] }
   >({ tipo: "cargando" });
+  const [inscritos, setInscritos] = useState<Set<string>>(() => new Set());
   const [inscribiendoId, setInscribiendoId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [errorInscripcion, setErrorInscripcion] = useState("");
+  const [esperaReintento, setEsperaReintento] = useState<number>();
 
   useEffect(() => {
     let vigente = true;
@@ -66,20 +72,64 @@ function EventsComunidad() {
     setInscribiendoId(evento.id);
     setMensaje("");
     setErrorInscripcion("");
+    setEsperaReintento(undefined);
 
     try {
       await api.post<InscripcionRespuesta>(
         `/eventos/${encodeURIComponent(evento.id)}/inscripciones`,
       );
+      setInscritos((actuales) => new Set(actuales).add(evento.id));
+      setEstado((actual) => actual.tipo === "exito"
+        ? {
+          ...actual,
+          eventos: actual.eventos.map((item) => item.id === evento.id
+            ? {
+              ...item,
+              cupos_ocupados: Math.min(item.cupos_ocupados + 1, item.cupos),
+              cupos_restantes: Math.max(item.cupos_restantes - 1, 0),
+            }
+            : item),
+        }
+        : actual);
       setMensaje(`Tu inscripción a “${evento.nombre}” fue confirmada.`);
-      // GET /eventos devuelve los cupos actuales; no se estima el nuevo conteo en el cliente.
-      setIntento((actual) => actual + 1);
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return;
+
+      if (error instanceof ApiError && error.status === 409) {
+        if (error.codigo === "INSCRIPCION_DUPLICADA") {
+          setInscritos((actuales) => new Set(actuales).add(evento.id));
+        } else if (error.codigo === "CUPOS_AGOTADOS") {
+          setEstado((actual) => actual.tipo === "exito"
+            ? {
+              ...actual,
+              eventos: actual.eventos.map((item) => item.id === evento.id
+                ? { ...item, cupos_ocupados: item.cupos, cupos_restantes: 0 }
+                : item),
+            }
+            : actual);
+        }
+        const mensajeConflicto = error.codigo === "CUPOS_AGOTADOS"
+          ? "Este evento ya no tiene cupos disponibles."
+          : error.codigo === "INSCRIPCION_DUPLICADA"
+            ? "Ya tienes una inscripción activa en este evento."
+            : error.codigo === "EVENTO_NO_DISPONIBLE"
+              ? evento.estado === "cancelado"
+                ? "Este evento fue cancelado."
+                : eventoYaOcurrio(evento.fecha_hora)
+                  ? "Este evento ya ocurrió."
+                  : error.message
+              : error.message;
+        setErrorInscripcion(mensajeConflicto);
+        setEsperaReintento(error.reintentarEn);
+        return;
+      }
+
       setErrorInscripcion(
         error instanceof ApiError
           ? error.message
           : "No se pudo completar la inscripción. Intenta de nuevo.",
       );
+      if (error instanceof ApiError) setEsperaReintento(error.reintentarEn);
     } finally {
       setInscribiendoId(null);
     }
@@ -94,7 +144,12 @@ function EventsComunidad() {
       />
 
       {mensaje && <p className="feedback-note" role="status">{mensaje}</p>}
-      {errorInscripcion && <p className="error-note" role="alert">{errorInscripcion}</p>}
+      {errorInscripcion && (
+        <p className="error-note" role="alert">
+          {errorInscripcion}
+          {esperaReintento !== undefined && ` Puedes intentarlo de nuevo en ${esperaReintento} segundos.`}
+        </p>
+      )}
 
       {estado.tipo === "cargando" && <EstadoCarga mensaje="Cargando eventos…" />}
 
@@ -117,6 +172,8 @@ function EventsComunidad() {
           {estado.eventos.map((evento, indice) => {
             const cancelado = evento.estado === "cancelado";
             const sinCupos = evento.cupos_restantes === 0;
+            const inscrito = inscritos.has(evento.id);
+            const pasado = eventoYaOcurrio(evento.fecha_hora);
             const ocupado = inscribiendoId !== null;
             const porcentajeOcupado = Math.min(
               (evento.cupos_ocupados / evento.cupos) * 100,
@@ -133,7 +190,16 @@ function EventsComunidad() {
                   <h2>{evento.nombre}</h2>
                   <p>{evento.descripcion ?? "Descripción no disponible."}</p>
 
-                  {cancelado && <p className="status">Evento cancelado</p>}
+                  {cancelado && <p className="status">Este evento fue cancelado.</p>}
+                  {sinCupos && !cancelado && (
+                    <p className="error-text">Este evento ya no tiene cupos disponibles.</p>
+                  )}
+                  {inscrito && (
+                    <p className="status">Ya tienes una inscripción activa en este evento.</p>
+                  )}
+                  {pasado && !cancelado && (
+                    <p className="info-note">Este evento ya ocurrió.</p>
+                  )}
 
                   <div className="capacity">
                     <span aria-hidden="true">
@@ -148,7 +214,7 @@ function EventsComunidad() {
                   <button
                     className="btn full secondary"
                     type="button"
-                    disabled={cancelado || sinCupos || ocupado}
+                    disabled={cancelado || sinCupos || pasado || inscrito || ocupado}
                     aria-busy={inscribiendoId === evento.id}
                     onClick={() => void inscribirse(evento)}
                   >
@@ -156,16 +222,14 @@ function EventsComunidad() {
                       ? "Inscribiendo…"
                       : cancelado
                         ? "Inscripción no disponible"
+                        : inscrito
+                          ? "Ya inscrito"
                         : sinCupos
                           ? "Sin cupos disponibles"
-                          : "Inscribirme"}
+                          : pasado
+                            ? "Evento finalizado"
+                            : "Inscribirme"}
                   </button>
-
-                  {sinCupos && !cancelado && (
-                    <small className="error-text">
-                      Este evento ya no tiene cupos disponibles.
-                    </small>
-                  )}
                 </div>
               </article>
             );
