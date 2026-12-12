@@ -157,6 +157,9 @@ describe("Schedule", () => {
 
     const confirmar = screen.getByRole("button", { name: /Confirmar cita/ });
     expect(confirmar.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(
+      "El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información.",
+    )).toBeTruthy();
     expect(screen.queryByText(/Esta versión solo consulta disponibilidad/)).toBeNull();
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
 

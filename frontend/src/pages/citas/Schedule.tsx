@@ -351,7 +351,7 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
               })}
             </div>
           )}
-          <Field label="Motivo de la cita (opcional)" help="Solo el profesional que te atenderá podrá ver esta información.">
+          <Field label="Motivo de la cita (opcional)" help="El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información.">
             <textarea
               maxLength={500}
               placeholder="Cuéntale brevemente cómo puede acompañarte"

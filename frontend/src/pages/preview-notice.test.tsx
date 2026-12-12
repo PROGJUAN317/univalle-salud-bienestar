@@ -34,7 +34,6 @@ const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Profesionales", () => <Professionals />],
-  ["Agendar en representación", () => <Representation onContinue={vi.fn()} />],
   ["Eventos", () => <Events />],
   ["Gestión de eventos", () => <Events admin />],
 ] as const;
@@ -67,6 +66,17 @@ describe("aviso de vista previa", () => {
       ).toBe("Vista previa con datos de ejemplo");
     },
   );
+
+  it("Agendar en representación informa que la función no está disponible", () => {
+    render(<Representation />);
+
+    expect(screen.getByText("Función no disponible")).toBeTruthy();
+    expect(screen.getByRole("heading", {
+      name: "El agendamiento en representación no está disponible",
+    })).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
+  });
 
   it("Agendar cita conectada no muestra el aviso de vista previa", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
