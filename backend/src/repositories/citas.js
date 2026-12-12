@@ -1,8 +1,10 @@
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
 
+const CODIGOS_CONFLICTO_HORARIO = ['23P01', '40P01'];
+
 function esConflictoDeHorario(error) {
-  // Dos reservas simultáneas pueden causar un deadlock (40P01) en vez de 23P01; para el usuario, el horario ya está tomado (ADR 0013).
-  return error.code === '23P01' || error.code === '40P01';
+  // En reservas simultáneas, PostgreSQL puede reportar un deadlock en vez del conflicto de exclusión.
+  return CODIGOS_CONFLICTO_HORARIO.includes(error.code);
 }
 
 async function crear(db, {
