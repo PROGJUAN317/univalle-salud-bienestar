@@ -37,4 +37,17 @@ Las reglas viven en `backend/src/services/` como funciones puras, con sus prueba
 | Válido | Ana se inscribe en otro evento distinto | Aceptada |
 | Límite | Ana cancela su inscripción y se inscribe de nuevo, con cupos disponibles | Aceptada |
 
+## Dónde se aplica cada regla
+
+| Regla | Archivo de la regla | Dónde la llama el servicio | Restricción de base de datos | Archivo de pruebas |
+|---|---|---|---|---|
+| Cruces de citas activas | `backend/src/services/rules/no-cruces-citas.js` | `backend/src/services/agendar-cita.js` (`agendarCita`) y `backend/src/services/reprogramar-cita.js` (`reprogramarCita`) | `citas_sin_cruce` | `backend/tests/unit/no-cruces-citas.test.js` |
+| Fin posterior al inicio y duración de una hora | `backend/src/services/rules/horas-validas.js` | `backend/src/services/agendar-cita.js` (`agendarCita`) y `backend/src/services/reprogramar-cita.js` (`reprogramarCita`) | `citas_fin_posterior_inicio` y `citas_duracion_una_hora` | `backend/tests/unit/horas-validas.test.js` |
+| Cupos de eventos | `backend/src/services/rules/cupos-evento.js` | `backend/src/services/inscripciones.js` (`inscribirse`) | solo servicio | `backend/tests/unit/cupos-evento.test.js` |
+| Una inscripción activa por persona y evento | `backend/src/services/rules/inscripcion-unica.js` | `backend/src/services/inscripciones.js` (`inscribirse`) | índice único parcial `inscripciones_activa_unica` | `backend/tests/unit/inscripcion-unica.test.js` |
+| Franja horaria de citas | `backend/src/services/rules/franja-horaria.js` | `backend/src/services/agendar-cita.js` (`agendarCita`) y `backend/src/services/reprogramar-cita.js` (`reprogramarCita`) | solo servicio | `backend/tests/unit/franja-horaria.test.js` |
+| No autoasignación del titular como profesional | `backend/src/services/rules/no-auto-asignacion.js` | `backend/src/services/agendar-cita.js` (`agendarCita`) | solo servicio | `backend/tests/unit/no-auto-asignacion.test.js` |
+
+Cuando una regla también tiene respaldo en la base, son dos defensas: el servicio puede dar un mensaje claro y la base de datos conserva la garantía.
+
 Las reglas devuelven `{ validar, mensaje }` cuando rechazan una operación. La regla de cupos recibe el conteo de inscripciones activas; el cálculo de ese conteo depende del repositorio de inscripciones.
