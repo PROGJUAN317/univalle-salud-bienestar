@@ -40,7 +40,7 @@ function Aplicacion() {
     if (page === "inscripciones") return <MisInscripciones onVolverEventos={() => setPage("eventos")} />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
-    if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;
+    if (page === "representacion") return <Representation />;
     if (page === "admin-eventos") return <Events admin />;
     if (role === "administrador" && page === "usuarios") return <Usuarios />;
     if (role === "administrador" && page === "bitacora") return <Bitacora />;
