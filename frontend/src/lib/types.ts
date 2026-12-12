@@ -28,7 +28,24 @@ export type DisponibilidadProfesionalRespuesta = {
   horarios: string[];
 };
 
+/** GET /api/usuarios?documento=: datos mínimos, sin rol ni estado de la cuenta. */
+export type UsuarioEncontrado = {
+  id: string;
+  nombre_completo: string;
+  tipo_documento: "CC" | "TI" | "CE" | "PA";
+  numero_documento: string;
+};
+
+export type BuscarUsuariosRespuesta = { usuarios: UsuarioEncontrado[] };
+
+export type UsuarioModificado = { id: string; nombre_completo: string; rol: Role; activo: boolean };
+
+/** Respuesta 200 de PATCH /api/usuarios/:id/rol y /estado. */
+export type UsuarioModificadoRespuesta = { usuario: UsuarioModificado };
+
 export type CrearCitaPayload = {
+  /** Solo administradores: persona a cuyo nombre queda la cita. */
+  titular_id?: string;
   profesional_id: string;
   inicio: string;
   motivo?: string;

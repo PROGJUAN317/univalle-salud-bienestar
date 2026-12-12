@@ -44,7 +44,7 @@ const pantallas = [
   },
   {
     nombre: "Agendamiento en representación",
-    renderizar: () => <Representation />,
+    renderizar: () => <Representation onVerCitas={vi.fn()} />,
   },
   {
     nombre: "Agendamiento de citas",

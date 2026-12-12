@@ -53,7 +53,7 @@ function validarTipoDocumento(valor: string): string | undefined {
   if (!TIPOS_DOCUMENTO.has(valor)) return "Elige CC, TI, CE o PA como tipo de documento.";
 }
 
-function validarNumeroDocumento(valor: string): string | undefined {
+export function validarNumeroDocumento(valor: string): string | undefined {
   if (!FORMATO_DOCUMENTO.test(valor)) {
     return "Escribe entre 4 y 20 letras o números, sin espacios ni símbolos.";
   }

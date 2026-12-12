@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import MisInscripciones from "./eventos/MisInscripciones";
-import Usuarios from "./admin/Usuarios";
 import Bitacora from "./admin/Bitacora";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { sesion } from "@/lib/api";
@@ -16,12 +15,6 @@ afterEach(() => {
 });
 
 const pantallas = [
-  {
-    nombre: "gestión de usuarios",
-    renderizar: () => <Usuarios />,
-    encabezado: "Gestión de usuarios",
-    limitacion: "La gestión de usuarios aún no está disponible",
-  },
   {
     nombre: "bitácora",
     renderizar: () => <Bitacora />,

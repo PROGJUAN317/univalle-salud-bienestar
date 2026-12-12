@@ -67,15 +67,12 @@ describe("aviso de vista previa", () => {
     },
   );
 
-  it("Agendar en representación informa que la función no está disponible", () => {
-    render(<Representation />);
+  it("Agendar por alguien conectada permite buscar y no muestra datos de ejemplo", () => {
+    render(<Representation onVerCitas={vi.fn()} />);
 
-    expect(screen.getByText("Función no disponible")).toBeTruthy();
-    expect(screen.getByRole("heading", {
-      name: "El agendamiento en representación no está disponible",
-    })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeTruthy();
+    expect(screen.queryByText("Función no disponible")).toBeNull();
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
   });
 
   it("Agendar cita conectada no muestra el aviso de vista previa", () => {

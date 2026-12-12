@@ -17,7 +17,7 @@ Se consideran estos flujos del frontend:
 - Cancelación y reprogramación desde el cronograma profesional.
 - Inscripción a eventos y consulta/cancelación desde “Mis inscripciones”.
 - Gestión de eventos para administración, incluida la confirmación rotulada “Sí, eliminar”.
-- Mensajes de limitación en Gestión de usuarios y Bitácora.
+- Búsqueda de cuentas y cambio de rol o estado en Gestión de usuarios; mensaje de limitación en Bitácora.
 
 La revisión se basa en inspección del código y pruebas automatizadas existentes. No sustituye una sesión observada con usuarios.
 
@@ -56,7 +56,7 @@ No se registra aquí una muestra real: **la selección y cantidad de participant
 | T5 | Profesional | Encuentra una cita en el cronograma y abre sus detalles. | Identifica la cita y encuentra las acciones disponibles. |
 | T6 | Profesional | Cancela una cita de prueba e indica el motivo. | Entiende que debe escribir un motivo y confirmar la cancelación; identifica el mensaje final. |
 | T7 | Administrador | En Gestión de eventos, intenta explicar qué ocurrirá al usar “Eliminar” y revisa la confirmación. | Puede describir lo que el diálogo promete y escoger conservar o confirmar. No usar datos reales. |
-| T8 | Administrador | Busca una opción para eliminar o desactivar una cuenta en Gestión de usuarios. | Reconoce que la función no está disponible en esta pantalla y que el mensaje indica desactivación, no eliminación. |
+| T8 | Administrador | Busca una cuenta de prueba por su documento en Gestión de usuarios y desactívala. | Encuentra la cuenta, guarda el cambio y entiende que desactivar conserva el historial y no elimina la cuenta. |
 
 Durante las tareas no se debe sugerir la respuesta. Si la persona se bloquea, registrar el bloqueo antes de ofrecer ayuda.
 
@@ -84,7 +84,7 @@ Por lo tanto, T7 evalúa si se entiende el diálogo de la vista previa; no debe 
 
 #### 6.5 Gestión de usuarios
 
-La pantalla informa que no hay rutas disponibles para buscar, listar o desactivar cuentas y que las cuentas deben desactivarse, no eliminarse. No contiene una lista ni un botón funcional para borrar usuarios. La tarea T8 evalúa si la limitación se entiende; no debe pedir al participante que complete una eliminación inexistente.
+La pantalla busca una cuenta por su documento exacto y permite cambiar su rol, activarla o desactivarla. No lista todas las cuentas ni permite borrarlas. La búsqueda no muestra el rol ni el estado actual; la pantalla los informa después de guardar. La tarea T8 debe hacerse con una cuenta de prueba.
 
 ### 7. Evidencia disponible
 
@@ -127,6 +127,6 @@ Al finalizar cada sesión, agregar a esta sección el número real de participan
 
 ### 9. Conclusión provisional
 
-La interfaz implementa pestañas de citas, flujos reales para cancelar citas e inscripciones y mensajes de limitación en Gestión de usuarios. La vista administrativa de eventos, en cambio, contiene una acción de eliminación demostrativa que solo cambia el estado local, por lo que no debe confundirse con una operación persistente.
+La interfaz implementa pestañas de citas, flujos reales para cancelar citas e inscripciones y búsqueda y cambio de rol o estado en Gestión de usuarios. La vista administrativa de eventos, en cambio, contiene una acción de eliminación demostrativa que solo cambia el estado local, por lo que no debe confundirse con una operación persistente.
 
 Estas observaciones provienen del código, no de participantes. La conclusión sobre facilidad de uso queda pendiente hasta completar las tareas con personas y registrar evidencia real.
