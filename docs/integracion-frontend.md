@@ -44,7 +44,7 @@ sin duplicar). Contraseña de las tres: `Demo12345`.
 | Vista | Tipo y número de documento | Entra a |
 |---|---|---|
 | Administrador | CC · 900000001 | Panel, agendar por alguien, citas, profesionales, eventos |
-| Profesional | CC · 800000001 | Cronograma, agendar cita, eventos |
+| Profesional | CC · 800000001 | Cronograma, agendar cita, mis citas, eventos |
 | Paciente | CC · 700000001 | Inicio, agendar, mis citas, eventos |
 
 Son datos ficticios: nunca correr `--seed` contra una base real ni de producción.

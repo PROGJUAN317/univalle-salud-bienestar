@@ -216,9 +216,14 @@ catálogo existente aporta el nombre y la especialidad del profesional, con el r
 `Profesional #<id>` si no está disponible. El detalle muestra carga, el mensaje del servidor y
 reintento para `400`, `403`, `404` (incluido `CITA_NO_ENCONTRADA`) y `429`; para este último respeta
 `Retry-After` si viene en la respuesta. Los `401` de sesión y el `403 CAMBIO_CONTRASENA_REQUERIDO`
-siguen bajo el manejo global del cliente. El backend no tiene rutas de cancelación ni reprogramación,
-por lo que la pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra
-«Vista previa con datos de ejemplo».
+siguen bajo el manejo global del cliente. El rol profesional también tiene «Mis citas» en su menú.
+En citas activas futuras, «Cancelar cita» abre una confirmación con fecha, horario, profesional,
+paciente y un motivo obligatorio de 1–500 caracteres después de recortar espacios. La acción envía
+`POST /api/citas/:id/cancelacion` con `{ motivo }`; ante `200`, actualiza la cita en la lista, la
+mueve a «Canceladas» y anuncia la confirmación. Los errores conservan el mensaje del servidor y el
+motivo escrito; `429` respeta `Retry-After` y `401` conserva el manejo global de sesión. La
+reprogramación desde «Mis citas» sigue pendiente. Al estar conectada a datos reales, la pantalla no
+muestra «Vista previa con datos de ejemplo».
 
 # Cronograma profesional (D6-1)
 

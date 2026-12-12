@@ -15,6 +15,7 @@ describe("navegación S5", () => {
       ["inicio", "Inicio"],
       ["cronograma", "Cronograma"],
       ["agendar", "Agendar cita"],
+      ["citas", "Mis citas"],
       ["eventos", "Eventos"],
       ["inscripciones", "Mis inscripciones"],
       ["perfil", "Perfil"],
@@ -43,6 +44,10 @@ describe("navegación S5", () => {
       expect(ids).toContain("perfil");
       expect(ids).toContain("inscripciones");
     }
+  });
+
+  it("incluye Mis citas para el rol profesional", () => {
+    expect(nav.profesional).toContainEqual({ id: "citas", label: "Mis citas", icon: "clock" });
   });
 
   it("reserva usuarios y bitácora al menú administrativo", () => {

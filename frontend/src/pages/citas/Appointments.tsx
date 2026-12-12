@@ -3,6 +3,7 @@ import { EstadoCarga, EstadoError, EstadoVacio, Icon, Modal, PageTitle } from "@
 import { ApiError, api } from "@/lib/api";
 import type {
   CitaDetalle,
+  CancelarCitaRespuesta,
   DetalleCitaRespuesta,
   ListarCitasRespuesta,
   ProfesionalConsulta,
@@ -80,6 +81,14 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
   const [citaSeleccionada, setCitaSeleccionada] = useState<string | null>(null);
   const [intentoDetalle, setIntentoDetalle] = useState(0);
   const [detalle, setDetalle] = useState<Detalle>({ tipo: "inactivo" });
+  const [cancelacion, setCancelacion] = useState<{
+    cita: CitaDetalle;
+    motivo: string;
+    enviando: boolean;
+    error?: string;
+    reintentarHasta?: number | null;
+  } | null>(null);
+  const [confirmacionCancelacion, setConfirmacionCancelacion] = useState("");
 
   useEffect(() => {
     let vigente = true;
@@ -126,6 +135,41 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
   const reintentarDetalleEn = useReintento(
     detalle.tipo === "error" ? detalle.reintentarHasta : null,
   );
+  const reintentarCancelacionEn = useReintento(cancelacion?.reintentarHasta ?? null);
+  const confirmarCancelacion = async () => {
+    if (!cancelacion) return;
+    const motivo = cancelacion.motivo.trim();
+    if (motivo.length < 1 || motivo.length > 500) return;
+    setCancelacion({ ...cancelacion, enviando: true, error: undefined });
+    try {
+      const { cita } = await api.post<CancelarCitaRespuesta>(
+        `/citas/${encodeURIComponent(cancelacion.cita.id)}/cancelacion`,
+        { motivo },
+      );
+      setLista((actual) => actual.tipo === "exito" ? {
+        ...actual,
+        respuesta: {
+          ...actual.respuesta,
+          datos: actual.respuesta.datos.map((item) => String(item.id) === String(cita.id) ? cita : item),
+        },
+      } : actual);
+      setPestana("canceladas");
+      setConfirmacionCancelacion("La cita se canceló correctamente.");
+      setCancelacion(null);
+    } catch (error: unknown) {
+      if (error instanceof ApiError && (
+        error.esCambioContrasenaRequerido
+        || (error.status === 401 && ["SESION_NO_VALIDA", "SESION_EXPIRADA"].includes(error.codigo))
+      )) return;
+      setCancelacion({
+        ...cancelacion,
+        enviando: false,
+        error: error instanceof ApiError ? error.message : "No se pudo cancelar la cita. Intenta de nuevo.",
+        reintentarHasta: error instanceof ApiError && error.reintentarEn !== undefined
+          ? Date.now() + error.reintentarEn * 1000 : null,
+      });
+    }
+  };
   if (lista.tipo === "cargando") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoCarga mensaje="Cargando tus citas…" /></>;
   if (lista.tipo === "error") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoError mensaje={lista.mensaje} onReintentar={() => setIntento((n) => n + 1)} reintentarEn={reintentarEn} /></>;
 
@@ -139,6 +183,7 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
   return (
     <>
       <PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." />
+      {confirmacionCancelacion && <p className="info-note" role="status">{confirmacionCancelacion}</p>}
       {respuesta.total === 0 ? (
         <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."><Icon name="calendar" size={28} /></EstadoVacio>
       ) : (
@@ -177,7 +222,17 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
                     >
                       Ver detalles
                     </button>
-                    {cita.estado === "activa" && <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>}
+                    {cita.estado === "activa" && <>
+                      <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>
+                      {Date.parse(cita.inicio) > ahora && <button
+                        type="button"
+                        className="btn text-danger"
+                        onClick={() => {
+                          setConfirmacionCancelacion("");
+                          setCancelacion({ cita, motivo: "", enviando: false });
+                        }}
+                      >Cancelar cita</button>}
+                    </>}
                   </div>
                 </article>
               );
@@ -236,6 +291,50 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
                   )}
                 </dl>
               )}
+            </Modal>
+          )}
+          {cancelacion && (
+            <Modal
+              title="Cancelar cita"
+              onClose={() => {
+                if (!cancelacion.enviando) setCancelacion(null);
+              }}
+            >
+              <p>Confirma la cita que deseas cancelar:</p>
+              <dl className="modal-summary">
+                <div><dt>Profesional</dt><dd>{nombreProfesional(cancelacion.cita, profesionales)}</dd></div>
+                <div><dt>Paciente</dt><dd>Paciente #{cancelacion.cita.paciente_id}</dd></div>
+                <div><dt>Fecha y hora (Bogotá)</dt><dd>
+                  {formatear(cancelacion.cita.inicio, { dateStyle: "long" })} · {hora(cancelacion.cita)}
+                </dd></div>
+              </dl>
+              <label htmlFor="motivo-cancelacion">Motivo de cancelación</label>
+              <textarea
+                id="motivo-cancelacion"
+                required
+                aria-describedby="ayuda-motivo-cancelacion"
+                value={cancelacion.motivo}
+                onChange={(event) => setCancelacion({ ...cancelacion, motivo: event.target.value })}
+              />
+              <p id="ayuda-motivo-cancelacion">
+                Escribe entre 1 y 500 caracteres después de quitar espacios. {cancelacion.motivo.trim().length}/500.
+              </p>
+              {cancelacion.error && <div role="alert" className="error-state">
+                <p>{cancelacion.error}</p>
+                {reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0
+                  && <p role="status">Podrás reintentar en {reintentarCancelacionEn} s.</p>}
+              </div>}
+              <div className="form-actions">
+                <button type="button" className="btn secondary" disabled={cancelacion.enviando}
+                  onClick={() => setCancelacion(null)}>Volver</button>
+                <button type="button" className="btn primary"
+                  disabled={cancelacion.enviando || cancelacion.motivo.trim().length < 1
+                    || cancelacion.motivo.trim().length > 500
+                    || (reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0)}
+                  onClick={() => { void confirmarCancelacion(); }}>
+                  {cancelacion.enviando ? "Cancelando…" : "Confirmar cancelación"}
+                </button>
+              </div>
             </Modal>
           )}
         </>
