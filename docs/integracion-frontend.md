@@ -140,8 +140,9 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
   También permite editar, cancelar y consultar inscritos mediante las rutas administrativas. El servidor
   es la autoridad para las reglas de cupos e inscripción única.
 - `AdminPanel`: las cifras (248 usuarios, 36 citas, 67 %…) son inventadas.
-- `Professionals`: la tabla y la creación son de ejemplo; al crear un profesional se muestra una
-  contraseña temporal una sola vez.
+- `Professionals`: conectada. Lista los profesionales activos con `GET /api/profesionales` y crea
+  cuentas con `POST /api/profesionales`. La contraseña temporal de la respuesta `201` se muestra una
+  sola vez, vive solo en el estado del diálogo y se descarta al cerrarlo.
 
 **Cambio de contraseña obligatorio.** El perfil ya trae `debe_cambiar_contrasena`
 (`useUsuario().debe_cambiar_contrasena`). Falta la pantalla que obligue a cambiarla antes de usar la
@@ -162,8 +163,7 @@ y muestran el mensaje del servidor. Cancelar usa `DELETE /api/eventos/:id`; la r
 en estado `cancelado` sin borrar el registro ni sus inscripciones. «Ver inscritos» consulta
 `GET /api/eventos/:id/inscripciones`, que incluye inscripciones activas y canceladas. Ambas acciones
 muestran errores del servidor; `429` presenta `Retry-After` y `401` mantiene la gestión global de sesión.
-También siguen pendientes de integración la gestión administrativa de profesionales, el resumen del
-panel y el cambio obligatorio de contraseña.
+También sigue pendiente de integración el resumen del panel.
 
 **Mis inscripciones (D7c):** `GET /api/inscripciones` y `GET /api/eventos` cargan las inscripciones
 propias y sus cupos. La pantalla muestra estados activos/cancelados, fechas en `America/Bogota`,

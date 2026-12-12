@@ -172,10 +172,26 @@ const abrirModales = [
   },
   {
     nombre: "confirmación de profesional creado",
-    abrir: () => {
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn(async (_entrada: RequestInfo | URL, opciones?: RequestInit) =>
+        opciones?.method === "POST"
+          ? new Response(JSON.stringify({
+            profesional: { id: "8", usuario_id: "42", nombre_completo: "Ana Prueba", especialidad: "psicologia" },
+            contrasena_temporal: "Abcdef234567",
+          }), { status: 201 })
+          : new Response(JSON.stringify({ profesionales: [] }), { status: 200 })));
       const { container } = render(<Professionals />);
       fireEvent.click(screen.getByRole("button", { name: "Crear profesional" }));
+      for (const [etiqueta, valor] of [
+        [/^Nombre completo/, "Ana Prueba"],
+        [/^Número de documento/, "900123"],
+        [/^Correo institucional/, "ana@correounivalle.edu.co"],
+        [/^Fecha de nacimiento/, "1990-05-10"],
+      ] as const) {
+        fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
+      }
       fireEvent.click(screen.getByRole("button", { name: "Guardar profesional" }));
+      await screen.findByRole("dialog", { name: "Profesional creado" });
       return container;
     },
   },

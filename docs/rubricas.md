@@ -42,7 +42,7 @@ sesiones con usuarios) deben confirmarse en GitHub antes de la sustentación.
 | Guía de estilo (logo, tipografía, paleta) | `docs/guia-de-estilo.md` y página Avances | ✅ |
 | Seguridad básica (datos, autenticación, cifrado) | `backend/` | 🟡 |
 | Optimización de carga | `frontend/` | ⬜ |
-| Panel de administración y gestión de usuarios | `frontend/src/pages/admin/` + `backend/`; gestión de eventos en el frontend; alta de profesionales solo en la API (`POST /api/profesionales`); usuarios y bitácora con funciones limitadas | 🟡 |
+| Panel de administración y gestión de usuarios | `frontend/src/pages/admin/` + `backend/`; gestión de eventos y alta de profesionales en el frontend; usuarios y bitácora con funciones limitadas | 🟡 |
 | Multiplataforma e idioma de la interfaz (es/en) | `frontend/` | ⬜ |
 | SEO básico | `frontend/` | ⬜ |
 | Metodología ágil documentada | `docs/metodologia-agil.md`; falta enlazar GitHub Projects y confirmar cadencia y retrospectivas | 🟡 |
