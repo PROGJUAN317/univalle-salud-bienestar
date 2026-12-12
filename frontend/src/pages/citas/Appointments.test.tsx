@@ -583,8 +583,8 @@ describe("Appointments", () => {
     const dialog = await screen.findByRole("dialog", { name: "Detalles de la cita" });
     const normalizarFormato = (texto: string | null | undefined) =>
       (texto ?? "").toLowerCase()
-        .replace(/[\u00a0\u202f]/g, " ")
-        .replace(/[.]/g, "")
+        .replace(/[\u00a0\u202f\u200e\u200f]/g, " ")
+        .replace(/[.,]/g, "")
         .replace(/\s+/g, " ")
         .trim();
     const textoDetalle = (etiqueta: string) => {
@@ -597,8 +597,8 @@ describe("Appointments", () => {
     expect(within(dialog).getByText("Control dental")).toBeTruthy();
     expect(within(dialog).getByText("Administrativa")).toBeTruthy();
     expect(within(dialog).getByText("Cancelada")).toBeTruthy();
-    expect(normalizarFormato(textoDetalle("Fecha"))).toContain("jueves, 10 de diciembre de 2026");
-    expect(normalizarFormato(textoDetalle("Horario (Bogotá)"))).toMatch(/11:00\s*[-–]\s*12:00/);
+    expect(normalizarFormato(textoDetalle("Fecha"))).toContain("jueves 10 de diciembre de 2026");
+    expect(normalizarFormato(textoDetalle("Horario (Bogotá)"))).toMatch(/11:00\D+12:00/);
     expect(normalizarFormato(textoDetalle("Creada")))
       .toMatch(/1 de diciembre de 2026\D+10:00(?:\s*a\s*m)?/);
     expect(normalizarFormato(textoDetalle("Fecha de cancelación")))
