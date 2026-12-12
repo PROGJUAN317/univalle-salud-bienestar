@@ -68,7 +68,6 @@ Durante las tareas no se debe sugerir la respuesta. Si la persona se bloquea, re
 “Mis citas” ofrece las pestañas **Próximas**, **Historial** y **Canceladas**, con un conteo por pestaña. El contenido se filtra según el estado y la fecha de la cita. Si no existen citas, se muestra un estado vacío general; si hay citas, pero ninguna corresponde a la pestaña seleccionada, aparece un mensaje de pestaña vacía.
 
 Las pruebas automatizadas cubren el filtrado, la diferencia entre lista vacía y pestaña vacía, y la interacción de clic en las pestañas. No prueban si las etiquetas y conteos son comprensibles para participantes ni sustituyen probar el uso real con teclado o ratón.
-
 #### 6.2 Cancelar una cita no es eliminarla
 
 En el cronograma profesional, la acción es **Cancelar cita**. Se pide un motivo de 1 a 500 caracteres y una confirmación. Si tiene éxito, la interfaz muestra el resultado y recarga el cronograma. La prueba automatizada existente verifica el envío y la actualización de la cita; aún se requiere evaluar con personas si el motivo y la confirmación son claros.
@@ -87,7 +86,9 @@ Por lo tanto, T7 evalúa si se entiende el diálogo de la vista previa; no debe 
 
 La pantalla informa que no hay rutas disponibles para buscar, listar o desactivar cuentas y que las cuentas deben desactivarse, no eliminarse. No contiene una lista ni un botón funcional para borrar usuarios. La tarea T8 evalúa si la limitación se entiende; no debe pedir al participante que complete una eliminación inexistente.
 
-### 7. Evidencia automatizada disponible
+### 7. Evidencia disponible
+
+#### 7.1 Pruebas automatizadas
 
 Las pruebas existentes verifican partes de estos flujos, pero no constituyen una prueba de usabilidad:
 
@@ -97,6 +98,26 @@ Las pruebas existentes verifican partes de estos flujos, pero no constituyen una
 - `frontend/src/pages/eventos/Events.test.tsx`: pruebas de la vista de eventos de comunidad.
 
 No se ejecutaron esas pruebas al preparar este informe. Sus resultados de ejecución no se afirman aquí.
+
+#### 7.2 Capturas de interfaz de referencia
+
+Las siguientes capturas ilustran pantallas relacionadas con las tareas. Son evidencia visual de la interfaz, no registros de sesiones ni prueba de que una persona haya completado una tarea.
+
+##### Inicio y navegación
+
+![Pantalla de inicio en vista móvil](imagenes/390-inicio.png)
+
+##### Mis citas
+
+![Pantalla de Mis citas en vista móvil](imagenes/390-mis-citas.png)
+
+##### Eventos
+
+![Pantalla de eventos en vista móvil](imagenes/390-eventos.png)
+
+##### Mis inscripciones
+
+![Pantalla de Mis inscripciones en vista móvil](imagenes/390-inscripciones.png)
 
 ### 8. Resultados de sesiones
 
