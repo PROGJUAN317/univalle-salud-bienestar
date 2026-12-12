@@ -112,10 +112,19 @@ La fecha se presenta con la zona `America/Bogota`; si la descripción es `null`,
 «Descripción no disponible». También se muestran los cupos ocupados y restantes y el estado
 cancelado mediante texto.
 
-La pantalla consulta la lista y no solicita por separado `GET /api/eventos/:id`: no hay una vista de
-detalle independiente en esta entrega. Las inscripciones tampoco están conectadas; el botón queda
-deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
-ejemplo y el aviso correspondiente.
+El botón «Inscribirme» envía `POST /api/eventos/:id/inscripciones`. En `201`, la tarjeta marca la
+inscripción como activa, actualiza localmente los cupos ocupados y restantes y presenta confirmación,
+sin volver a consultar el catálogo. Las respuestas `409 CUPOS_AGOTADOS`,
+`409 INSCRIPCION_DUPLICADA` y `409 EVENTO_NO_DISPONIBLE` se muestran con los mensajes contractuales
+de cupos agotados, inscripción activa, evento ocurrido o evento cancelado, según el código y estado
+del evento. Los eventos sin cupos, ya inscritos, pasados o cancelados presentan su mensaje literal y
+no permiten otro intento desde la tarjeta. Los `401` de sesión mantienen el manejo global que vuelve
+a Login; los demás errores conservan el mensaje del servidor y, para `429`, se muestra el tiempo
+indicado por `Retry-After` si viene en la respuesta.
+
+Esta pantalla no solicita por separado `GET /api/eventos/:id`: no hay una vista de detalle
+independiente en esta entrega. La vista administrativa conserva sus datos y acciones de ejemplo y el
+aviso correspondiente. La cancelación de la inscripción propia está disponible en «Mis inscripciones».
 
 ## Agendar cita: catálogo, disponibilidad y confirmación (D5a/D5b)
 
