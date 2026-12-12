@@ -222,8 +222,16 @@ paciente y un motivo obligatorio de 1–500 caracteres después de recortar espa
 `POST /api/citas/:id/cancelacion` con `{ motivo }`; ante `200`, actualiza la cita en la lista, la
 mueve a «Canceladas» y anuncia la confirmación. Los errores conservan el mensaje del servidor y el
 motivo escrito; `429` respeta `Retry-After` y `401` conserva el manejo global de sesión. La
-reprogramación desde «Mis citas» sigue pendiente. Al estar conectada a datos reales, la pantalla no
-muestra «Vista previa con datos de ejemplo».
+reprogramación está disponible para citas activas futuras. El formulario consulta
+`GET /api/profesionales/:id/disponibilidad?fecha=AAAA-MM-DD`, muestra los horarios disponibles y
+advierte si no hay franjas libres; las fechas se interpretan en `America/Bogota`. El motivo admite
+hasta 500 caracteres y es obligatorio para el rol profesional, opcional para paciente y administrador.
+La acción envía `PATCH /api/citas/:id/reprogramar` con `{ inicio, motivo? }`; `inicio` incluye el offset
+`-05:00` y el motivo se recorta antes de enviarlo. Ante `200 { cita }`, actualiza la cita en la lista y
+muestra confirmación. Los errores `400`, `403`, `404`, `409` y `503` conservan el mensaje del servidor
+y los datos del formulario; `429` muestra `Retry-After`. Los `401` y el
+`403 CAMBIO_CONTRASENA_REQUERIDO` mantienen el manejo global de sesión. Al estar conectada a datos
+reales, la pantalla no muestra «Vista previa con datos de ejemplo».
 
 # Cronograma profesional (D6-1)
 

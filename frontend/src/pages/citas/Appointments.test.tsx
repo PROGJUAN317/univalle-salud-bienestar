@@ -62,9 +62,13 @@ function configurarBackend({
   errorProfesionales,
   errorDetalle,
   errorCancelacion,
+  errorReprogramacion,
+  errorDisponibilidad,
   onLista,
   onDetalle,
   citaCancelada,
+  citaReprogramada,
+  horariosDisponibles = ["10:00", "11:00"],
   detalle,
 }: {
   citas?: CitaDetalle[];
@@ -73,9 +77,13 @@ function configurarBackend({
   errorProfesionales?: { status: number; codigo: string; mensaje: string };
   errorDetalle?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   errorCancelacion?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
+  errorReprogramacion?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
+  errorDisponibilidad?: { status: number; codigo: string; mensaje: string; retryAfter?: string };
   onLista?: (pagina: number, limite: number) => ListarCitasRespuesta;
   onDetalle?: (id: string) => Response | Promise<Response>;
   citaCancelada?: CitaDetalle;
+  citaReprogramada?: CitaDetalle;
+  horariosDisponibles?: string[];
   detalle?: CitaDetalle;
 } = {}) {
   fetchSimulado.mockImplementation(async (entrada, opciones) => {
@@ -91,12 +99,27 @@ function configurarBackend({
       }
       return respuestaJson(onLista?.(pagina, limite) ?? respuestaLista(citas, pagina, limite));
     }
+    if (ruta.startsWith("/api/profesionales/") && ruta.includes("/disponibilidad?")) {
+      if (errorDisponibilidad) {
+        return respuestaJson({ error: errorDisponibilidad }, errorDisponibilidad.status,
+          errorDisponibilidad.retryAfter ? { "Retry-After": errorDisponibilidad.retryAfter } : undefined);
+      }
+      const fecha = new URLSearchParams(ruta.split("?")[1]).get("fecha");
+      return respuestaJson({ fecha, horarios: horariosDisponibles });
+    }
     if (ruta.endsWith("/cancelacion") && opciones?.method === "POST") {
       if (errorCancelacion) {
         return respuestaJson({ error: errorCancelacion }, errorCancelacion.status,
           errorCancelacion.retryAfter ? { "Retry-After": errorCancelacion.retryAfter } : undefined);
       }
       return respuestaJson({ cita: citaCancelada ?? citas[0] }, 200);
+    }
+    if (ruta.endsWith("/reprogramar") && opciones?.method === "PATCH") {
+      if (errorReprogramacion) {
+        return respuestaJson({ error: errorReprogramacion }, errorReprogramacion.status,
+          errorReprogramacion.retryAfter ? { "Retry-After": errorReprogramacion.retryAfter } : undefined);
+      }
+      return respuestaJson({ cita: citaReprogramada ?? citas[0] }, 200);
     }
     if (ruta === "/api/profesionales") {
       if (errorProfesionales) {
@@ -120,9 +143,9 @@ function configurarBackend({
   });
 }
 
-function AgendaConSesion() {
+function AgendaConSesion({ role = "paciente" }: { role?: "paciente" | "profesional" | "administrador" }) {
   const { sesionTerminada } = useAuth();
-  return sesionTerminada ? <Login onRegister={vi.fn()} /> : <Appointments onReschedule={vi.fn()} />;
+  return sesionTerminada ? <Login onRegister={vi.fn()} /> : <Appointments role={role} onReschedule={vi.fn()} />;
 }
 
 beforeEach(() => {
@@ -362,6 +385,178 @@ describe("Appointments", () => {
     const { container } = render(<Appointments onReschedule={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Cancelar cita" }));
     await screen.findByRole("dialog", { name: "Cancelar cita" });
+    const resultado = await axe(container);
+
+    expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+
+  it("consulta disponibilidad para la fecha elegida y explica el horario vigente reservado", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 460, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    expect(await within(dialog).findByText("El horario vigente ya está reservado para esta cita.")).toBeTruthy();
+    expect(fetchSimulado.mock.calls.some(([ruta]) => (
+      String(ruta) === "/api/profesionales/12/disponibilidad?fecha=2026-12-11"
+    ))).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), {
+      target: { value: "2026-12-12" },
+    });
+    expect(await within(dialog).findByRole("option", { name: "10:00" })).toBeTruthy();
+    expect(fetchSimulado.mock.calls.some(([ruta]) => (
+      String(ruta) === "/api/profesionales/12/disponibilidad?fecha=2026-12-12"
+    ))).toBe(true);
+  });
+
+  it("muestra el estado vacío cuando no hay horarios disponibles", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 461, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      horariosDisponibles: [],
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+
+    expect(await screen.findByText("No hay franjas disponibles para esta fecha.")).toBeTruthy();
+    expect(screen.queryByLabelText("Nuevo horario")).toBeNull();
+  });
+
+  it("envía PATCH con fecha y zona Bogotá, permite motivo vacío al paciente y actualiza la lista", async () => {
+    const citaInicial = crearCita({ id: 462, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" });
+    const citaNueva = { ...citaInicial, inicio: "2026-12-12T15:00:00.000Z", fin: "2026-12-12T16:00:00.000Z" };
+    configurarBackend({ citas: [citaInicial], citaReprogramada: citaNueva });
+    render(<Appointments role="paciente" onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), {
+      target: { value: "2026-12-12" },
+    });
+    await within(dialog).findByRole("option", { name: "10:00" });
+    fireEvent.change(within(dialog).getByLabelText("Nuevo horario"), { target: { value: "10:00" } });
+    expect(within(dialog).getByRole("button", { name: "Confirmar reprogramación" }).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar reprogramación" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain("La cita se reprogramó correctamente.");
+    expect(document.querySelector(".appointment-card")?.textContent).toContain("10:00 – 11:00");
+    expect(document.querySelector(".appointment-card")?.textContent).not.toContain("11:00 – 12:00");
+    const solicitud = fetchSimulado.mock.calls.find(([ruta, opciones]) =>
+      String(ruta) === "/api/citas/462/reprogramar" && opciones?.method === "PATCH");
+    expect(solicitud).toBeTruthy();
+    expect(JSON.parse(String(solicitud?.[1]?.body))).toEqual({
+      inicio: "2026-12-12T10:00:00-05:00",
+    });
+  });
+
+  it("exige motivo al profesional y lo recorta antes de enviar", async () => {
+    const cita = crearCita({ id: 463, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" });
+    configurarBackend({ citas: [cita], citaReprogramada: cita });
+    render(<Appointments role="profesional" onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), {
+      target: { value: "2026-12-12" },
+    });
+    await within(dialog).findByRole("option", { name: "10:00" });
+    fireEvent.change(within(dialog).getByLabelText("Nuevo horario"), { target: { value: "10:00" } });
+    const confirmar = within(dialog).getByRole("button", { name: "Confirmar reprogramación" });
+    expect(confirmar.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText("Motivo (obligatorio)"), {
+      target: { value: "  Control de seguimiento  " },
+    });
+    expect(confirmar.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(confirmar);
+
+    await screen.findByText("La cita se reprogramó correctamente.");
+    const solicitud = fetchSimulado.mock.calls.find(([ruta, opciones]) =>
+      String(ruta) === "/api/citas/463/reprogramar" && opciones?.method === "PATCH");
+    expect(JSON.parse(String(solicitud?.[1]?.body))).toEqual({
+      inicio: "2026-12-12T10:00:00-05:00",
+      motivo: "Control de seguimiento",
+    });
+  });
+
+  it.each([
+    { status: 400, codigo: "DATOS_INVALIDOS", mensaje: "Datos de reprogramación inválidos." },
+    { status: 400, codigo: "FRANJA_INVALIDA", mensaje: "La franja no es válida." },
+    { status: 400, codigo: "FECHA_EN_EL_PASADO", mensaje: "La fecha ya pasó." },
+    { status: 400, codigo: "MOTIVO_OBLIGATORIO", mensaje: "Escribe un motivo." },
+    { status: 403, codigo: "SIN_PERMISO", mensaje: "No tienes permiso para reprogramar." },
+    { status: 404, codigo: "CITA_NO_ENCONTRADA", mensaje: "La cita no existe." },
+    { status: 404, codigo: "PROFESIONAL_NO_ENCONTRADO", mensaje: "El profesional no está activo." },
+    { status: 409, codigo: "CONFLICTO_HORARIO", mensaje: "El horario se cruza." },
+    { status: 409, codigo: "CITA_CANCELADA", mensaje: "La cita está cancelada." },
+    { status: 409, codigo: "CITA_YA_OCURRIO", mensaje: "La cita ya comenzó." },
+    { status: 503, codigo: "BASE_DATOS_NO_DISPONIBLE", mensaje: "Servicio no disponible." },
+    { status: 429, codigo: "LIMITE_DE_SOLICITUDES", mensaje: "Demasiadas solicitudes.", retryAfter: "30" },
+  ])("muestra error de reprogramación HTTP $status ($codigo) y conserva el formulario", async (error) => {
+    configurarBackend({
+      citas: [crearCita({ id: 464, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      errorReprogramacion: error,
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), {
+      target: { value: "2026-12-12" },
+    });
+    await within(dialog).findByRole("option", { name: "10:00" });
+    fireEvent.change(within(dialog).getByLabelText("Nuevo horario"), { target: { value: "10:00" } });
+    fireEvent.change(within(dialog).getByLabelText("Motivo (opcional)"), {
+      target: { value: "Conservar este motivo" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar reprogramación" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(error.mensaje);
+    expect((within(dialog).getByLabelText("Nueva fecha") as HTMLInputElement).value).toBe("2026-12-12");
+    expect((within(dialog).getByLabelText("Nuevo horario") as HTMLSelectElement).value).toBe("10:00");
+    expect((within(dialog).getByLabelText("Motivo (opcional)") as HTMLTextAreaElement).value).toBe("Conservar este motivo");
+    if (error.retryAfter) expect(within(dialog).getByText("Podrás reintentar en 30 s.")).toBeTruthy();
+  });
+
+  it("ante 401 al reprogramar vuelve a Login con el manejo global de sesión", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 465, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      errorReprogramacion: {
+        status: 401,
+        codigo: "SESION_EXPIRADA",
+        mensaje: "Sesión no válida. Inicia sesión de nuevo.",
+      },
+    });
+    render(<AuthProvider><AgendaConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), { target: { value: "2026-12-12" } });
+    await within(dialog).findByRole("option", { name: "10:00" });
+    fireEvent.change(within(dialog).getByLabelText("Nuevo horario"), { target: { value: "10:00" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar reprogramación" }));
+
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+    expect(screen.getByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
+  });
+
+  it("muestra error del endpoint de disponibilidad y permite reintentar", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 466, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+      errorDisponibilidad: {
+        status: 503, codigo: "BASE_DATOS_NO_DISPONIBLE", mensaje: "No hay conexión.",
+      },
+    });
+    render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("No hay conexión.");
+    expect(screen.getByRole("button", { name: "Reintentar horarios" })).toBeTruthy();
+  });
+
+  it("no presenta violaciones graves o críticas de axe con el diálogo de reprogramación abierto", async () => {
+    configurarBackend({
+      citas: [crearCita({ id: 467, inicio: "2026-12-11T16:00:00.000Z", estado: "activa" })],
+    });
+    const { container } = render(<Appointments onReschedule={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reprogramar" }));
+    await screen.findByRole("dialog", { name: "Reprogramar cita" });
+    await screen.findByRole("option", { name: "10:00" });
     const resultado = await axe(container);
 
     expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);

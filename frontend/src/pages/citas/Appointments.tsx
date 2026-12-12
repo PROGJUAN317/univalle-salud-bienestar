@@ -5,9 +5,12 @@ import type {
   CitaDetalle,
   CancelarCitaRespuesta,
   DetalleCitaRespuesta,
+  DisponibilidadProfesionalRespuesta,
   ListarCitasRespuesta,
   ProfesionalConsulta,
   ProfesionalesRespuesta,
+  ReprogramarCitaRespuesta,
+  Role,
 } from "@/lib/types";
 
 type Pestana = "proximas" | "historial" | "canceladas";
@@ -54,6 +57,20 @@ function formatear(instante: string, opciones: Intl.DateTimeFormatOptions): stri
   return new Intl.DateTimeFormat("es-CO", { ...opciones, timeZone: ZONA }).format(new Date(instante));
 }
 
+function fechaBogota(instante: string): string {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(instante));
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? "";
+  return `${valor("year")}-${valor("month")}-${valor("day")}`;
+}
+
+function formatearHora(fecha: string, horaSeleccionada: string): string {
+  return new Intl.DateTimeFormat("es-CO", {
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA,
+  }).format(new Date(`${fecha}T${horaSeleccionada}:00-05:00`));
+}
+
 function hora(cita: CitaDetalle): string {
   const formato = new Intl.DateTimeFormat("es-CO", {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA,
@@ -73,7 +90,7 @@ function pertenece(cita: CitaDetalle, pestana: Pestana, ahora: number): boolean 
   return pestana === "historial" ? pasada : !pasada;
 }
 
-function Appointments({ onReschedule }: { onReschedule: () => void }) {
+function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () => void; role?: Role }) {
   const [pestana, setPestana] = useState<Pestana>("proximas");
   const [pagina, setPagina] = useState(1);
   const [intento, setIntento] = useState(0);
@@ -89,6 +106,13 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
     reintentarHasta?: number | null;
   } | null>(null);
   const [confirmacionCancelacion, setConfirmacionCancelacion] = useState("");
+  const [reprogramacion, setReprogramacion] = useState<{
+    cita: CitaDetalle; fecha: string; horario: string; motivo: string;
+    horarios: string[]; cargando: boolean; enviando: boolean;
+    error?: string; reintentarHasta: number | null;
+  } | null>(null);
+  const [intentoDisponibilidad, setIntentoDisponibilidad] = useState(0);
+  const [confirmacionReprogramacion, setConfirmacionReprogramacion] = useState("");
 
   useEffect(() => {
     let vigente = true;
@@ -131,11 +155,37 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
     return () => { vigente = false; };
   }, [citaSeleccionada, intentoDetalle]);
 
+  useEffect(() => {
+    if (!reprogramacion) return;
+    let vigente = true;
+    setReprogramacion((actual) => actual ? {
+      ...actual, cargando: true, horarios: [], horario: "", error: undefined,
+    } : actual);
+    api.get<DisponibilidadProfesionalRespuesta>(
+      `/profesionales/${encodeURIComponent(String(reprogramacion.cita.profesional_id))}/disponibilidad?fecha=${encodeURIComponent(reprogramacion.fecha)}`,
+    ).then(({ horarios }) => {
+      if (vigente) setReprogramacion((actual) => actual ? {
+        ...actual, cargando: false, horarios,
+      } : actual);
+    }).catch((error: unknown) => {
+      if (!vigente) return;
+      setReprogramacion((actual) => actual ? {
+        ...actual,
+        cargando: false,
+        error: error instanceof ApiError ? error.message : "No se pudo consultar la disponibilidad.",
+        reintentarHasta: error instanceof ApiError && error.reintentarEn !== undefined
+          ? Date.now() + error.reintentarEn * 1000 : null,
+      } : actual);
+    });
+    return () => { vigente = false; };
+  }, [reprogramacion?.cita.profesional_id, reprogramacion?.fecha, intentoDisponibilidad]);
+
   const reintentarEn = useReintento(lista.tipo === "error" ? lista.reintentarHasta : null);
   const reintentarDetalleEn = useReintento(
     detalle.tipo === "error" ? detalle.reintentarHasta : null,
   );
   const reintentarCancelacionEn = useReintento(cancelacion?.reintentarHasta ?? null);
+  const reintentarReprogramacionEn = useReintento(reprogramacion?.reintentarHasta ?? null);
   const confirmarCancelacion = async () => {
     if (!cancelacion) return;
     const motivo = cancelacion.motivo.trim();
@@ -170,6 +220,41 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
       });
     }
   };
+  const confirmarReprogramacion = async () => {
+    if (!reprogramacion?.horario || reprogramacion.cargando) return;
+    const motivo = reprogramacion.motivo.trim();
+    if (role === "profesional" && !motivo) return;
+    const inicio = `${reprogramacion.fecha}T${reprogramacion.horario}:00-05:00`;
+    setReprogramacion({ ...reprogramacion, enviando: true, error: undefined });
+    try {
+      const { cita } = await api.patch<ReprogramarCitaRespuesta>(
+        `/citas/${encodeURIComponent(String(reprogramacion.cita.id))}/reprogramar`,
+        { inicio, ...(motivo ? { motivo } : {}) },
+      );
+      setLista((actual) => actual.tipo === "exito" ? {
+        ...actual,
+        respuesta: {
+          ...actual.respuesta,
+          datos: actual.respuesta.datos.map((item) =>
+            String(item.id) === String(cita.id) ? { ...item, ...cita } : item),
+        },
+      } : actual);
+      setConfirmacionReprogramacion("La cita se reprogramó correctamente.");
+      setReprogramacion(null);
+    } catch (error: unknown) {
+      if (error instanceof ApiError && (
+        error.esCambioContrasenaRequerido
+        || (error.status === 401 && ["SESION_NO_VALIDA", "SESION_EXPIRADA"].includes(error.codigo))
+      )) return;
+      setReprogramacion({
+        ...reprogramacion,
+        enviando: false,
+        error: error instanceof ApiError ? error.message : "No se pudo reprogramar la cita.",
+        reintentarHasta: error instanceof ApiError && error.reintentarEn !== undefined
+          ? Date.now() + error.reintentarEn * 1000 : null,
+      });
+    }
+  };
   if (lista.tipo === "cargando") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoCarga mensaje="Cargando tus citas…" /></>;
   if (lista.tipo === "error") return <><PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." /><EstadoError mensaje={lista.mensaje} onReintentar={() => setIntento((n) => n + 1)} reintentarEn={reintentarEn} /></>;
 
@@ -184,6 +269,7 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
     <>
       <PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." />
       {confirmacionCancelacion && <p className="info-note" role="status">{confirmacionCancelacion}</p>}
+      {confirmacionReprogramacion && <p className="info-note" role="status">{confirmacionReprogramacion}</p>}
       {respuesta.total === 0 ? (
         <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."><Icon name="calendar" size={28} /></EstadoVacio>
       ) : (
@@ -224,14 +310,23 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
                     </button>
                     {cita.estado === "activa" && <>
                       <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>
-                      {Date.parse(cita.inicio) > ahora && <button
+                      {Date.parse(cita.inicio) > ahora && <>
+                        <button type="button" className="btn secondary" onClick={() => {
+                          setConfirmacionReprogramacion("");
+                          setReprogramacion({
+                            cita, fecha: fechaBogota(cita.inicio), horario: "", motivo: "",
+                            horarios: [], cargando: false, enviando: false, reintentarHasta: null,
+                          });
+                        }}>Reprogramar</button>
+                        <button
                         type="button"
                         className="btn text-danger"
                         onClick={() => {
                           setConfirmacionCancelacion("");
                           setCancelacion({ cita, motivo: "", enviando: false });
                         }}
-                      >Cancelar cita</button>}
+                        >Cancelar cita</button>
+                      </>}
                     </>}
                   </div>
                 </article>
@@ -333,6 +428,71 @@ function Appointments({ onReschedule }: { onReschedule: () => void }) {
                     || (reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0)}
                   onClick={() => { void confirmarCancelacion(); }}>
                   {cancelacion.enviando ? "Cancelando…" : "Confirmar cancelación"}
+                </button>
+              </div>
+            </Modal>
+          )}
+          {reprogramacion && (
+            <Modal title="Reprogramar cita" onClose={() => {
+              if (!reprogramacion.enviando) setReprogramacion(null);
+            }}>
+              <p>Profesional: <strong>{nombreProfesional(reprogramacion.cita, profesionales)}</strong>
+                {profesionales.has(String(reprogramacion.cita.profesional_id)) && (
+                  <> · {profesionales.get(String(reprogramacion.cita.profesional_id))?.especialidad === "psicologia"
+                    ? "Psicología" : "Odontología"}</>
+                )}
+              </p>
+              <p>Cita actual: {formatear(reprogramacion.cita.inicio, { dateStyle: "long" })} · {hora(reprogramacion.cita)}</p>
+              <label htmlFor="nueva-fecha-cita">Nueva fecha</label>
+              <input id="nueva-fecha-cita" type="date" min={fechaBogota(new Date().toISOString())}
+                value={reprogramacion.fecha}
+                onChange={(event) => setReprogramacion({
+                  ...reprogramacion, fecha: event.target.value, horario: "", horarios: [],
+                })} />
+              {reprogramacion.fecha === fechaBogota(reprogramacion.cita.inicio) && (
+                <p className="info-note">El horario vigente ya está reservado para esta cita.</p>
+              )}
+              {reprogramacion.cargando && <EstadoCarga mensaje="Consultando horarios disponibles…" />}
+              {reprogramacion.error && <div role="alert" className="error-state">
+                <p>{reprogramacion.error}</p>
+                {reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0
+                  && <p role="status">Podrás reintentar en {reintentarReprogramacionEn} s.</p>}
+                <button type="button" className="btn secondary"
+                  disabled={reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0}
+                  onClick={() => setIntentoDisponibilidad((n) => n + 1)}>Reintentar horarios</button>
+              </div>}
+              {!reprogramacion.cargando && !reprogramacion.error && reprogramacion.horarios.length === 0
+                && <p role="status">No hay franjas disponibles para esta fecha.</p>}
+              {reprogramacion.horarios.length > 0 && <>
+                <label htmlFor="nuevo-horario-cita">Nuevo horario</label>
+                <select id="nuevo-horario-cita" value={reprogramacion.horario}
+                  onChange={(event) => setReprogramacion({ ...reprogramacion, horario: event.target.value })}>
+                  <option value="">Selecciona una hora</option>
+                  {reprogramacion.horarios.map((slot) => (
+                    <option key={slot} value={slot}>{formatearHora(reprogramacion.fecha, slot)}</option>
+                  ))}
+                </select>
+              </>}
+              <label htmlFor="motivo-reprogramacion">
+                Motivo {role === "profesional" ? "(obligatorio)" : "(opcional)"}
+              </label>
+              <textarea id="motivo-reprogramacion" maxLength={500}
+                aria-describedby="ayuda-motivo-reprogramacion"
+                value={reprogramacion.motivo}
+                onChange={(event) => setReprogramacion({ ...reprogramacion, motivo: event.target.value })} />
+              <p id="ayuda-motivo-reprogramacion">
+                {role === "profesional" ? "Obligatorio para el profesional asignado." : "Opcional."}
+                {" "}{reprogramacion.motivo.length}/500 caracteres.
+              </p>
+              <div className="form-actions">
+                <button type="button" className="btn secondary" disabled={reprogramacion.enviando}
+                  onClick={() => setReprogramacion(null)}>Volver</button>
+                <button type="button" className="btn primary"
+                  disabled={!reprogramacion.horario || reprogramacion.enviando
+                    || (role === "profesional" && !reprogramacion.motivo.trim())
+                    || (reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0)}
+                  onClick={() => { void confirmarReprogramacion(); }}>
+                  {reprogramacion.enviando ? "Reprogramando…" : "Confirmar reprogramación"}
                 </button>
               </div>
             </Modal>
