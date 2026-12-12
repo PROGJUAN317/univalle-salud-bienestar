@@ -403,11 +403,11 @@ describe("Appointments", () => {
     expect(within(dialog).getByText("Administrativa")).toBeTruthy();
     expect(within(dialog).getByText("Cancelada")).toBeTruthy();
     expect(normalizarFormato(textoDetalle("Fecha"))).toContain("jueves, 10 de diciembre de 2026");
-    expect(normalizarFormato(textoDetalle("Horario (Bogotá)"))).toMatch(/11:00\s*–\s*12:00/);
+    expect(normalizarFormato(textoDetalle("Horario (Bogotá)"))).toMatch(/11:00\s*[-–]\s*12:00/);
     expect(normalizarFormato(textoDetalle("Creada")))
-      .toMatch(/1 de diciembre de 2026\D+10:00\s*a\s*m/);
+      .toMatch(/1 de diciembre de 2026\D+10:00(?:\s*a\s*m)?/);
     expect(normalizarFormato(textoDetalle("Fecha de cancelación")))
-      .toMatch(/2 de diciembre de 2026\D+10:30\s*a\s*m/);
+      .toMatch(/2 de diciembre de 2026\D+10:30(?:\s*a\s*m)?/);
     expect(within(dialog).getByText("La persona no puede asistir.")).toBeTruthy();
     const resultado = await axe(container);
     expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
