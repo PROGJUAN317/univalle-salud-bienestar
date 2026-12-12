@@ -181,13 +181,84 @@ const abrirModales = [
   },
   {
     nombre: "creación de evento",
-    abrir: () => {
+    abrir: async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
         JSON.stringify({ eventos: [] }),
         { status: 200 },
       )));
       const { container } = render(<Events admin />);
-      fireEvent.click(screen.getByRole("button", { name: "Crear evento" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Crear evento" }));
+      return container;
+    },
+  },
+  {
+    nombre: "edición de evento",
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [{
+          id: "42",
+          nombre: "Taller accesible",
+          descripcion: "Descripción",
+          fecha_hora: "2099-12-20T15:00:00.000Z",
+          cupos: 20,
+          estado: "activo",
+          cupos_ocupados: 0,
+          cupos_restantes: 20,
+        }] }),
+        { status: 200 },
+      )));
+      const { container } = render(<Events admin />);
+      fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+      await screen.findByRole("dialog", { name: "Editar evento" });
+      return container;
+    },
+  },
+  {
+    nombre: "confirmación de cancelación de evento",
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [{
+          id: "42",
+          nombre: "Taller accesible",
+          descripcion: null,
+          fecha_hora: "2099-12-20T15:00:00.000Z",
+          cupos: 20,
+          estado: "activo",
+          cupos_ocupados: 0,
+          cupos_restantes: 20,
+        }] }),
+        { status: 200 },
+      )));
+      const { container } = render(<Events admin />);
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar evento" }));
+      await screen.findByRole("dialog", { name: "Cancelar evento" });
+      return container;
+    },
+  },
+  {
+    nombre: "consulta de personas inscritas",
+    abrir: async () => {
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const ruta = String(entrada);
+        const cuerpo = ruta.includes("/inscripciones")
+          ? { participantes: [
+            { id: "1", nombre_completo: "Ana Persona", estado: "activa" },
+          ] }
+          : { eventos: [{
+            id: "42",
+            nombre: "Taller accesible",
+            descripcion: null,
+            fecha_hora: "2099-12-20T15:00:00.000Z",
+            cupos: 20,
+            estado: "cancelado",
+            cupos_ocupados: 0,
+            cupos_restantes: 20,
+          }] };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
+      const { container } = render(<Events admin />);
+      fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+      await screen.findByText("Ana Persona");
       return container;
     },
   },

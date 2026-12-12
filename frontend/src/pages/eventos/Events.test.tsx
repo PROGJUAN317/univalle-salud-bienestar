@@ -381,6 +381,224 @@ describe("gestión administrativa de eventos", () => {
     expect(fetchSimulado).toHaveBeenCalledTimes(2);
   });
 
+  it("precarga y edita los datos, enviando null para borrar la descripción", async () => {
+    const inicial = { ...eventoDePrueba, descripcion: "Descripción previa." };
+    const actualizado = {
+      ...inicial,
+      nombre: "Taller actualizado",
+      descripcion: null,
+      fecha_hora: "2026-12-20T20:00:00.000Z",
+      cupos: 25,
+    };
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos([inicial]))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ evento: actualizado }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+
+    expect((screen.getByLabelText("Nombre del evento") as HTMLInputElement).value)
+      .toBe("Taller de bienestar");
+    expect((screen.getByLabelText("Fecha") as HTMLInputElement).value).toBe("2026-12-13");
+    expect((screen.getByLabelText("Hora") as HTMLInputElement).value).toBe("10:00");
+    expect((screen.getByLabelText("Cupos disponibles") as HTMLInputElement).value).toBe("20");
+    fireEvent.change(screen.getByLabelText("Nombre del evento"), {
+      target: { value: "Taller actualizado" },
+    });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "  " } });
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByLabelText("Hora"), { target: { value: "15:00" } });
+    fireEvent.change(screen.getByLabelText("Cupos disponibles"), { target: { value: "25" } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Se actualizó el evento “Taller actualizado”.",
+    );
+    expect(screen.getByRole("heading", { name: "Taller actualizado" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Editar evento" })).toBeNull();
+    expect(fetchSimulado.mock.calls[1][0]).toBe("/api/eventos/42");
+    expect(fetchSimulado.mock.calls[1][1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(fetchSimulado.mock.calls[1][1]?.body))).toEqual({
+      nombre: "Taller actualizado",
+      descripcion: null,
+      fecha_hora: "2026-12-20T15:00:00-05:00",
+      cupos: 25,
+    });
+  });
+
+  it("valida nombre, fecha futura y cupos al editar", async () => {
+    const fetchSimulado = vi.fn().mockResolvedValue(respuestaEventos());
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Nombre del evento"), { target: { value: " " } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Escribe el nombre del evento.");
+
+    fireEvent.change(screen.getByLabelText("Nombre del evento"), { target: { value: "Taller" } });
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-10" } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("La fecha del evento debe ser futura.");
+
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByLabelText("Cupos disponibles"), { target: { value: "1.5" } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+    expect((await screen.findByRole("alert")).textContent)
+      .toContain("Los cupos deben ser un número entero mayor que 0.");
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [400, "DATOS_INVALIDOS"],
+    [403, "SIN_PERMISO"],
+    [404, "EVENTO_NO_ENCONTRADO"],
+    [409, "CUPOS_MENORES_QUE_INSCRITOS"],
+    [409, "EVENTO_NO_DISPONIBLE"],
+    [429, "LIMITE_DE_SOLICITUDES"],
+    [503, "SERVICIO_NO_DISPONIBLE"],
+  ])("conserva edición y muestra el error %i %s", async (status, codigo) => {
+    const mensaje = `Error ${codigo}.`;
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(status, codigo, mensaje, status === 429 ? "25" : undefined));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Nombre del evento"), { target: { value: "Cambio pendiente" } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain(mensaje);
+    if (status === 429) expect(alerta.textContent).toContain("25 segundos");
+    expect((screen.getByLabelText("Nombre del evento") as HTMLInputElement).value)
+      .toBe("Cambio pendiente");
+    expect(screen.getByRole("dialog", { name: "Editar evento" })).toBeTruthy();
+  });
+
+  it("edición 401 conserva la redirección global a Login", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(401, "SESION_EXPIRADA", "Sesión terminada.")));
+    render(<AuthProvider><EventsAdminConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Editar evento" }))
+      .getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+  });
+
+  it("cancela el evento sin borrar ni cancelar sus inscripciones", async () => {
+    const cancelado = { ...eventoDePrueba, estado: "cancelado" as const };
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ evento: cancelado }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar evento" }));
+    expect(screen.getByRole("dialog", { name: "Cancelar evento" }).textContent)
+      .toContain("El registro y las inscripciones existentes se conservarán.");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+
+    expect((await screen.findByRole("status")).textContent)
+      .toContain("Sus inscripciones se conservaron.");
+    expect(screen.getByText("Cancelado")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancelar evento" })).toBeNull();
+    expect(fetchSimulado.mock.calls[1][0]).toBe("/api/eventos/42");
+    expect(fetchSimulado.mock.calls[1][1]?.method).toBe("DELETE");
+  });
+
+  it.each([
+    [403, "SIN_PERMISO"],
+    [404, "EVENTO_NO_ENCONTRADO"],
+    [409, "EVENTO_YA_CANCELADO"],
+    [429, "LIMITE_DE_SOLICITUDES"],
+    [503, "SERVICIO_NO_DISPONIBLE"],
+  ])("cancelación conserva confirmación en HTTP %i %s", async (status, codigo) => {
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(status, codigo, `Error ${codigo}.`, status === 429 ? "12" : undefined));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar evento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain(`Error ${codigo}.`);
+    if (status === 429) expect(alerta.textContent).toContain("12 segundos");
+    expect(screen.getByRole("dialog", { name: "Cancelar evento" })).toBeTruthy();
+  });
+
+  it("cancelación 401 conserva la redirección global a Login", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(401, "SESION_EXPIRADA", "Sesión terminada.")));
+    render(<AuthProvider><EventsAdminConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar evento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+  });
+
+  it("consulta inscritos activos y cancelados, incluyendo eventos cancelados", async () => {
+    const eventoCancelado = { ...eventoDePrueba, estado: "cancelado" as const };
+    const personas = [
+      { id: "1", nombre_completo: "Ana Persona", estado: "activa" },
+      { id: "2", nombre_completo: "Luis Persona", estado: "cancelada" },
+    ];
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos([eventoCancelado]))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ participantes: personas }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+
+    expect(await screen.findByText("Ana Persona")).toBeTruthy();
+    expect(screen.getByText("Luis Persona")).toBeTruthy();
+    expect(screen.getByText("Activa")).toBeTruthy();
+    expect(screen.getByText("Cancelada")).toBeTruthy();
+    expect(fetchSimulado.mock.calls[1][0]).toBe("/api/eventos/42/inscripciones");
+  });
+
+  it("muestra lista vacía al no haber inscritos y permite reintentar errores", async () => {
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(429, "LIMITE", "Consulta limitada.", "18"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ participantes: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Consulta limitada.");
+    expect(screen.getByRole("alert").textContent).toContain("18 segundos");
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Este evento todavía no tiene personas inscritas.")).toBeTruthy();
+  });
+
+  it.each([
+    [403, "SIN_PERMISO"],
+    [404, "EVENTO_NO_ENCONTRADO"],
+    [503, "SERVICIO_NO_DISPONIBLE"],
+  ])("muestra error al consultar inscritos: %i %s", async (status, codigo) => {
+    const fetchSimulado = vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(status, codigo, `Error ${codigo}.`));
+    vi.stubGlobal("fetch", fetchSimulado);
+    render(<Events admin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`Error ${codigo}.`);
+  });
+
+  it("consulta de inscritos 401 conserva la redirección global a Login", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(respuestaEventos())
+      .mockResolvedValueOnce(respuestaError(401, "SESION_EXPIRADA", "Sesión terminada.")));
+    render(<AuthProvider><EventsAdminConSesion /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscritos" }));
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
+  });
+
   it("no presenta violaciones graves de accesibilidad en la gestión", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respuestaEventos()));
     const { container } = render(<Events admin />);

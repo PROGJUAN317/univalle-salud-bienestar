@@ -136,8 +136,8 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
   tras el éxito actualiza localmente el estado de inscripción y los cupos de la tarjeta. La cancelación
   de la inscripción propia está conectada en «Mis inscripciones». La vista administrativa ya carga
   eventos reales y crea eventos mediante el backend; no usa los datos de ejemplo ni sus acciones falsas.
-  Editar, cancelar y consultar participantes siguen pendientes del siguiente PR. El servidor es la
-  autoridad para las reglas de cupos e inscripción única.
+  También permite editar, cancelar y consultar inscritos mediante las rutas administrativas. El servidor
+  es la autoridad para las reglas de cupos e inscripción única.
 - `AdminPanel`: las cifras (248 usuarios, 36 citas, 67 %…) son inventadas.
 - `Professionals`: la tabla y la creación son de ejemplo; al crear un profesional se muestra una
   contraseña temporal una sola vez.
@@ -154,10 +154,15 @@ comunitaria usa `POST /api/eventos/:id/inscripciones`, y «Mis inscripciones» u
 sin zona se construye en el frontend con el offset de Bogotá (`-05:00`). El backend responde
 `201 { evento }`; errores de validación `400 DATOS_INVALIDOS` muestran el mensaje del servidor y
 preservan el formulario; `401` mantiene el manejo global de sesión y `429` muestra `Retry-After`.
-Editar (`PATCH /api/eventos/:id`), cancelar (`DELETE /api/eventos/:id`) y consultar inscritos
-(`GET /api/eventos/:id/inscripciones`) están pendientes del siguiente PR. También siguen pendientes
-de integración la gestión administrativa de profesionales, el resumen del panel y el cambio obligatorio
-de contraseña.
+Editar envía los campos del formulario con `PATCH /api/eventos/:id`; una descripción vacía se envía
+como `null`. La respuesta `200 { evento }` reemplaza la tarjeta, y los errores `400`, `403`, `404`,
+`409` (`EVENTO_NO_DISPONIBLE` o `CUPOS_MENORES_QUE_INSCRITOS`), `429` y `503` conservan el formulario
+y muestran el mensaje del servidor. Cancelar usa `DELETE /api/eventos/:id`; la respuesta deja el evento
+en estado `cancelado` sin borrar el registro ni sus inscripciones. «Ver inscritos» consulta
+`GET /api/eventos/:id/inscripciones`, que incluye inscripciones activas y canceladas. Ambas acciones
+muestran errores del servidor; `429` presenta `Retry-After` y `401` mantiene la gestión global de sesión.
+También siguen pendientes de integración la gestión administrativa de profesionales, el resumen del
+panel y el cambio obligatorio de contraseña.
 
 **Mis inscripciones (D7c):** `GET /api/inscripciones` y `GET /api/eventos` cargan las inscripciones
 propias y sus cupos. La pantalla muestra estados activos/cancelados, fechas en `America/Bogota`,

@@ -32,6 +32,31 @@ function eventoYaOcurrio(fechaHora: string): boolean {
   return new Date(fechaHora).getTime() <= Date.now();
 }
 
+function fechaYHoraBogota(fechaHora: string) {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(fechaHora));
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? "";
+  return {
+    fecha: `${valor("year")}-${valor("month")}-${valor("day")}`,
+    hora: `${valor("hour")}:${valor("minute")}`,
+  };
+}
+
+type ParticipanteEvento = {
+  id: string;
+  nombre_completo: string;
+  estado: "activa" | "cancelada";
+};
+
+type ParticipantesRespuesta = { participantes: ParticipanteEvento[] };
+
 function EventsComunidad() {
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<
@@ -248,6 +273,17 @@ function EventsAdmin() {
     | { tipo: "exito"; eventos: Evento[] }
   >({ tipo: "cargando" });
   const [create, setCreate] = useState(false);
+  const [editing, setEditing] = useState<Evento | null>(null);
+  const [canceling, setCanceling] = useState<Evento | null>(null);
+  const [cancelError, setCancelError] = useState("");
+  const [participantsFor, setParticipantsFor] = useState<Evento | null>(null);
+  const [participantsAttempt, setParticipantsAttempt] = useState(0);
+  const [participantsState, setParticipantsState] = useState<
+    | { tipo: "cargando" }
+    | { tipo: "error"; mensaje: string }
+    | { tipo: "exito"; participantes: ParticipanteEvento[] }
+  >({ tipo: "cargando" });
+  const [participantsRetry, setParticipantsRetry] = useState<number>();
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [fecha, setFecha] = useState("");
@@ -256,6 +292,29 @@ function EventsAdmin() {
   const [guardando, setGuardando] = useState(false);
   const [errorCrear, setErrorCrear] = useState("");
   const [mensaje, setMensaje] = useState("");
+
+  useEffect(() => {
+    if (!participantsFor) return;
+    let vigente = true;
+    setParticipantsState({ tipo: "cargando" });
+    api.get<ParticipantesRespuesta>(
+      `/eventos/${encodeURIComponent(participantsFor.id)}/inscripciones`,
+    ).then(({ participantes }) => {
+      if (vigente) setParticipantsState({ tipo: "exito", participantes });
+    }).catch((error: unknown) => {
+      if (!vigente) return;
+      if (error instanceof ApiError && (
+        error.status === 401 || error.esCambioContrasenaRequerido
+      )) return;
+      const espera = error instanceof ApiError ? error.reintentarEn : undefined;
+      setParticipantsRetry(espera);
+      setParticipantsState({
+        tipo: "error",
+        mensaje: `${error instanceof ApiError ? error.message : "No se pudieron cargar las personas inscritas."}${espera === undefined ? "" : ` Puedes intentarlo de nuevo en ${espera} segundos.`}`,
+      });
+    });
+    return () => { vigente = false; };
+  }, [participantsFor, participantsAttempt]);
 
   useEffect(() => {
     let vigente = true;
@@ -303,23 +362,32 @@ function EventsAdmin() {
 
     setGuardando(true);
     try {
-      const { evento } = await api.post<EventoRespuesta>("/eventos", {
+      const datos = {
         nombre: nombreLimpio,
-        ...(descripcion.trim() ? { descripcion: descripcion.trim() } : {}),
+        descripcion: descripcion.trim() || null,
         fecha_hora: fechaHora,
         cupos: cuposNumero,
+      };
+      const { evento } = editing
+        ? await api.patch<EventoRespuesta>(`/eventos/${encodeURIComponent(editing.id)}`, datos)
+        : await api.post<EventoRespuesta>("/eventos", datos);
+      setEstado((actual) => {
+        const eventos = actual.tipo === "exito" ? actual.eventos : [];
+        return {
+          tipo: "exito",
+          eventos: editing
+            ? eventos.map((item) => item.id === evento.id ? evento : item)
+            : [evento, ...eventos],
+        };
       });
-      setEstado((actual) => ({
-        tipo: "exito",
-        eventos: actual.tipo === "exito" ? [evento, ...actual.eventos] : [evento],
-      }));
       setCreate(false);
+      setEditing(null);
       setNombre("");
       setDescripcion("");
       setFecha("");
       setHora("");
       setCupos("");
-      setMensaje(`Se creó el evento “${evento.nombre}”.`);
+      setMensaje(`Se ${editing ? "actualizó" : "creó"} el evento “${evento.nombre}”.`);
     } catch (error) {
       if (error instanceof ApiError && (
         error.status === 401 || error.esCambioContrasenaRequerido
@@ -330,6 +398,31 @@ function EventsAdmin() {
       const espera = error instanceof ApiError ? error.reintentarEn : undefined;
       setErrorCrear(espera === undefined ? mensajeError
         : `${mensajeError} Puedes intentarlo de nuevo en ${espera} segundos.`);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function cancelarEvento() {
+    if (!canceling) return;
+    setCancelError("");
+    setGuardando(true);
+    try {
+      const { evento } = await api.delete<EventoRespuesta>(
+        `/eventos/${encodeURIComponent(canceling.id)}`,
+      );
+      setEstado((actual) => actual.tipo === "exito" ? {
+        ...actual,
+        eventos: actual.eventos.map((item) => item.id === evento.id ? evento : item),
+      } : actual);
+      setMensaje(`Se canceló el evento “${evento.nombre}”. Sus inscripciones se conservaron.`);
+      setCanceling(null);
+    } catch (error) {
+      if (error instanceof ApiError && (
+        error.status === 401 || error.esCambioContrasenaRequerido
+      )) return;
+      const espera = error instanceof ApiError ? error.reintentarEn : undefined;
+      setCancelError(`${error instanceof ApiError ? error.message : "No se pudo cancelar el evento."}${espera === undefined ? "" : ` Puedes intentarlo de nuevo en ${espera} segundos.`}`);
     } finally {
       setGuardando(false);
     }
@@ -380,6 +473,31 @@ function EventsAdmin() {
                     {evento.estado === "activo" ? "Activo" : "Cancelado"}
                   </span>
                 </div>
+                <div className="admin-event-actions">
+                  {evento.estado === "activo" && (
+                    <>
+                      <button className="btn secondary" type="button" onClick={() => {
+                        const local = fechaYHoraBogota(evento.fecha_hora);
+                        setEditing(evento);
+                        setNombre(evento.nombre);
+                        setDescripcion(evento.descripcion ?? "");
+                        setFecha(local.fecha);
+                        setHora(local.hora);
+                        setCupos(String(evento.cupos));
+                        setErrorCrear("");
+                        setCreate(true);
+                      }}>Editar</button>
+                      <button className="btn text-danger" type="button" onClick={() => {
+                        setCancelError("");
+                        setCanceling(evento);
+                      }}>Cancelar evento</button>
+                    </>
+                  )}
+                  <button className="btn secondary" type="button" onClick={() => {
+                    setParticipantsRetry(undefined);
+                    setParticipantsFor(evento);
+                  }}>Ver inscritos</button>
+                </div>
               </div>
             </article>
           ))}
@@ -387,8 +505,11 @@ function EventsAdmin() {
       )}
 
       {create && (
-        <Modal title="Crear evento" onClose={() => {
-          if (!guardando) setCreate(false);
+        <Modal title={editing ? "Editar evento" : "Crear evento"} onClose={() => {
+          if (!guardando) {
+            setCreate(false);
+            setEditing(null);
+          }
         }}>
           <form className="form-grid" onSubmit={(event) => void crearEvento(event)}>
             <Field label="Nombre del evento">
@@ -410,12 +531,59 @@ function EventsAdmin() {
             </Field>
             {errorCrear && <p className="error-note" role="alert">{errorCrear}</p>}
             <div className="form-actions">
-              <button className="btn secondary" type="button" disabled={guardando} onClick={() => setCreate(false)}>Cancelar</button>
+              <button className="btn secondary" type="button" disabled={guardando} onClick={() => {
+                setCreate(false);
+                setEditing(null);
+              }}>Cancelar</button>
               <button className="btn primary" type="submit" disabled={guardando}>
-                {guardando ? "Creando…" : "Crear evento"}
+                {guardando ? "Guardando…" : editing ? "Guardar cambios" : "Crear evento"}
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+      {canceling && (
+        <Modal title="Cancelar evento" onClose={() => {
+          if (!guardando) setCanceling(null);
+        }}>
+          <p>El evento <strong>{canceling.nombre}</strong> pasará a estado cancelado. El registro y las inscripciones existentes se conservarán.</p>
+          {cancelError && <p className="error-note" role="alert">{cancelError}</p>}
+          <div className="form-actions">
+            <button className="btn secondary" type="button" disabled={guardando} onClick={() => setCanceling(null)}>Volver</button>
+            <button className="btn primary" type="button" disabled={guardando} onClick={() => void cancelarEvento()}>
+              {guardando ? "Cancelando…" : "Confirmar cancelación"}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {participantsFor && (
+        <Modal title="Personas inscritas" onClose={() => setParticipantsFor(null)}>
+          <p className="participant-event-name">{participantsFor.nombre}</p>
+          {participantsState.tipo === "cargando" && <EstadoCarga mensaje="Cargando personas inscritas…" />}
+          {participantsState.tipo === "error" && (
+            <div className="error-state" role="alert">
+              <p>{participantsState.mensaje}</p>
+              {participantsRetry !== undefined && participantsRetry > 0 && (
+                <p role="status">Podrás reintentar en {participantsRetry} s.</p>
+              )}
+              <button className="btn secondary" type="button" onClick={() => setParticipantsAttempt((actual) => actual + 1)}>Reintentar</button>
+            </div>
+          )}
+          {participantsState.tipo === "exito" && participantsState.participantes.length === 0 && (
+            <EstadoVacio compacto mensaje="Este evento todavía no tiene personas inscritas." />
+          )}
+          {participantsState.tipo === "exito" && participantsState.participantes.length > 0 && (
+            <ul className="participant-list">
+              {participantsState.participantes.map((persona) => (
+                <li key={persona.id}>
+                  <strong>{persona.nombre_completo}</strong>
+                  <span className={`status ${persona.estado === "activa" ? "active" : ""}`}>
+                    {persona.estado === "activa" ? "Activa" : "Cancelada"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Modal>
       )}
     </>
