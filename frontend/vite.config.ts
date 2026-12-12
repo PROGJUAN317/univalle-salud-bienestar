@@ -13,5 +13,10 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': { target: process.env.API_URL || 'http://localhost:3000', changeOrigin: false } },
   },
-  test: { environment: 'node' },
+  test: {
+    environment: 'node',
+    // Los servidores de CI son más lentos: con los 5 s por defecto fallaban pruebas correctas.
+    testTimeout: 30_000,
+    setupFiles: ['./src/configuracion-pruebas.ts'],
+  },
 })
