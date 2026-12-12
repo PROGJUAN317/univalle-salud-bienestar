@@ -146,10 +146,20 @@ perfil después de cambiarla.
 editar y cancelar eventos y consultar participantes. Siguen pendientes de integración la gestión
 administrativa de eventos y profesionales, el resumen del panel y el cambio obligatorio de contraseña.
 
-**Hecho cuando:** la inscripción comunitaria y su cancelación usan los endpoints reales y muestran
-los resultados y errores contractuales; el administrador gestiona eventos y profesionales con datos
-reales, el panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede pasar de esa
-pantalla.
+**Mis inscripciones (D7c):** `GET /api/inscripciones` y `GET /api/eventos` cargan las inscripciones
+propias y sus cupos. La pantalla muestra estados activos/cancelados, fechas en `America/Bogota`,
+carga, vacío y errores con reintento. «Cancelar inscripción» solo aparece para una inscripción activa
+de un evento no cancelado y envía `DELETE /api/inscripciones/:id`; al responder `200`, actualiza
+inmediatamente estado y cupos, muestra confirmación y sincroniza los datos. Los `401` conservan la
+redirección global a Login; los `404` y `409` muestran el mensaje del servidor y los `429` muestran
+`Retry-After` cuando viene en la respuesta. «Volver a Eventos» permite retornar al catálogo y volver
+a inscribirse si hay disponibilidad; la gestión de errores de duplicado y cupos sigue siendo del
+backend.
+
+**Hecho cuando:** la inscripción comunitaria y la cancelación propia usan los endpoints reales y
+presentan sus resultados y errores contractuales; el administrador gestiona eventos y profesionales
+con datos reales, el panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede
+pasar de esa pantalla.
 
 ---
 

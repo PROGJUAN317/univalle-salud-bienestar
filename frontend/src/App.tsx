@@ -37,7 +37,7 @@ function Aplicacion() {
     if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
     if (page === "citas") return <Appointments onReschedule={() => setPage("agendar")} />;
     if (page === "eventos") return <Events />;
-    if (page === "inscripciones") return <MisInscripciones />;
+    if (page === "inscripciones") return <MisInscripciones onVolverEventos={() => setPage("eventos")} />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
     if (page === "representacion") return <Representation onContinue={() => setPage("agendar")} />;

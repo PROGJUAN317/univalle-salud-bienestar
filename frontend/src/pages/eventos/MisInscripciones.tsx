@@ -12,6 +12,7 @@ import type {
   Evento,
   EventosRespuesta,
   Inscripcion,
+  InscripcionRespuesta,
   InscripcionesRespuesta,
 } from "@/lib/types";
 
@@ -32,13 +33,14 @@ function formatearFecha(fechaHora: string): string {
   }).format(new Date(fechaHora));
 }
 
-function MisInscripciones() {
+function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) {
   const usuario = useUsuario();
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<EstadoLista>({ tipo: "cargando" });
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [errorCancelacion, setErrorCancelacion] = useState("");
+  const [reintentarEn, setReintentarEn] = useState<number>();
 
   const filtroUsuario = usuario.rol === "administrador"
     ? `?usuario_id=${encodeURIComponent(String(usuario.id))}`
@@ -46,8 +48,6 @@ function MisInscripciones() {
 
   useEffect(() => {
     let vigente = true;
-    setEstado({ tipo: "cargando" });
-
     Promise.all([
       api.get<InscripcionesRespuesta>(`/inscripciones${filtroUsuario}`),
       api.get<EventosRespuesta>("/eventos"),
@@ -83,17 +83,38 @@ function MisInscripciones() {
     setCancelandoId(inscripcion.id);
     setErrorCancelacion("");
     setMensaje("");
+    setReintentarEn(undefined);
 
     try {
-      await api.delete(`/inscripciones/${encodeURIComponent(inscripcion.id)}`);
+      const { inscripcion: cancelada } = await api.delete<InscripcionRespuesta>(
+        `/inscripciones/${encodeURIComponent(inscripcion.id)}`,
+      );
+      setEstado((actual) => actual.tipo === "exito"
+        ? {
+          ...actual,
+          inscripciones: actual.inscripciones.map((item) => item.id === cancelada.id
+            ? {
+              ...item,
+              estado: cancelada.estado,
+              datosEvento: item.datosEvento && {
+                ...item.datosEvento,
+                cupos_ocupados: Math.max(item.datosEvento.cupos_ocupados - 1, 0),
+                cupos_restantes: Math.min(item.datosEvento.cupos_restantes + 1, item.datosEvento.cupos),
+              },
+            }
+            : item),
+        }
+        : actual);
       setMensaje(`Cancelaste tu inscripción a “${inscripcion.evento.nombre}”.`);
       setIntento((actual) => actual + 1);
     } catch (error) {
-      setErrorCancelacion(
-        error instanceof ApiError
-          ? error.message
-          : "No se pudo cancelar la inscripción. Intenta de nuevo.",
-      );
+      if (error instanceof ApiError && error.status === 401) return;
+      setErrorCancelacion(error instanceof ApiError
+        ? error.message
+        : "No se pudo cancelar la inscripción. Intenta de nuevo.");
+      if (error instanceof ApiError && error.status === 429) {
+        setReintentarEn(error.reintentarEn);
+      }
     } finally {
       setCancelandoId(null);
     }
@@ -105,10 +126,16 @@ function MisInscripciones() {
         eyebrow="Bienestar Universitario"
         title="Mis inscripciones"
         description="Consulta el estado de tus inscripciones a eventos."
+        action={<button className="btn secondary" type="button" onClick={onVolverEventos}>Volver a Eventos</button>}
       />
 
       {mensaje && <p className="feedback-note" role="status">{mensaje}</p>}
-      {errorCancelacion && <p className="error-note" role="alert">{errorCancelacion}</p>}
+      {errorCancelacion && (
+        <p className="error-note" role="alert">
+          {errorCancelacion}
+          {reintentarEn !== undefined && ` Puedes intentarlo de nuevo en ${reintentarEn} segundos.`}
+        </p>
+      )}
 
       {estado.tipo === "cargando" && (
         <EstadoCarga mensaje="Cargando tus inscripciones…" />
@@ -117,7 +144,10 @@ function MisInscripciones() {
       {estado.tipo === "error" && (
         <EstadoError
           mensaje={estado.mensaje}
-          onReintentar={() => setIntento((actual) => actual + 1)}
+          onReintentar={() => {
+            setEstado({ tipo: "cargando" });
+            setIntento((actual) => actual + 1);
+          }}
         />
       )}
 
