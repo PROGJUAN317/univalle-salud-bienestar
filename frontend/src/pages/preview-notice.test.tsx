@@ -35,11 +35,11 @@ const pantallasConDatosDeEjemplo = [
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Profesionales", () => <Professionals />],
   ["Eventos", () => <Events />],
-  ["Gestión de eventos", () => <Events admin />],
 ] as const;
 
 const pantallasParaAccesibilidad = [
   ...pantallasConDatosDeEjemplo,
+  ["Gestión de eventos", () => <Events admin />],
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
   ["Cronograma semanal", () => <ScheduleGrid />],
@@ -117,6 +117,18 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
   });
 
+  it("Gestión de eventos conectada no muestra aviso ni datos de ejemplo", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ eventos: [] }),
+      { status: 200 },
+    )));
+    render(<Events admin />);
+
+    expect(await screen.findByRole("heading", { name: "Sin eventos" })).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByText("Pausa activa: muévete y respira")).toBeNull();
+  });
+
   it.each(pantallasParaAccesibilidad.filter(([nombre]) => nombre !== "Eventos"))(
     "%s no tiene violaciones graves de accesibilidad",
     async (_nombre, crearPantalla) => {
@@ -133,9 +145,18 @@ describe("aviso de vista previa", () => {
           { status: 200 },
         )));
       }
+      if (_nombre === "Gestión de eventos") {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+          JSON.stringify({ eventos: [] }),
+          { status: 200 },
+        )));
+      }
       const { container } = render(crearPantalla());
       if (_nombre === "Mis citas") {
         await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
+      }
+      if (_nombre === "Gestión de eventos") {
+        await screen.findByRole("heading", { name: "Sin eventos" });
       }
       const resultado = await axe(container);
 
