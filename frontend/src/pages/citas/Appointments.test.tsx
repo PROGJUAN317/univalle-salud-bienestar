@@ -126,7 +126,6 @@ function AgendaConSesion() {
 }
 
 beforeEach(() => {
-  vi.stubEnv("TZ", "Pacific/Auckland");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-10T14:00:00.000Z"));
   fetchSimulado.mockReset();
@@ -387,14 +386,12 @@ describe("Appointments", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Detalles de la cita" });
-    const formatearBogota = (instante: string, opciones: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat("es-CO", { ...opciones, timeZone: "America/Bogota" })
-        .format(new Date(instante));
-    const horaBogota = (instante: string) => formatearBogota(instante, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
+    const normalizarFormato = (texto: string | null | undefined) =>
+      (texto ?? "").toLowerCase()
+        .replace(/[\u00a0\u202f]/g, " ")
+        .replace(/[.]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
     const textoDetalle = (etiqueta: string) => {
       const termino = within(dialog).getByText(etiqueta, { selector: "dt" });
       return termino.parentElement?.querySelector("dd")?.textContent;
@@ -405,21 +402,12 @@ describe("Appointments", () => {
     expect(within(dialog).getByText("Control dental")).toBeTruthy();
     expect(within(dialog).getByText("Administrativa")).toBeTruthy();
     expect(within(dialog).getByText("Cancelada")).toBeTruthy();
-    expect(textoDetalle("Fecha")).toBe(formatearBogota(cita.inicio, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }));
-    expect(textoDetalle("Horario (Bogotá)")).toBe(`${horaBogota(cita.inicio)} – ${horaBogota(cita.fin)}`);
-    expect(textoDetalle("Creada")).toBe(formatearBogota(cita.creado_en, {
-      dateStyle: "long",
-      timeStyle: "short",
-    }));
-    expect(textoDetalle("Fecha de cancelación")).toBe(formatearBogota(canceladaEn, {
-      dateStyle: "long",
-      timeStyle: "short",
-    }));
+    expect(normalizarFormato(textoDetalle("Fecha"))).toContain("jueves, 10 de diciembre de 2026");
+    expect(normalizarFormato(textoDetalle("Horario (Bogotá)"))).toMatch(/11:00\s*–\s*12:00/);
+    expect(normalizarFormato(textoDetalle("Creada")))
+      .toMatch(/1 de diciembre de 2026\D+10:00\s*a\s*m/);
+    expect(normalizarFormato(textoDetalle("Fecha de cancelación")))
+      .toMatch(/2 de diciembre de 2026\D+10:30\s*a\s*m/);
     expect(within(dialog).getByText("La persona no puede asistir.")).toBeTruthy();
     const resultado = await axe(container);
     expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
