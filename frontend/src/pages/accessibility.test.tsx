@@ -182,36 +182,12 @@ const abrirModales = [
   {
     nombre: "creación de evento",
     abrir: () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [] }),
+        { status: 200 },
+      )));
       const { container } = render(<Events admin />);
       fireEvent.click(screen.getByRole("button", { name: "Crear evento" }));
-      return container;
-    },
-  },
-  {
-    nombre: "edición de evento",
-    abrir: () => {
-      const { container } = render(<Events admin />);
-      fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
-      return container;
-    },
-  },
-  {
-    nombre: "lista de participantes de evento",
-    abrir: () => {
-      const { container } = render(<Events admin />);
-      fireEvent.click(screen.getAllByRole("button", { name: "Participantes" })[0]);
-      return container;
-    },
-  },
-  {
-    nombre: "confirmación de eliminación de evento",
-    abrir: () => {
-      const { container } = render(<Events admin />);
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "Eliminar Pausa activa: muévete y respira",
-        }),
-      );
       return container;
     },
   },
@@ -244,7 +220,16 @@ describe("accesibilidad de pantallas con axe", () => {
         { status: 200 },
       )));
     }
+    if (nombre === "Gestión de eventos") {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ eventos: [] }),
+        { status: 200 },
+      )));
+    }
     const { container } = render(renderizar());
+    if (nombre === "Gestión de eventos") {
+      await screen.findByRole("heading", { name: "Sin eventos" });
+    }
 
     await esperarSinViolacionesGraves(container);
   });

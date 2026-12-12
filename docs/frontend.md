@@ -123,8 +123,16 @@ a Login; los demás errores conservan el mensaje del servidor y, para `429`, se 
 indicado por `Retry-After` si viene en la respuesta.
 
 Esta pantalla no solicita por separado `GET /api/eventos/:id`: no hay una vista de detalle
-independiente en esta entrega. La vista administrativa conserva sus datos y acciones de ejemplo y el
-aviso correspondiente. La cancelación de la inscripción propia está disponible en «Mis inscripciones».
+independiente en esta entrega. La cancelación de la inscripción propia está disponible en
+«Mis inscripciones».
+
+La gestión administrativa también consulta `GET /api/eventos` y presenta eventos activos y cancelados,
+con fechas en `America/Bogota`, descripción y cupos. Ya no usa datos de ejemplo ni muestra el aviso de
+vista previa. «Crear evento» envía `POST /api/eventos` con nombre recortado, fecha y hora futura como
+ISO 8601 con offset `-05:00`, cupos enteros positivos y descripción opcional. En `201 { evento }`,
+añade el evento a la lista y confirma la creación. Los errores muestran el mensaje del servidor y
+conservan el formulario; `429` incluye `Retry-After` y `401` mantiene el manejo global de sesión.
+Editar, cancelar y consultar participantes quedan pendientes para el siguiente PR.
 
 ## Mis inscripciones y cancelación (D7c)
 
