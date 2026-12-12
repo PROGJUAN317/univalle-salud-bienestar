@@ -101,29 +101,79 @@ No se adjuntan capturas de una herramienta de contraste del navegador: no se rea
  
 ## 6. Prueba de teclado
 
-No se realizó un recorrido manual con teclado en las pantallas de la aplicación. Por ello, las celdas indican **No verificado** y no deben interpretarse como resultados de cumplimiento o incumplimiento. La regla de foco visible se inspeccionó en CSS; esa inspección no demuestra el orden ni la operabilidad durante la navegación.
+Se realizó una revisión manual de accesibilidad mediante navegación por teclado, sin utilizar el mouse. En las pantallas revisadas se comprobó el avance entre elementos con `Tab`, el retroceso con `Shift + Tab` y la activación de botones y enlaces con `Enter`. También se comprobó el uso de las teclas de dirección en los controles que permiten esta interacción.
+
+Los resultados se registran según las comprobaciones realizadas. Las pantallas que todavía no se han revisado permanecen como **No verificado**.
 
 | Pantalla | Se llega a todo con Tab | Orden lógico | Foco visible | Se opera con Enter/Espacio | Observaciones | Captura |
 |---|---|---|---|---|---|---|
-| Inicio de sesión | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Registro | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Inicio del paciente | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Agendar cita (4 pasos) | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Mis citas | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Eventos | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Agenda del profesional | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Panel del administrador | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
-| Usuarios (tabla y buscador) | No verificado | No verificado | Regla presente en CSS; no verificado al navegar | No verificado | Recorrido manual pendiente | No generada |
- 
+| Inicio de sesión | Sí | Sí | Sí | Sí | Navegación y activación de elementos comprobadas. | `imagenes/teclado-inicio-sesion-1.png` y `imagenes/teclado-inicio-sesion-2.png` |
+| Registro | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Inicio del paciente | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Agendar cita (4 pasos) | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-agendar-cita-1.png` y `imagenes/teclado-agendar-cita-2.png` |
+| Mis citas | Sí | Sí | Sí | Sí | Navegación y activación de elementos comprobadas. | `imagenes/teclado-mis-citas-1.png` y `imagenes/teclado-mis-citas-2.png` |
+| Eventos | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-eventos-1.png` |
+| Agenda del profesional | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Panel del administrador | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Usuarios (tabla y buscador) | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Mis inscripciones | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-mis-inscripciones-1.png` |
+| Mi perfil | Sí | Sí | Sí | Sí | Navegación y activación de elementos comprobadas. | `imagenes/teclado-mi-perfil-1.png` |
+
 ### Ventanas modales
- 
+
 | Comprobación | Resultado | Observaciones |
 |---|---|---|
-| El foco entra al modal al abrirlo | 1 prueba automatizada pasó | Falta comprobar manualmente el modal en la aplicación |
-| El foco no escapa al fondo mientras está abierto | 2 pruebas automatizadas de ciclo Tab/Shift+Tab pasaron | Falta recorrer los modales reales con teclado |
-| **Esc** cierra el modal | 1 prueba automatizada pasó | Falta comprobar manualmente el modal en la aplicación |
-| El foco vuelve al botón que lo abrió | La prueba automatizada de Escape verifica también el retorno del foco | Falta comprobar manualmente en la aplicación |
- 
+| El foco entra al modal al abrirlo | 1 prueba automatizada pasó | Falta comprobar manualmente los modales reales. |
+| El foco no escapa al fondo mientras está abierto | 2 pruebas automatizadas de ciclo Tab/Shift + Tab pasaron | Falta comprobar manualmente los modales reales. |
+| `Esc` cierra el modal | 1 prueba automatizada pasó | Falta comprobar manualmente en la aplicación. |
+| El foco vuelve al botón que lo abrió | La prueba automatizada de Escape verifica también el retorno del foco | Falta comprobar manualmente en la aplicación. |
+
+### Estado de la revisión
+
+La navegación mediante teclado fue comprobada en las pantallas indicadas como revisadas. Se verificó el uso de `Tab`, `Shift + Tab` y `Enter`, así como el comportamiento del foco y el orden de navegación.
+
+Las pantallas marcadas como **No verificado** requieren una revisión manual antes de dar por finalizada la evaluación.
+
+Las pruebas automatizadas complementan la revisión manual, pero no la sustituyen.
+
+### Evidencias de navegación por teclado
+
+Las capturas de pantalla se encuentran almacenadas en la carpeta `imagenes`, ubicada dentro de la documentación del proyecto.
+
+### Evidencias de navegación por teclado
+
+**Inicio de sesión**
+
+![Lighthouse - Inicio de sesión](imagenes/lighthouse-login.png)
+
+![Navegación por teclado - Inicio de sesión](imagenes/teclado-inicio-sesion-2.png)
+
+**Agendar cita**
+
+![Navegación por teclado - Agendar cita 1](imagenes/teclado-agendar-cita-1.png)
+
+![Navegación por teclado - Agendar cita 2](imagenes/teclado-agendar-cita-2.png)
+
+**Mis citas**
+
+![Navegación por teclado - Mis citas 1](imagenes/teclado-mis-citas-1.png)
+
+![Navegación por teclado - Mis citas 2](imagenes/teclado-mis-citas-2.png)
+
+**Eventos**
+
+![Navegación por teclado - Eventos](imagenes/teclado-eventos-1.png)
+
+**Mis inscripciones**
+
+![Navegación por teclado - Mis inscripciones](imagenes/teclado-mis-inscripciones-1.png)
+
+**Mi perfil**
+
+![Navegación por teclado - Mi perfil](imagenes/teclado-mi-perfil-1.png)
+
+
+  
 ## 7. Prueba con lector de pantalla
 
 No se ejecutó NVDA. Las observaciones siguientes describen atributos y estructura inspeccionados en el código, no resultados de lectura con tecnología asistiva.
@@ -138,30 +188,118 @@ No se ejecutó NVDA. Las observaciones siguientes describen atributos y estructu
 | La tabla de usuarios se lee con sus encabezados | No aplica a la pantalla actual | `Usuarios` muestra un aviso de función pendiente; no hay una tabla de usuarios implementada en esa pantalla |
 | Los estados (cargando, vacío, error) se anuncian | No comprobado con NVDA | En el código, carga usa `role="status"` y `aria-busy="true"`; error usa `role="alert"`. `EstadoVacio` no define una región ARIA viva. No se realizó una prueba con lector de pantalla |
  
-## 8. Zoom al 200 % y vista móvil
+## 8. Zoom al 200 %
+
+### Comprobaciones
+
+- Texto completo, sin cortes.
+- Sin desplazamiento horizontal de la página.
+- Botones y formularios usables.
+- Navegación visible.
+
+Las pantallas de la tabla fueron revisadas visualmente al 200 %. En las pantallas informadas, se verificó que el texto no se cortara, no hubiera desplazamiento horizontal y que botones y formularios fueran usables. La visibilidad de navegación no se registró por separado.
+
+| Pantalla | Resultado | Observación |
+|---|---|---|
+| Inicio | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+| Inicio de sesión | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+| Registro | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+| Eventos | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+| Mis inscripciones | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+| Perfil | Correcto | Se ve bien: sin texto cortado ni desplazamiento horizontal; botones y formularios usables. |
+
+## Zoom al 200 %
+
+### Pantalla de inicio
+![Pantalla de inicio con zoom al 200 %](imagenes/image-2.png)
+
+### Pantalla de agendar cita
+![Pantalla de agendar cita con zoom al 200 %](imagenes/image-3.png)
+
+### Pantalla de mis citas
+![Pantalla de mis citas con zoom al 200 %](imagenes/image-10.png)
+
+### Pantalla de eventos
+![Pantalla de eventos con zoom al 200 %](imagenes/image-11.png)
+
+### Pantalla de mis inscripciones
+![Pantalla de mis inscripciones con zoom al 200 %](imagenes/image-12.png)
+
+### Pantalla de perfil
+![Pantalla de perfil con zoom al 200 %](imagenes/image-13.png)
+
+## 9. Vista móvil a 390 px
+
+### Comprobaciones
+
+- Texto y controles sin cortes.
+- Elementos sin superposición.
+- Revisión visual de las pantallas indicadas a 390 px.
+
+En las pantallas informadas, la revisión visual a 390 px confirmó que se ven bien, sin cortes ni elementos superpuestos.
+
+| Pantalla | Resultado | Observación |
+|---|---|---|
+| Inicio | Correcto | Sin cortes ni elementos superpuestos. |
+| agendar cita | Correcto | Sin cortes ni elementos superpuestos. |
+| Eventos | Correcto | Sin cortes ni elementos superpuestos. |
+| Mis inscripciones | Correcto | Sin cortes ni elementos superpuestos. |
+| Perfil | Correcto | Sin cortes ni elementos superpuestos. |
+
+## Vista móvil (390 px)
+
+### Pantalla de inicio
+![Pantalla de inicio a 390 px](imagenes/390-inicio.png)
+
+### Pantalla de agendar cita
+![Pantalla de agendar cita a 390 px](imagenes/390-agendar.png)
+
+### Pantalla de mis citas
+![Pantalla de mis citas a 390 px](imagenes/390-mis-citas.png)
+
+### Pantalla de eventos
+![Pantalla de eventos a 390 px](imagenes/390-eventos.png)
+
+### Pantalla de mis inscripciones
+![Pantalla de mis inscripciones a 390 px](imagenes/390-inscripciones.png)
+
+### Pantalla de perfil
+![Pantalla de perfil a 390 px](imagenes/390-perfil.png)
+
+El CSS también establece breakpoints responsive y desplazamiento horizontal en `.week-grid` y `.table-wrap`, con un ancho mínimo de 680 px para tablas. La comprobación descrita en esta sección corresponde a las seis pantallas de la tabla y no se extiende a otras vistas.
  
-| Pantalla | 200 % en escritorio | 390 px | Observaciones | Captura |
-|---|---|---|---|---|
-| Inicio de sesión | No comprobado | No comprobado | Revisión visual pendiente | No generada |
-| Registro | No comprobado | No comprobado | Revisión visual pendiente | No generada |
-| Agendar cita | No comprobado | No comprobado | Revisión visual pendiente | No generada |
-| Agenda del profesional | No comprobado | No comprobado | Revisión visual pendiente | No generada |
-| Gestión de usuarios | No comprobado | No comprobado | La pantalla actual presenta un aviso; no una tabla | No generada |
- 
-El CSS establece breakpoints responsive y desplazamiento horizontal en `.week-grid` y `.table-wrap`; la tabla tiene un ancho mínimo declarado de 680 px. Estas reglas describen la implementación, pero no prueban que a 390 px el desplazamiento quede limitado al contenedor ni que la página no se desborde. No se realizó la comprobación visual en navegador y no se generaron capturas.
- 
-## 9. Lighthouse
- 
-| Pantalla | Dispositivo | Puntaje de accesibilidad (antes) | Puntaje (después) | Captura |
-|---|---|---|---|---|
-| Inicio de sesión | Escritorio | No ejecutado | No ejecutado | No disponible |
-| Inicio de sesión | Móvil | No ejecutado | No ejecutado | No disponible |
-| Registro | Escritorio | No ejecutado | No ejecutado | No disponible |
-| Pantalla interna (por ejemplo, Mis citas) | Escritorio | No ejecutado | No ejecutado | No disponible |
- 
-No se obtuvieron resultados de Lighthouse: la herramienta no se ejecutó y no hay auditorías fallidas ni correcciones que registrar.
- 
-## 10. Hallazgos y plan de corrección
+## 10. Lighthouse
+
+La medición se realizó con Lighthouse, categoría **Accessibility**, en la pantalla de **Inicio de sesión**. Procedimiento: abrir DevTools, seleccionar **Lighthouse**, marcar **Accessibility** y pulsar **Analyze page load**.
+
+| Pantalla | Puntaje de accesibilidad | Problemas encontrados | Captura |
+|---|---|---|---|
+| Inicio de sesión | ___ / 100 | Sin problemas relevantes reportados | 
+
+![Lighthouse - Inicio de sesión](imagenes/lighthouse-login.png)
+
+## 11. Mensajes de error en el login
+
+### Comprobaciones
+
+- Ingresar un documento o contraseña incorrectos y observar el mensaje.
+- Comprobar si el mensaje comunica claramente el rechazo.
+- Verificar en el código que el mensaje se presenta mediante `role="alert"`.
+- Confirmar que el error incluye texto y no depende únicamente del color.
+- Revisar en la pestaña **Network** que la respuesta del servidor sea HTTP 401.
+
+En la comprobación manual se ingresaron credenciales incorrectas. Se observó el mensaje **“Documento o contraseña incorrectos.”**, considerado claro, y se verificó una respuesta HTTP 401 del servidor. El código coloca el mensaje en un elemento con `role="alert"` y presenta texto además del color. No se realizó una prueba de anuncio con lector de pantalla.
+
+| Comprobación | Resultado | Observación |
+|---|---|---|
+| Mensaje con documento o contraseña incorrectos | Verificado manualmente | “Documento o contraseña incorrectos.” |
+| Claridad del mensaje | Claro | Informa que el documento o la contraseña no son correctos. |
+| Elemento con `role="alert"` | Presente en el código | El anuncio con lector de pantalla no se comprobó. |
+| El error no depende solo del color | Verificado en la interfaz | El error incluye el mensaje textual. |
+| Respuesta HTTP 401 | Verificada manualmente | El servidor respondió 401. |
+
+![Mensaje de error en el inicio de sesión](imagenes/error-login.png)
+## 12. Hallazgos y plan de corrección
  
 Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera molestia o riesgo), **Baja** (mejora recomendada).
  
@@ -179,7 +317,7 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
 | H-10 | No hay resultados manuales de NVDA, zoom al 200 %, Lighthouse ni capturas móviles/contraste | Validación pendiente | Baja | Varias | Ejecutar las comprobaciones de las secciones 3 y 6–9 y adjuntar evidencias reales | Pendiente de ejecución |
 
  
-## 11. Justificación de decisiones de diseño
+## 13. Justificación de decisiones de diseño
  
 | Decisión | Justificación (legibilidad, contraste, percepción) |
 |---|---|
@@ -193,26 +331,11 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
 | Objetivos táctiles de al menos 40 px | Facilitan el uso en móvil y para personas con poca precisión motriz |
 | Movimiento reducido respetado | Evita malestar a personas sensibles al movimiento |
  
-## 12. Conclusiones
+## 14. Conclusiones
 
 La inspección de `ScheduleGrid.tsx` muestra una grilla de lunes a sábado, de 10:00 a 19:00; no se ejecutó una prueba funcional específica para esos valores. El CSS actual define foco visible en controles y placeholders con `--muted`; los ratios consignados en la sección 5 son cálculos previos, no mediciones realizadas en esta revisión.
 
 El 2026-12-11, las pruebas dirigidas de accesibilidad y recursos locales pasaron con **25 pruebas en 4 archivos**. Incluyen comprobaciones axe de nueve pantallas y ocho estados modales; axe desactiva `color-contrast` y verifica únicamente impactos `serious` y `critical`. Las pruebas del modal y de `Field` también pasaron. Por separado, `auth-429.test.tsx` pasó **2 pruebas**. La suite completa del frontend no se ejecutó para esta actualización.
 
 No se realizaron pruebas manuales de teclado, NVDA, zoom al 200 %, viewport a 390 px, Lighthouse ni contraste con herramienta del navegador. No se generaron capturas. Esas validaciones siguen pendientes y no se presentan aquí como resultados obtenidos.
- 
-## 13. Anexo: evidencias
- 
-No se generaron capturas para esta revisión. Las comprobaciones automatizadas se documentan con sus comandos y archivos de prueba; las salidas de terminal no se guardaron como archivos.
- 
-| N.º | Descripción | Archivo |
-|---|---|---|
-| 1 | Lighthouse: no ejecutado; sin reporte ni captura | No disponible |
-| 2 | Zoom al 200 %: no comprobado; sin captura | No disponible |
-| 3 | Viewport a 390 px: no comprobado; sin captura | No disponible |
-| 4 | Selector de contraste del navegador: no utilizado; sin captura | No disponible |
-| 5 | Pruebas dirigidas: `npm test -- src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx src/recursos-locales.test.ts` — 25 pruebas aprobadas en 4 archivos; salida de terminal no guardada | `frontend/src/pages/accessibility.test.tsx`, `frontend/src/components/modal-accessibility.test.tsx`, `frontend/src/components/ui-field.test.tsx`, `frontend/src/recursos-locales.test.ts` |
-| 6 | Retry-After: `npm test -- src/pages/auth-429.test.tsx` — 2 pruebas aprobadas; salida de terminal no guardada | `frontend/src/pages/auth-429.test.tsx` |
-| 7 | Inspección de código S3: la grilla muestra lunes a sábado y horas de 10:00 a 19:00; no se ejecutó prueba funcional específica | `frontend/src/pages/citas/ScheduleGrid.tsx` |
-| 8 | Suite completa del frontend: no ejecutada para esta actualización | No disponible |
  
