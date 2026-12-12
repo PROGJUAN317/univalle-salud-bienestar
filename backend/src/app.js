@@ -10,13 +10,16 @@ const consultaProfesionalesRouter = require('./routes/consulta-profesionales');
 const citasRouter = require('./routes/citas');
 const cronogramaRouter = require('./routes/cronograma');
 const inscripcionesRouter = require('./routes/inscripciones');
+const usuariosRouter = require('./routes/usuarios');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
 const { crearServicioEventos } = require('./services/eventos');
 const { crearServicioInscripciones } = require('./services/inscripciones');
 const { crearServicioCitas } = require('./services/citas');
+const { crearServicioUsuarios } = require('./services/usuarios');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
+const { rutaSinConsulta } = require('./middlewares/ruta-sin-consulta');
 
 const LIMITES_LOGIN_POR_DEFECTO = {
   ventanaMs: 15 * 60 * 1000,
@@ -36,6 +39,7 @@ function createApp({
   servicioEventos = crearServicioEventos({ db }),
   servicioInscripciones = crearServicioInscripciones({ pool: db }),
   servicioCitas = crearServicioCitas({ db }),
+  servicioUsuarios = crearServicioUsuarios({ db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -61,7 +65,7 @@ function createApp({
   app.use((req, res, next) => {
     const inicio = Date.now();
     res.on('finish', () => {
-      logger.info({ method: req.method, url: req.originalUrl, status: res.statusCode, ms: Date.now() - inicio }, 'petición');
+      logger.info({ method: req.method, url: rutaSinConsulta(req), status: res.statusCode, ms: Date.now() - inicio }, 'petición');
     });
     next();
   });
@@ -131,6 +135,13 @@ function createApp({
     config,
     logger,
     servicioInscripciones,
+  }));
+
+  app.use('/api/usuarios', usuariosRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioUsuarios,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.

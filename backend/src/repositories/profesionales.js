@@ -32,4 +32,16 @@ async function listarActivos(db, especialidad = null) {
   return rows;
 }
 
-module.exports = { crear, buscarPorId, listarActivos };
+// Devuelve null si la persona no tiene perfil profesional.
+async function actualizarActivoPorUsuario(cliente, { usuario_id, activo }) {
+  const { rows } = await cliente.query(
+    `UPDATE profesionales
+     SET activo = $2
+     WHERE usuario_id = $1
+     RETURNING id`,
+    [usuario_id, activo]
+  );
+  return rows[0] || null;
+}
+
+module.exports = { crear, buscarPorId, listarActivos, actualizarActivoPorUsuario };

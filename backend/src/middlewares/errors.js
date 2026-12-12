@@ -1,4 +1,5 @@
 const { ZodError } = require('zod');
+const { rutaSinConsulta } = require('./ruta-sin-consulta');
 
 // Error esperado de negocio: lleva un mensaje comprensible para la persona usuaria.
 class AppError extends Error {
@@ -45,7 +46,7 @@ function errorHandler({ logger }) {
       );
     }
     // Error inesperado: se registra sin cuerpo de la petición para no exponer datos personales.
-    logger.error({ err: { message: err.message, stack: err.stack }, url: req.originalUrl }, 'Error no controlado');
+    logger.error({ err: { message: err.message, stack: err.stack }, url: rutaSinConsulta(req) }, 'Error no controlado');
     return res.status(500).json(
       crearRespuestaError('ERROR_INTERNO', 'Ocurrió un error inesperado. Intenta de nuevo.')
     );
