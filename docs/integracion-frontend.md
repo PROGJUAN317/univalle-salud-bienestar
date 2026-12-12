@@ -125,9 +125,12 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
 
 **Qué está de ejemplo y hay que reemplazar**
 
-- `Events`: los cuatro eventos, los cupos y los participantes son fijos; inscribirse, crear, editar y
-  eliminar solo modifican el estado local. El choque «mismo día y hora» se valida en el front con datos
-  falsos; las reglas de cupos e inscripción única (reglas 3 y 4) deben responderlas el servidor.
+- `Events`: la vista comunitaria ya consulta eventos reales y permite inscribirse mediante el backend;
+  tras el éxito actualiza localmente el estado de inscripción y los cupos de la tarjeta. La cancelación
+  de la inscripción propia está conectada en «Mis inscripciones». La vista administrativa todavía usa
+  eventos y participantes de ejemplo; crear, editar y cancelar eventos y gestionar participantes siguen
+  pendientes de conectarse a sus endpoints. El servidor es la autoridad para las reglas de cupos e
+  inscripción única.
 - `AdminPanel`: las cifras (248 usuarios, 36 citas, 67 %…) son inventadas.
 - `Professionals`: la tabla y la creación son de ejemplo; al crear un profesional se muestra una
   contraseña temporal una sola vez.
@@ -137,14 +140,16 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
 app (el backend aún no tiene el endpoint). `useAuth().refrescarPerfil()` sirve para actualizar el
 perfil después de cambiarla.
 
-**Endpoints que necesita:** listar eventos con cupos disponibles, inscribirse / cancelar inscripción,
-crear / editar / eliminar evento (admin), participantes de un evento, resumen para el panel,
-crear / listar profesionales (admin) y cambiar contraseña. Existe un repositorio de eventos en otra
-rama del backend: confirmar con su autor qué rutas expondrá.
+**Endpoints:** la consulta comunitaria usa `GET /api/eventos`; la inscripción usa
+`POST /api/eventos/:id/inscripciones`; «Mis inscripciones» usa `GET /api/inscripciones` y
+`DELETE /api/inscripciones/:id`. El backend también dispone de rutas administrativas para crear,
+editar y cancelar eventos y consultar participantes. Siguen pendientes de integración la gestión
+administrativa de eventos y profesionales, el resumen del panel y el cambio obligatorio de contraseña.
 
-**Hecho cuando:** un paciente puede inscribirse y cancelar con los mensajes del servidor (cupos
-agotados, inscripción duplicada), el administrador gestiona eventos y profesionales con datos reales, el
-panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede pasar de esa pantalla.
+**Hecho cuando:** la inscripción comunitaria y su cancelación usan los endpoints reales y muestran
+los resultados y errores contractuales; el administrador gestiona eventos y profesionales con datos
+reales, el panel muestra cifras reales y quien tiene `debe_cambiar_contrasena` no puede pasar de esa
+pantalla.
 
 ---
 

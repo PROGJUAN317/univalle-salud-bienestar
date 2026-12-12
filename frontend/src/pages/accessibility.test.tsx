@@ -20,7 +20,10 @@ import Schedule from "./citas/Schedule";
 import ScheduleGrid from "./citas/ScheduleGrid";
 import Events from "./eventos/Events";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const pantallas = [
   {
@@ -63,18 +66,35 @@ const pantallas = [
 
 const abrirModales = [
   {
-    nombre: "cancelación de cita",
-    abrir: () => {
+    nombre: "detalle de una cita",
+    abrir: async () => {
+      const cita = {
+        id: 21,
+        paciente_id: 42,
+        profesional_id: "8",
+        inicio: "2099-12-10T16:00:00.000Z",
+        fin: "2099-12-10T17:00:00.000Z",
+        motivo: "Consulta de bienestar",
+        estado: "activa",
+        origen: "autogestion",
+        creada_por_id: 42,
+        cancelada_por_id: null,
+        cancelada_en: null,
+        motivo_cancelacion: null,
+        creado_en: "2099-12-01T15:00:00.000Z",
+      };
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const ruta = String(entrada);
+        const cuerpo = ruta === "/api/profesionales"
+          ? { profesionales: [] }
+          : ruta === "/api/citas/21"
+            ? { cita }
+            : { datos: [cita], pagina: 1, limite: 50, total: 1 };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
       const { container } = render(<Appointments onReschedule={vi.fn()} />);
-      fireEvent.click(screen.getAllByRole("button", { name: "Cancelar" })[0]);
-      return container;
-    },
-  },
-  {
-    nombre: "cancelación de una cita del cronograma",
-    abrir: () => {
-      const { container } = render(<ScheduleGrid />);
-      fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Ver detalles" }));
+      await screen.findByRole("dialog", { name: "Detalles de la cita" });
       return container;
     },
   },
@@ -145,14 +165,28 @@ async function esperarSinViolacionesGraves(container: HTMLElement) {
 }
 
 describe("accesibilidad de pantallas con axe", () => {
-  it.each(pantallas)("no presenta violaciones graves en $nombre", async ({ renderizar }) => {
+  it.each(pantallas)("no presenta violaciones graves en $nombre", async ({ nombre, renderizar }) => {
+    if (nombre === "Citas") {
+      vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL) => {
+        const cuerpo = String(entrada) === "/api/profesionales"
+          ? { profesionales: [] }
+          : { datos: [], pagina: 1, limite: 50, total: 0 };
+        return new Response(JSON.stringify(cuerpo), { status: 200 });
+      }));
+    }
+    if (nombre === "Cronograma profesional") {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ citas: [] }),
+        { status: 200 },
+      )));
+    }
     const { container } = render(renderizar());
 
     await esperarSinViolacionesGraves(container);
   });
 
   it.each(abrirModales)("no presenta violaciones graves en el modal de $nombre", async ({ abrir }) => {
-    const container = abrir();
+    const container = await abrir();
 
     expect(screen.getByRole("dialog")).toBeTruthy();
     await esperarSinViolacionesGraves(container);

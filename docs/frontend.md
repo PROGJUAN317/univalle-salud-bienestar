@@ -112,10 +112,19 @@ La fecha se presenta con la zona `America/Bogota`; si la descripción es `null`,
 «Descripción no disponible». También se muestran los cupos ocupados y restantes y el estado
 cancelado mediante texto.
 
-La pantalla consulta la lista y no solicita por separado `GET /api/eventos/:id`: no hay una vista de
-detalle independiente en esta entrega. Las inscripciones tampoco están conectadas; el botón queda
-deshabilitado hasta que se implemente ese flujo. La gestión administrativa conserva sus datos de
-ejemplo y el aviso correspondiente.
+El botón «Inscribirme» envía `POST /api/eventos/:id/inscripciones`. En `201`, la tarjeta marca la
+inscripción como activa, actualiza localmente los cupos ocupados y restantes y presenta confirmación,
+sin volver a consultar el catálogo. Las respuestas `409 CUPOS_AGOTADOS`,
+`409 INSCRIPCION_DUPLICADA` y `409 EVENTO_NO_DISPONIBLE` se muestran con los mensajes contractuales
+de cupos agotados, inscripción activa, evento ocurrido o evento cancelado, según el código y estado
+del evento. Los eventos sin cupos, ya inscritos, pasados o cancelados presentan su mensaje literal y
+no permiten otro intento desde la tarjeta. Los `401` de sesión mantienen el manejo global que vuelve
+a Login; los demás errores conservan el mensaje del servidor y, para `429`, se muestra el tiempo
+indicado por `Retry-After` si viene en la respuesta.
+
+Esta pantalla no solicita por separado `GET /api/eventos/:id`: no hay una vista de detalle
+independiente en esta entrega. La vista administrativa conserva sus datos y acciones de ejemplo y el
+aviso correspondiente. La cancelación de la inscripción propia está disponible en «Mis inscripciones».
 
 ## Agendar cita: catálogo, disponibilidad y confirmación (D5a/D5b)
 
@@ -160,6 +169,64 @@ otros errores, incluidos `400`, `403`, `404` y `429`, no borran la selección. C
 Se retiró el aviso «Vista previa con datos de ejemplo» de esta pantalla porque el catálogo,
 disponibilidad y agendamiento usan el backend; el aviso se mantiene en las demás pantallas con datos
 de ejemplo, según la regla general siguiente.
+
+# Mis citas (D5c-1 y D5c-2)
+
+`frontend/src/pages/citas/Appointments.tsx` consulta `GET /api/citas?pagina=1&limite=50` y
+`GET /api/profesionales` en paralelo mediante el cliente HTTP compartido. El listado devuelve
+`{ datos, pagina, limite, total }`; cada cita contiene identificadores, instantes `inicio` y `fin`,
+`motivo`, `estado` (`activa` o `cancelada`), `origen` y datos de creación/cancelación. La navegación
+por páginas usa los valores devueltos por el servidor. El catálogo de profesionales es auxiliar: si
+falla o no contiene al profesional, se muestra `Profesional #<id>` y el listado sigue disponible.
+
+Las pestañas «Próximas», «Historial» y «Canceladas» filtran las citas reales de la página actual:
+próximas son activas desde el momento actual, historial son activas anteriores y canceladas usan
+`estado: "cancelada"`. El backend no ofrece un estado «Atendida». Las fechas y rangos horarios se
+formatean en `America/Bogota`. Si `total` es cero se indica que no hay citas registradas; si la página
+no contiene citas para la pestaña elegida, se indica que esa pestaña está vacía en la página actual.
+Los errores del listado conservan el mensaje del servidor y ofrecen reintento; en `429`, se respeta
+`Retry-After` si viene en la respuesta. Los `401` y el `403 CAMBIO_CONTRASENA_REQUERIDO` conservan el
+manejo global de sesión.
+
+Al seleccionar «Ver detalles» se consulta `GET /api/citas/:id`, que devuelve `{ cita }` con los
+campos de la cita, incluidos profesional, `inicio`, `fin`, `motivo`, `estado`, `origen`, `creado_en`
+y los campos de cancelación. Las fechas y el rango horario se presentan en `America/Bogota`; el
+catálogo existente aporta el nombre y la especialidad del profesional, con el respaldo
+`Profesional #<id>` si no está disponible. El detalle muestra carga, el mensaje del servidor y
+reintento para `400`, `403`, `404` (incluido `CITA_NO_ENCONTRADA`) y `429`; para este último respeta
+`Retry-After` si viene en la respuesta. Los `401` de sesión y el `403 CAMBIO_CONTRASENA_REQUERIDO`
+siguen bajo el manejo global del cliente. El backend no tiene rutas de cancelación ni reprogramación,
+por lo que la pantalla no simula esas operaciones. Al estar conectada a datos reales, ya no muestra
+«Vista previa con datos de ejemplo».
+
+# Cronograma profesional (D6-1)
+
+`frontend/src/pages/citas/ScheduleGrid.tsx` consulta
+`GET /api/cronograma?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` al abrir y al navegar semanas. El intervalo
+se calcula de lunes a domingo en `America/Bogota`; «Hoy» vuelve a la semana actual. La respuesta
+`{ citas }` se presenta en una grilla con fecha y horas en esa zona, `Paciente #<paciente_id>`, el
+estado real y el motivo cuando existe.
+
+Al seleccionar una cita se consulta `GET /api/citas/:id` y se muestra el detalle `{ cita }`:
+identificador, paciente, fecha y horario, motivo, estado, origen, creación y datos de cancelación
+cuando aplican. Ambas consultas muestran estado de carga, mensaje del servidor y reintento; para
+`429` usan `Retry-After` cuando está presente. Los `401` y `403 CAMBIO_CONTRASENA_REQUERIDO` siguen
+bajo el manejo global de `api.ts`. Reprogramar y cancelar quedan fuera de D6-1.
+
+# Acciones del cronograma profesional (D6-2)
+
+En el detalle de una cita activa, el profesional asignado puede reprogramar o cancelar. Para
+reprogramar, `PATCH /api/citas/:id/reprogramar` recibe `{ inicio, motivo }`; `inicio` se construye
+con la fecha y hora elegidas y el offset fijo de Bogotá (`-05:00`), y el motivo es obligatorio
+para el profesional, con 1–500 caracteres después de recortar espacios. Una respuesta `200`
+`{ cita }` actualiza el detalle y provoca una nueva consulta del cronograma.
+
+La cancelación requiere confirmación explícita. `POST /api/citas/:id/cancelacion` recibe
+`{ motivo }`, obligatorio y de 1–500 caracteres después de recortar espacios. La respuesta `200`
+`{ cita }` refleja el estado `cancelada`, `cancelada_en` y `motivo_cancelacion`, y también recarga
+el cronograma. Ambas acciones muestran el mensaje del servidor en errores `400`, `403 SIN_PERMISO`,
+`404`, `409` y `503`; ante `429` respetan `Retry-After` cuando está presente. Los errores `401` y
+`403 CAMBIO_CONTRASENA_REQUERIDO` mantienen el manejo global de `api.ts`.
 
 # Aviso de datos de ejemplo
 
