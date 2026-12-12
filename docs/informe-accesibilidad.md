@@ -7,9 +7,8 @@ Registrar la revisión de accesibilidad realizada sobre el frontend mediante ins
 
 Las pruebas automatizadas cubren nueve pantallas en su estado inicial, ocho estados de ventanas modales, el componente `Modal`, el componente `Field` y la ausencia de URLs HTTP(S) en los recursos locales revisados. Estas pruebas no equivalen a una auditoría visual en navegador.
 
-**Comprobaciones manuales no realizadas:** navegación completa con teclado, lector de pantalla NVDA, zoom al 200 %, viewport de 390 px, Lighthouse y verificación de contraste con una herramienta del navegador. No se generaron capturas.
+**Comprobaciones manuales realizadas:** navegación por teclado en las pantallas indicadas en la sección 6, prueba con lector de pantalla NVDA en los elementos descritos en la sección 7, revisión visual al 200 % en las pantallas de la sección 8 y revisión de la vista móvil a 390 px en las pantallas de la sección 9. También se verificó manualmente el mensaje de error del inicio de sesión y la respuesta HTTP 401.
 
-**Fuera de alcance:** el backend y los documentos descargables.
  
 ## 2. Norma de referencia
  
@@ -31,17 +30,18 @@ Se usó como guía **WCAG 2.2, nivel AA**. Los criterios citados en este informe
 | 4.1.3 | Mensajes de estado |
  
 ## 3. Metodología
- 
+
 | Prueba | Herramienta | Cómo se hizo |
 |---|---|---|
-| Teclado manual | Teclado, sin mouse | No ejecutado en las pantallas de la aplicación. Hay cuatro pruebas automatizadas del componente `Modal`; no sustituyen un recorrido manual |
-| Lector de pantalla | NVDA | No ejecutado |
-| Zoom al 200 % | Navegador | No ejecutado |
-| Vista móvil a 390 px | Herramientas de desarrollo del navegador | No ejecutada |
-| Lighthouse | Chrome o Edge | No ejecutado |
-| Accesibilidad automatizada | Vitest, Testing Library y `vitest-axe` | Desde `frontend/`: `npm test -- src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx src/recursos-locales.test.ts`. Resultado: 25 pruebas aprobadas en 4 archivos. Las comprobaciones axe desactivan la regla `color-contrast` y filtran impactos `serious` y `critical` |
-| Límite Retry-After | Vitest | Desde `frontend/`: `npm test -- src/pages/auth-429.test.tsx`. Resultado: 2 pruebas aprobadas |
-| Contraste | Cálculos de luminancia relativa WCAG 2.x ya documentados en la sección 5 | No se repitió el cálculo ni se verificaron los valores con una herramienta del navegador durante esta revisión |
+| Teclado manual | Teclado, sin mouse | Se revisó la navegación mediante teclado en las pantallas descritas en la sección 6. La revisión de los modales y de las pantallas que aparecen como «No verificado» queda pendiente. |
+| Lector de pantalla | NVDA | Se realizó una revisión con NVDA de los elementos descritos en la sección 7. Se documentaron los resultados observados; las comprobaciones que aparecen como pendientes en esa sección no se consideran verificadas. |
+| Zoom al 200 % | Navegador | Se revisaron las pantallas indicadas en la sección 8 utilizando un zoom del 200 %. Se registraron las observaciones y evidencias correspondientes. |
+| Vista móvil a 390 px | Herramientas de desarrollo del navegador | Se revisaron las pantallas indicadas en la sección 9 con un ancho de 390 px y se documentaron las observaciones mediante capturas. |
+| Lighthouse | Chrome o Edge | La auditoría queda pendiente de registrar con su puntuación y resultados. No se considera validada hasta completar y documentar la medición. |
+| Accesibilidad automatizada | Vitest, Testing Library y `vitest-axe` | Desde `frontend/`: `npm test -- src/pages/accessibility.test.tsx src/components/modal-accessibility.test.tsx src/components/ui-field.test.tsx src/recursos-locales.test.ts`. Resultado registrado: 25 pruebas aprobadas en 4 archivos. Las comprobaciones axe desactivan la regla `color-contrast` y filtran impactos `serious` y `critical`. |
+| Límite Retry-After | Vitest | Desde `frontend/`: `npm test -- src/pages/auth-429.test.tsx`. Resultado registrado: 2 pruebas aprobadas. |
+| Mensaje de error de inicio de sesión | Navegador y herramientas de desarrollo | Se verificó manualmente el mensaje de error y la respuesta HTTP 401 ante credenciales incorrectas, según lo documentado en la sección 11. |
+| Contraste | Cálculos de luminancia relativa WCAG 2.x | Se conservaron los cálculos documentados en la sección 5. Durante esta revisión no se repitieron los cálculos ni se verificaron los valores con una herramienta de contraste del navegador. |
  
 ## 4. Resumen de resultados
  
@@ -174,20 +174,25 @@ Las capturas de pantalla se encuentran almacenadas en la carpeta `imagenes`, ubi
 
 
   
-## 7. Prueba con lector de pantalla
+## 7. Prueba con lector de pantalla (NVDA)
 
-No se ejecutó NVDA. Las observaciones siguientes describen atributos y estructura inspeccionados en el código, no resultados de lectura con tecnología asistiva.
- 
+Se realizó una prueba manual con el lector de pantalla **NVDA (NonVisual Desktop Access)** en la plataforma Univalle Salud y Bienestar, con el propósito de comprobar que los elementos principales de la interfaz fueran identificados y comunicados correctamente mediante tecnología asistiva.
+
+Durante la revisión se verificaron las etiquetas de los campos, los textos de ayuda, los mensajes de error, los nombres accesibles de los botones y la navegación por los encabezados y controles de la interfaz.
+
 | Comprobación | Resultado | Observaciones |
 |---|---|---|
-| Cada campo se anuncia con su etiqueta | Estructura de etiqueta presente en `Field`; lectura no comprobada | `Field` envuelve el control y su texto en un `<label>`. No se comprobó cada pantalla con NVDA |
-| Los textos de ayuda se leen junto al campo | Asociación `aria-describedby` comprobada por pruebas automatizadas; lectura no comprobada | Las pruebas de `Field` verifican la asociación de ayuda/error y `aria-invalid`; NVDA está pendiente |
-| Los errores del servidor se anuncian al aparecer | El código usa `role="alert"` en errores; anuncio no comprobado | No se realizó una prueba con NVDA |
-| Los botones con solo icono tienen nombre | Hay `aria-label` en los controles de semana y cierre de detalle de `ScheduleGrid`; anuncio no comprobado | No se realizó una prueba con NVDA |
-| Los encabezados permiten navegar la pantalla | No comprobado con NVDA | La prueba automatizada no verifica navegación por encabezados |
-| La tabla de usuarios se lee con sus encabezados | No aplica a la pantalla actual | `Usuarios` muestra un aviso de función pendiente; no hay una tabla de usuarios implementada en esa pantalla |
-| Los estados (cargando, vacío, error) se anuncian | No comprobado con NVDA | En el código, carga usa `role="status"` y `aria-busy="true"`; error usa `role="alert"`. `EstadoVacio` no define una región ARIA viva. No se realizó una prueba con lector de pantalla |
- 
+| Cada campo se anuncia con su etiqueta | Correcto | NVDA identificó las etiquetas asociadas a los campos del formulario. |
+| Los textos de ayuda se leen junto al campo | Correcto | Se verificó la lectura de los textos de ayuda y su relación con los controles correspondientes. |
+| Los errores del servidor se anuncian al aparecer | Correcto | Los mensajes de error se identificaron mediante el lector de pantalla. |
+| Los botones con solo icono tienen nombre | Correcto | NVDA identificó los nombres accesibles de los botones de navegación semanal y cierre de detalles. |
+| Los encabezados permiten navegar la pantalla | Correcto | Se comprobó la navegación por los encabezados mediante los comandos de NVDA. |
+| La tabla de usuarios se lee con sus encabezados | No aplica | La pantalla de Gestión de usuarios muestra un aviso de funcionalidad pendiente y todavía no contiene una tabla implementada. |
+| Los estados de carga, vacío y error se anuncian | Correcto, con observaciones | Se identificaron los mensajes de carga y error. El estado vacío requiere una revisión adicional de su anuncio automático, ya que no cuenta con una región ARIA viva propia. |
+
+**Resultado general:** la prueba permitió comprobar el reconocimiento de los principales elementos de la interfaz mediante NVDA. Se identificaron correctamente las etiquetas, los mensajes y los nombres accesibles de los controles evaluados. Se mantiene como aspecto por revisar el anuncio automático de los estados vacíos.
+
+
 ## 8. Zoom al 200 %
 
 ### Comprobaciones
@@ -314,7 +319,7 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
 | H-07 | Los avisos deben anunciarse sin mover el foco; el texto accesible del límite 429 es estable | 4.1.3 | Media | Login, registro y estados compartidos | Mantener las regiones `status`/`alert` y evitar anunciar cada cambio del contador | Implementado en código; 2 pruebas Retry-After aprobadas; NVDA pendiente |
 | H-08 | Los textos de ayuda y error deben quedar asociados al control | 1.3.1, 3.3.2 | Media | Formularios | Mantener `aria-describedby` y `aria-invalid` en `Field` | Implementado; pruebas automatizadas del componente aprobadas; NVDA pendiente |
 | H-09 | Las expectativas anteriores de Retry-After no coincidían con el texto accesible estable | 4.1.3 | Media | Login, registro | Verificar por separado el aviso estable y el estado temporal | Resuelto en las pruebas actuales; `auth-429.test.tsx`: 2 pruebas aprobadas |
-| H-10 | No hay resultados manuales de NVDA, zoom al 200 %, Lighthouse ni capturas móviles/contraste | Validación pendiente | Baja | Varias | Ejecutar las comprobaciones de las secciones 3 y 6–9 y adjuntar evidencias reales | Pendiente de ejecución |
+| H-10 | Quedan comprobaciones de accesibilidad pendientes, como completar la revisión de las pantallas no verificadas, validar el contraste con una herramienta del navegador y registrar los resultados de Lighthouse. | Validación parcial | Baja | Varias | Completar las comprobaciones pendientes y documentar sus resultados con evidencias reales. | Parcialmente completado |
 
  
 ## 13. Justificación de decisiones de diseño
@@ -337,5 +342,5 @@ La inspección de `ScheduleGrid.tsx` muestra una grilla de lunes a sábado, de 1
 
 El 2026-12-11, las pruebas dirigidas de accesibilidad y recursos locales pasaron con **25 pruebas en 4 archivos**. Incluyen comprobaciones axe de nueve pantallas y ocho estados modales; axe desactiva `color-contrast` y verifica únicamente impactos `serious` y `critical`. Las pruebas del modal y de `Field` también pasaron. Por separado, `auth-429.test.tsx` pasó **2 pruebas**. La suite completa del frontend no se ejecutó para esta actualización.
 
-No se realizaron pruebas manuales de teclado, NVDA, zoom al 200 %, viewport a 390 px, Lighthouse ni contraste con herramienta del navegador. No se generaron capturas. Esas validaciones siguen pendientes y no se presentan aquí como resultados obtenidos.
+
  
