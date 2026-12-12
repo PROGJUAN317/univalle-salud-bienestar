@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import Welcome from "./Welcome";
 import AdminPanel from "./admin/AdminPanel";
 import Professionals from "./admin/Professionals";
@@ -33,13 +33,13 @@ afterEach(() => {
 const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
-  ["Profesionales", () => <Professionals />],
   ["Eventos", () => <Events />],
 ] as const;
 
 const pantallasParaAccesibilidad = [
   ...pantallasConDatosDeEjemplo,
   ["Gestión de eventos", () => <Events admin />],
+  ["Profesionales", () => <Professionals />],
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
   ["Cronograma semanal", () => <ScheduleGrid />],
@@ -138,7 +138,7 @@ describe("aviso de vista previa", () => {
           { status: 200 },
         )));
       }
-      if (_nombre === "Mis citas") simularCitasVacias();
+      if (_nombre === "Mis citas" || _nombre === "Profesionales") simularCitasVacias();
       if (_nombre === "Cronograma semanal") {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
           JSON.stringify({ citas: [] }),
@@ -154,6 +154,9 @@ describe("aviso de vista previa", () => {
       const { container } = render(crearPantalla());
       if (_nombre === "Mis citas") {
         await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
+      }
+      if (_nombre === "Profesionales") {
+        await screen.findByRole("heading", { name: "Sin profesionales" });
       }
       if (_nombre === "Gestión de eventos") {
         await screen.findByRole("heading", { name: "Sin eventos" });
@@ -177,13 +180,13 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
   });
 
-  it("la confirmación de creación profesional no muestra una contraseña fija", () => {
+  it("Profesionales conectada no muestra aviso, datos de ejemplo ni contraseñas", async () => {
+    simularCitasVacias();
     render(<Professionals />);
-    fireEvent.click(screen.getByRole("button", { name: /Crear profesional/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar profesional" }));
 
-    expect(screen.getByRole("dialog", { name: "Profesional creado" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sin profesionales" })).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByText("Laura Mendoza")).toBeNull();
     expect(screen.queryByText(/contraseña/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copiar contraseña" })).toBeNull();
   });
 });

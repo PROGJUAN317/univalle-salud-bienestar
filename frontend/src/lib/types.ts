@@ -17,6 +17,12 @@ export type ProfesionalesRespuesta = {
   profesionales: ProfesionalConsulta[];
 };
 
+/** Respuesta 201 de POST /api/profesionales: la contraseña temporal solo llega esta vez. */
+export type CrearProfesionalRespuesta = {
+  profesional: ProfesionalConsulta & { usuario_id: string };
+  contrasena_temporal: string;
+};
+
 export type DisponibilidadProfesionalRespuesta = {
   fecha: string;
   horarios: string[];
