@@ -1,7 +1,8 @@
 # Riesgos de diseño, calidad y entrega
 
-> **Borrador inicial: el equipo debe revisarlo, ajustarlo y apropiarse de él.** El PDF pide al menos
-> dos riesgos, priorizar uno y explicar una decisión con su beneficio y al menos un costo.
+> **Estado: vigente.** Registro de los riesgos del proyecto, su prioridad y las medidas aplicadas.
+> Se actualiza en cada Pull Request que cambie un riesgo o su mitigación. Las decisiones técnicas
+> asociadas, con su beneficio y costo, están en [`docs/decisiones/`](./decisiones/).
 
 | # | Riesgo | Probabilidad | Impacto | Prioridad |
 |---|---|---|---|---|

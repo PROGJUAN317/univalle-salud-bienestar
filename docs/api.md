@@ -1,5 +1,30 @@
 # API de Univalle Salud y Bienestar
 
+## Autenticación (`/api/auth/*`)
+
+Estas rutas están documentadas en [`autenticacion.md`](./autenticacion.md):
+
+- [`POST /api/auth/registro`](./autenticacion.md#post-apiauthregistro): crea una cuenta de paciente.
+- [`POST /api/auth/login`](./autenticacion.md#post-apiauthlogin): inicia sesión y devuelve el token.
+- [`GET /api/auth/yo`](./autenticacion.md#get-apiauthyo): perfil de la sesión actual.
+- [`PATCH /api/auth/contrasena`](./autenticacion.md#patch-apiauthcontrasena): cambia la contraseña
+  (obligatorio en cuentas con `debe_cambiar_contrasena`; ver
+  [cambio obligatorio](./autenticacion.md#cambio-obligatorio-de-contraseña)).
+
+Las rutas de negocio de este documento requieren el token de `login` y, si la cuenta debe cambiar
+su contraseña, rechazan la petición con 403 hasta que lo haga. Roles y permisos:
+[`roles-y-permisos.md`](./roles-y-permisos.md).
+
+## Profesionales (`/api/profesionales`)
+
+- `POST /api/profesionales`: crea un profesional (solo administrador). Detalle en
+  [`autenticacion.md`](./autenticacion.md#crear-profesionales) y
+  [ADR 0012](./decisiones/0012-creacion-de-profesionales-con-contrasena-temporal.md).
+- [`GET /api/profesionales`](#get-apiprofesionales) y
+  [`GET /api/profesionales/:id/disponibilidad`](#get-apiprofesionalesiddisponibilidadfechaaaaa-mm-dd):
+  consulta de profesionales y horas libres, más abajo en este documento.
+- Modelo de datos: [`modelo-de-datos-profesionales.md`](./modelo-de-datos-profesionales.md).
+
 ## `POST /api/citas`
 
 Agenda una cita activa. El cuerpo requiere `profesional_id` (ID positivo) e `inicio` (fecha y hora
