@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
-import { EstadoCarga, EstadoError, Icon, PageTitle } from "@/components/ui";
+import { EstadoCarga, EstadoError, Field, Icon, PageTitle } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import type { CronogramaCita, CronogramaRespuesta, DetalleCitaProfesionalRespuesta } from "@/lib/types";
+import type {
+  CancelarCitaPayload,
+  CancelarCitaRespuesta,
+  CronogramaCita,
+  CronogramaRespuesta,
+  DetalleCitaProfesionalRespuesta,
+  ReprogramarCitaPayload,
+  ReprogramarCitaRespuesta,
+} from "@/lib/types";
 
 const ZONA = "America/Bogota";
 const HORAS = Array.from({ length: 10 }, (_, indice) => `${indice + 10}:00`);
@@ -73,6 +81,13 @@ function SemanaGrid() {
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [intentoDetalle, setIntentoDetalle] = useState(0);
   const [detalle, setDetalle] = useState<Solicitud<CronogramaCita> | { tipo: "inactivo" }>({ tipo: "inactivo" });
+  const [accion, setAccion] = useState<"reprogramar" | "cancelar" | null>(null);
+  const [nuevaFecha, setNuevaFecha] = useState("");
+  const [nuevaHora, setNuevaHora] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<{ mensaje: string; reintentarHasta: number | null } | null>(null);
+  const [confirmacion, setConfirmacion] = useState("");
   const lunes = sumarDias(hoy, -((new Date(`${hoy}T00:00:00Z`).getUTCDay() + 6) % 7) + desplazamiento * 7);
   const domingo = sumarDias(lunes, 6);
 
@@ -106,8 +121,43 @@ function SemanaGrid() {
 
   const esperaCronograma = usarReintento(cronograma.tipo === "error" ? cronograma.reintentarHasta : null);
   const esperaDetalle = usarReintento(detalle.tipo === "error" ? detalle.reintentarHasta : null);
+  const esperaAccion = usarReintento(errorAccion?.reintentarHasta ?? null);
   const citas = cronograma.tipo === "exito" ? cronograma.datos : [];
   const seleccion = detalle.tipo === "exito" ? detalle.datos : null;
+
+  async function enviarAccion(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const motivoLimpio = motivo.trim();
+    if (!motivoLimpio || motivoLimpio.length > 500) {
+      setErrorAccion({ mensaje: "Escribe un motivo de 1 a 500 caracteres.", reintentarHasta: null });
+      return;
+    }
+    if (!seleccion || !accion) return;
+    setEnviando(true);
+    setErrorAccion(null);
+    setConfirmacion("");
+    try {
+      const respuesta = accion === "reprogramar"
+        ? await api.patch<ReprogramarCitaRespuesta>(
+          `/citas/${encodeURIComponent(String(seleccion.id))}/reprogramar`,
+          { inicio: `${nuevaFecha}T${nuevaHora}:00-05:00`, motivo: motivoLimpio } satisfies ReprogramarCitaPayload,
+        )
+        : await api.post<CancelarCitaRespuesta>(
+          `/citas/${encodeURIComponent(String(seleccion.id))}/cancelacion`,
+          { motivo: motivoLimpio } satisfies CancelarCitaPayload,
+        );
+      setDetalle({ tipo: "exito", datos: respuesta.cita });
+      setAccion(null);
+      setMotivo("");
+      setConfirmacion(accion === "reprogramar" ? "La cita fue reprogramada." : "La cita fue cancelada.");
+      setIntento((n) => n + 1);
+    } catch (error: unknown) {
+      const estado = mensajeError(error, "No se pudo completar la acción. Intenta de nuevo.");
+      if (estado) setErrorAccion(estado);
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   return <>
     <PageTitle eyebrow="Agenda profesional" title="Cronograma semanal" description="Consulta las citas asignadas a tu perfil." />
@@ -146,7 +196,11 @@ function SemanaGrid() {
       </div>
       {seleccionada !== null && <aside className="consult-panel">
         <div className="consult-head"><span className="tag">Detalle de cita</span>
-          <button type="button" className="icon-button" aria-label="Cerrar detalles de la cita" onClick={() => setSeleccionada(null)}><Icon name="close" /></button>
+          <button type="button" className="icon-button" aria-label="Cerrar detalles de la cita" onClick={() => {
+            setSeleccionada(null);
+            setAccion(null);
+            setConfirmacion("");
+          }}><Icon name="close" /></button>
         </div>
         {detalle.tipo === "cargando" && <EstadoCarga mensaje="Cargando detalles…" />}
         {detalle.tipo === "error" && <EstadoError mensaje={detalle.mensaje} onReintentar={() => setIntentoDetalle((n) => n + 1)} reintentarEn={esperaDetalle} />}
@@ -165,6 +219,45 @@ function SemanaGrid() {
             <div><dt>Motivo de cancelación</dt><dd>{seleccion.motivo_cancelacion || "No se indicó un motivo."}</dd></div>
           </>}
         </dl>}
+        {confirmacion && <p role="status">{confirmacion}</p>}
+        {seleccion?.estado === "activa" && <>
+          {!accion && <div className="form-actions">
+            <button type="button" className="btn secondary" onClick={() => {
+              setNuevaFecha(fechaCita(seleccion.inicio));
+              setNuevaHora(horaCita(seleccion.inicio));
+              setMotivo("");
+              setErrorAccion(null);
+              setAccion("reprogramar");
+            }}>Reprogramar</button>
+            <button type="button" className="btn text-danger" onClick={() => {
+              setMotivo("");
+              setErrorAccion(null);
+              setAccion("cancelar");
+            }}>Cancelar cita</button>
+          </div>}
+          {accion && <form onSubmit={enviarAccion}>
+            {accion === "reprogramar" && <>
+              <Field label="Nueva fecha"><input type="date" required value={nuevaFecha} onChange={(evento) => setNuevaFecha(evento.target.value)} /></Field>
+              <Field label="Nueva hora de inicio (Bogotá)"><input type="time" required value={nuevaHora} onChange={(evento) => setNuevaHora(evento.target.value)} /></Field>
+            </>}
+            <Field label={accion === "cancelar" ? "Motivo de cancelación" : "Motivo de reprogramación"} help="Obligatorio, de 1 a 500 caracteres.">
+              <textarea required minLength={1} maxLength={500} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />
+            </Field>
+            {errorAccion && <div role="alert">
+              <p>{errorAccion.mensaje}</p>
+              {esperaAccion !== undefined && esperaAccion > 0 && <p role="status">Podrás reintentar en {esperaAccion} s.</p>}
+            </div>}
+            <div className="form-actions">
+              <button type="button" className="btn secondary" disabled={enviando} onClick={() => {
+                setAccion(null);
+                setErrorAccion(null);
+              }}>Volver</button>
+              <button type="submit" className={accion === "cancelar" ? "btn text-danger" : "btn primary"} disabled={enviando || (esperaAccion !== undefined && esperaAccion > 0)}>
+                {enviando ? "Guardando…" : accion === "cancelar" ? "Confirmar cancelación" : "Guardar reprogramación"}
+              </button>
+            </div>
+          </form>}
+        </>}
       </aside>}
     </div>}
   </>;
