@@ -12,6 +12,7 @@ const fetchSimulado = vi.fn<typeof fetch>();
 const citaActiva: CronogramaCita = {
   id: 21,
   paciente_id: 42,
+  paciente_nombre: "Ana Prueba",
   profesional_id: "8",
   inicio: "2026-12-10T16:00:00.000Z",
   fin: "2026-12-10T17:00:00.000Z",
@@ -115,7 +116,7 @@ describe("ScheduleGrid", () => {
     configurarBackend();
     render(<ScheduleGrid />);
 
-    expect(await screen.findByRole("button", { name: /Paciente #42/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Ana Prueba/ })).toBeTruthy();
     expect(fetchSimulado).toHaveBeenCalledWith(
       "/api/cronograma?desde=2026-12-07&hasta=2026-12-13",
       expect.objectContaining({ method: "GET" }),
@@ -152,13 +153,13 @@ describe("ScheduleGrid", () => {
   it("carga y muestra el detalle completo de una cita activa", async () => {
     configurarBackend();
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
 
     const panel = await screen.findByText("Orientación académica");
     const detalles = panel.closest("aside") as HTMLElement;
     expect(fetchSimulado).toHaveBeenCalledWith("/api/citas/21", expect.objectContaining({ method: "GET" }));
     expect(within(detalles).getByText("21")).toBeTruthy();
-    expect(within(detalles).getByText("Paciente #42")).toBeTruthy();
+    expect(within(detalles).getByText("Ana Prueba")).toBeTruthy();
     expect(within(detalles).getByText(/jueves, 10 de diciembre de 2026/)).toBeTruthy();
     expect(within(detalles).getByText(/11:00 – 12:00/)).toBeTruthy();
     expect(within(detalles).getByText("Autogestión")).toBeTruthy();
@@ -178,7 +179,7 @@ describe("ScheduleGrid", () => {
       return respuestaJson({ citas: [citaActiva] });
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
 
     expect(screen.getByRole("status").textContent).toBe("Cargando detalles…");
     resolver?.(respuestaJson({ cita: citaActiva }));
@@ -190,7 +191,7 @@ describe("ScheduleGrid", () => {
       errorDetalle: { status: 404, codigo: "CITA_NO_ENCONTRADA", mensaje: "La cita indicada no existe." },
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     expect(await screen.findByRole("alert")).toBeTruthy();
 
     configurarBackend();
@@ -208,7 +209,7 @@ describe("ScheduleGrid", () => {
     };
     configurarBackend({ citas: [cancelada], detalle: cancelada });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     const panel = (await screen.findByText("La persona no puede asistir.")).closest("aside") as HTMLElement;
 
     expect(within(panel).getByText("Cancelada")).toBeTruthy();
@@ -220,7 +221,7 @@ describe("ScheduleGrid", () => {
   it("muestra formularios de acciones solo para citas activas", async () => {
     configurarBackend();
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
 
     expect(screen.getByRole("button", { name: "Reprogramar" })).toBeTruthy();
@@ -232,7 +233,7 @@ describe("ScheduleGrid", () => {
     async (accion) => {
       configurarBackend();
       render(<ScheduleGrid />);
-      fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
       await screen.findByText("Orientación académica");
       fireEvent.click(screen.getByRole("button", { name: accion }));
 
@@ -249,7 +250,7 @@ describe("ScheduleGrid", () => {
   it("reprograma con offset de Bogotá, actualiza el detalle y recarga el cronograma", async () => {
     configurarBackend();
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
     fireEvent.change(screen.getByLabelText("Nueva fecha"), { target: { value: "2026-12-15" } });
@@ -270,7 +271,7 @@ describe("ScheduleGrid", () => {
   it("requiere confirmación explícita para cancelar y actualiza la cita", async () => {
     configurarBackend();
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
     fireEvent.change(campoMotivo("cancelación"), { target: { value: "No podré asistir" } });
@@ -296,7 +297,7 @@ describe("ScheduleGrid", () => {
   ])("muestra mensaje del servidor al fallar la acción con $status", async ({ status, codigo, mensaje }) => {
     configurarBackend({ errorAccion: { status, codigo, mensaje } });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
     fireEvent.change(screen.getByLabelText("Nueva fecha"), { target: { value: "2026-12-15" } });
@@ -316,7 +317,7 @@ describe("ScheduleGrid", () => {
       },
     });
     render(<AuthProvider><AgendaConSesion /></AuthProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
     fireEvent.change(campoMotivo("cancelación"), { target: { value: "Motivo válido" } });
@@ -331,7 +332,7 @@ describe("ScheduleGrid", () => {
       retryAfter: "30",
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
     fireEvent.change(campoMotivo("cancelación"), { target: { value: "Motivo válido" } });
@@ -347,7 +348,7 @@ describe("ScheduleGrid", () => {
       errorAccion: { status: 429, codigo: "LIMITE_DE_SOLICITUDES", mensaje: "Límite alcanzado." },
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
     fireEvent.change(campoMotivo("cancelación"), { target: { value: "Motivo válido" } });
@@ -361,7 +362,7 @@ describe("ScheduleGrid", () => {
   it("no presenta violaciones graves o críticas de axe con el formulario desplegado", async () => {
     configurarBackend();
     const { container } = render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     await screen.findByText("Orientación académica");
     fireEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
     expect((await axe(container)).violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
@@ -402,7 +403,7 @@ describe("ScheduleGrid", () => {
       },
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("La cita indicada no existe.");
   });
 
@@ -412,7 +413,7 @@ describe("ScheduleGrid", () => {
       retryAfter: "30",
     });
     render(<ScheduleGrid />);
-    fireEvent.click(await screen.findByRole("button", { name: /Paciente #42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Prueba/ }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("Demasiadas solicitudes.");
     expect(screen.getByRole("status").textContent).toContain("Podrás reintentar en 30 s.");
@@ -433,7 +434,7 @@ describe("ScheduleGrid", () => {
   it("no presenta violaciones graves o críticas de axe en el cronograma", async () => {
     configurarBackend();
     const { container } = render(<ScheduleGrid />);
-    await screen.findByRole("button", { name: /Paciente #42/ });
+    await screen.findByRole("button", { name: /Ana Prueba/ });
     const resultado = await axe(container);
     expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });

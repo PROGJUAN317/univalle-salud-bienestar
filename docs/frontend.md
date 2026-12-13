@@ -251,7 +251,7 @@ reales, la pantalla no muestra «Vista previa con datos de ejemplo».
 `frontend/src/pages/citas/ScheduleGrid.tsx` consulta
 `GET /api/cronograma?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` al abrir y al navegar semanas. El intervalo
 se calcula de lunes a domingo en `America/Bogota`; «Hoy» vuelve a la semana actual. La respuesta
-`{ citas }` se presenta en una grilla con fecha y horas en esa zona, `Paciente #<paciente_id>`, el
+`{ citas }` se presenta en una grilla con fecha y horas en esa zona, el nombre del paciente (`paciente_nombre`), el
 estado real y el motivo cuando existe.
 
 Al seleccionar una cita se consulta `GET /api/citas/:id` y se muestra el detalle `{ cita }`:

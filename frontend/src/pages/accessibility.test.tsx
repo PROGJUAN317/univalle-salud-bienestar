@@ -71,6 +71,7 @@ const abrirModales = [
       const cita = {
         id: 21,
         paciente_id: 42,
+        paciente_nombre: "Ana Prueba",
         profesional_id: "8",
         inicio: "2099-12-10T16:00:00.000Z",
         fin: "2099-12-10T17:00:00.000Z",
@@ -104,6 +105,7 @@ const abrirModales = [
       const cita = {
         id: 22,
         paciente_id: 42,
+        paciente_nombre: "Ana Prueba",
         profesional_id: "8",
         inicio: "2099-12-10T16:00:00.000Z",
         fin: "2099-12-10T17:00:00.000Z",
@@ -134,6 +136,7 @@ const abrirModales = [
       const cita = {
         id: 23,
         paciente_id: 42,
+        paciente_nombre: "Ana Prueba",
         profesional_id: "8",
         inicio: "2099-12-10T16:00:00.000Z",
         fin: "2099-12-10T17:00:00.000Z",

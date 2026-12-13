@@ -11,6 +11,14 @@ const ACCIONES: Record<string, string> = {
   "usuario.cambiar_rol": "Cambio de rol",
   "usuario.cambiar_estado": "Cuenta activada o desactivada",
   "profesional.crear": "Profesional creado",
+  "cita.agendar": "Cita agendada",
+  "cita.reprogramar": "Cita reprogramada",
+  "cita.cancelar": "Cita cancelada",
+  "evento.crear": "Evento creado",
+  "evento.editar": "Evento editado",
+  "evento.cancelar": "Evento cancelado",
+  "inscripcion.crear": "Inscripción creada",
+  "inscripcion.cancelar": "Inscripción cancelada",
 };
 
 const ORIGENES = { autogestion: "Autogestión", administrativa: "Administrativa" };
@@ -64,7 +72,7 @@ function Bitacora() {
       <PageTitle
         eyebrow="Administración"
         title="Bitácora"
-        description="Cuentas creadas y cambios de rol o estado. No incluye datos de salud ni contraseñas."
+        description="Quién hizo cada cambio en cuentas, citas, eventos e inscripciones. No incluye el motivo de las citas ni contraseñas."
       />
       <form className="surface bitacora-filtros" onSubmit={filtrar} noValidate>
         <Field label="Acción">

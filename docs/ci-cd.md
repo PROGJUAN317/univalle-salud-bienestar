@@ -18,16 +18,19 @@ sensibles (riesgo R3). Para demostrarlo: agregar un `console.log` en una rama y 
 
 - **Qué es:** imagen Docker del backend con el frontend incluido.
 - **Dónde:** GitHub Container Registry, `ghcr.io/<usuario>/univalle-salud-bienestar`, pestaña *Packages* del repositorio.
-- **Relación con el código:** cada imagen lleva como etiqueta el **SHA completo del commit** que la generó; `latest` apunta a la última de `main`.
+- **Relación con el código:** cada imagen lleva la etiqueta `sha-` seguida del **SHA completo del commit** que la generó; `latest` apunta a la última de `main`.
 
-## Entrega (borrador a completar cuando exista el despliegue)
+## Entrega
+
+Todavía no hay un servicio publicado. Los pasos y las variables están en la
+[guía de despliegue](./despliegue.md).
 
 | Paso | ¿Automático? |
 |---|---|
 | Pruebas y lint en cada PR | Automático |
 | Revisión y aprobación del PR por otra persona | Decisión humana |
 | Fusión (squash) a `main` y publicación de la imagen | Automático tras la aprobación |
-| Despliegue a producción (Render) | Pendiente: se propone un *Environment* de GitHub con aprobación manual |
+| Despliegue a producción (propuesta: Render) | Manual: una persona corre las migraciones y elige el SHA de la imagen |
 
 ## Observabilidad
 

@@ -54,20 +54,23 @@ Se calculan al pedirlas, en una sentencia, para que todas las cifras sean del mi
 
 **Costo.** Cada consulta recorre las tablas. A esta escala es aceptable.
 
+## Decisión 6: citas, eventos e inscripciones
+
+Se registran agendar, reprogramar y cancelar una cita; crear, editar y cancelar un evento; e
+inscribirse y cancelar la inscripción. Un intento rechazado no deja registro.
+
+- **Origen:** es `autogestion` cuando actúa el propio titular y `administrativa` cuando actúa otra
+  persona, sea el administrador o el profesional asignado. El actor dice cuál de los dos fue.
+- **Eventos:** no tienen titular, porque no afectan a una sola persona.
+
+**Beneficio.** Se sabe quién movió o canceló la cita de otra persona, sin guardar el motivo.
+
+**Costo.** Estas operaciones ahora dependen de la tabla `auditoria`: sin la migración 006 fallan. El
+motivo de una reprogramación sigue sin guardarse.
+
 ## Cómo registrar otra operación
 
-Citas, eventos e inscripciones todavía no escriben en la bitácora. Para agregarlas:
-
-1. Incluir la acción en `ACCIONES` de `backend/src/repositories/auditoria.js`, como `cita.cancelar`.
+1. Incluir la acción en `ACCIONES` de `backend/src/repositories/auditoria.js`.
 2. Agregar su texto en `frontend/src/pages/admin/Bitacora.tsx`.
-3. Llamar a `registrar` dentro de `ejecutarEnTransaccion`, con el mismo cliente:
-
-```js
-await auditoria.registrar(cliente, {
-  actor_id: ejecutorId,       // quien tiene la sesión
-  titular_id: cita.paciente_id,
-  accion: 'cita.cancelar',
-  entidad_id: cita.id,
-  origen: 'administrativa',   // o 'autogestion'
-});
-```
+3. Llamar a `registrar` dentro de `ejecutarEnTransaccion`, con el mismo cliente, como en
+   `backend/src/services/citas.js`.

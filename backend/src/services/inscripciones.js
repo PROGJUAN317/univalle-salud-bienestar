@@ -1,11 +1,12 @@
 const { AppError } = require('../middlewares/errors');
+const auditoriaRepo = require('../repositories/auditoria');
 const eventosRepo = require('../repositories/eventos');
 const inscripcionesRepo = require('../repositories/inscripciones');
 const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { cuposEvento } = require('./rules/cupos-evento');
 const { inscripcionUnica } = require('./rules/inscripcion-unica');
-const { puedeSobre, resolverTitular } = require('./permisos');
+const { origenDe, puedeSobre, resolverTitular } = require('./permisos');
 
 const MENSAJE_DUPLICADA = 'Ya tienes una inscripción activa en este evento.';
 const MENSAJE_YA_CANCELADA = 'Esta inscripción ya fue cancelada.';
@@ -15,6 +16,7 @@ function crearServicioInscripciones({
   pool,
   eventos = eventosRepo,
   inscripciones = inscripcionesRepo,
+  auditoria = auditoriaRepo,
   usuariosDe = crearRepositorioUsuarios,
   ahora = () => new Date(),
 }) {
@@ -60,13 +62,21 @@ function crearServicioInscripciones({
         const cupos = cuposEvento(evento, activas);
         if (!cupos.validar) throw new AppError(cupos.mensaje, 409, 'CUPOS_AGOTADOS');
 
-        // 8. Insertar; ejecutarEnTransaccion confirma.
-        return inscripciones.crear(client, {
+        // 8. Insertar y dejar el registro en la bitácora; ejecutarEnTransaccion confirma los dos.
+        const inscripcion = await inscripciones.crear(client, {
           evento_id: eventoId,
           usuario_id: titularId,
           origen,
           inscrita_por_id: ejecutadaPorId,
         });
+        await auditoria.registrar(client, {
+          actor_id: ejecutadaPorId,
+          titular_id: titularId,
+          accion: 'inscripcion.crear',
+          entidad_id: inscripcion.id,
+          origen,
+        });
+        return inscripcion;
       });
     } catch (error) {
       // Segunda defensa de la regla 4: el índice único de la base responde con el mismo mensaje.
@@ -104,6 +114,13 @@ function crearServicioInscripciones({
         cancelada_por_id: solicitante.id,
       });
       if (!cancelada) throw new AppError(MENSAJE_YA_CANCELADA, 409, 'INSCRIPCION_YA_CANCELADA');
+      await auditoria.registrar(client, {
+        actor_id: solicitante.id,
+        titular_id: inscripcion.usuario_id,
+        accion: 'inscripcion.cancelar',
+        entidad_id: inscripcion.id,
+        origen: origenDe(solicitante.id, inscripcion.usuario_id),
+      });
       return cancelada;
     });
   }

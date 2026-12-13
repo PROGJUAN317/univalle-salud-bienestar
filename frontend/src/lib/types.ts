@@ -89,6 +89,7 @@ export type EstadoCita = "activa" | "cancelada";
 export type CitaDetalle = {
   id: string | number;
   paciente_id: string | number;
+  paciente_nombre: string;
   profesional_id: string | number;
   inicio: string;
   fin: string;
@@ -102,7 +103,8 @@ export type CitaDetalle = {
   creado_en: string;
 };
 
-export type CitaCreada = Omit<CitaDetalle, "estado"> & { estado: "activa" };
+/** POST /api/citas no repite el nombre del paciente. */
+export type CitaCreada = Omit<CitaDetalle, "estado" | "paciente_nombre"> & { estado: "activa" };
 
 export type CrearCitaRespuesta = {
   cita: CitaCreada;

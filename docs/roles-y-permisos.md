@@ -159,8 +159,8 @@ El detalle de las decisiones está en el
 ## Uso actual de `auditoria:consultar` y `metricas:consultar`
 
 `GET /api/auditoria` y `GET /api/metricas` usan `protegida(accion)`: solo entra el administrador. La
-bitácora registra cuentas creadas, profesionales creados y cambios de rol o estado. Citas, eventos e
-inscripciones aún no se registran ([ADR 0019](./decisiones/0019-bitacora-y-metricas.md)).
+bitácora registra cuentas y profesionales creados, cambios de rol o estado, y los cambios en citas,
+eventos e inscripciones ([ADR 0019](./decisiones/0019-bitacora-y-metricas.md)).
 
 ## Límites de la matriz
 

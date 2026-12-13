@@ -26,7 +26,9 @@ function crearServicio({ evento = actual, ocupados = 0 } = {}) {
   };
   const inscripciones = { contarActivasPorEvento: jest.fn().mockResolvedValue(ocupados) };
   const enTransaccion = jest.fn(async (_db, operacion) => operacion(cliente));
-  const servicio = crearServicioEventos({ db, eventos, inscripciones, enTransaccion, ahora: () => AHORA });
+  const servicio = crearServicioEventos({
+    db, eventos, inscripciones, enTransaccion, auditoria: { registrar: jest.fn() }, ahora: () => AHORA,
+  });
   return { servicio, db, cliente, eventos, enTransaccion };
 }
 
@@ -175,7 +177,7 @@ describe('PATCH /api/eventos/:id', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers['cache-control']).toBe('no-store');
     expect(respuesta.body).toEqual({ evento });
-    expect(servicioEventos.editarEvento).toHaveBeenCalledWith('7', { cupos: 30 });
+    expect(servicioEventos.editarEvento).toHaveBeenCalledWith('7', { cupos: 30 }, '42');
   });
 
   test.each(['paciente', 'profesional'])('un %s no puede editar eventos: 403', async (rol) => {

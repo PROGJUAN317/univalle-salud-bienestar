@@ -1,7 +1,9 @@
 const { AppError } = require('../middlewares/errors');
+const auditoriaRepo = require('../repositories/auditoria');
 const citasRepository = require('../repositories/citas');
+const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { ConflictoDeHorario } = require('../errors/conflicto-de-horario');
-const { puedeSobre, mismoId } = require('./permisos');
+const { puedeSobre, mismoId, origenDe } = require('./permisos');
 const { agendarCita } = require('./agendar-cita');
 const { reprogramarCita } = require('./reprogramar-cita');
 const { cancelarCita } = require('./cancelar-cita');
@@ -117,9 +119,30 @@ function obtenerSemanaActualBogota(ahora) {
   return { desde, hasta: sumarDias(desde, 6) };
 }
 
-function crearServicioCitas({ db, ahora = () => new Date() }) {
+function crearServicioCitas({
+  db,
+  ahora = () => new Date(),
+  auditoria = auditoriaRepo,
+  enTransaccion = ejecutarEnTransaccion,
+}) {
+  // La cita y su registro en la bitácora se guardan juntos o no se guardan (ADR 0019). Los
+  // rechazos se lanzan dentro de la transacción para que se revierta.
   async function agendar(datos) {
-    const resultado = await agendarCita(db, datos, ahora());
+    return enTransaccion(db, async (cliente) => {
+      const cita = await agendarEn(cliente, datos);
+      await auditoria.registrar(cliente, {
+        actor_id: datos.ejecutorId,
+        titular_id: datos.titularId,
+        accion: 'cita.agendar',
+        entidad_id: cita.id,
+        origen: datos.origen,
+      });
+      return cita;
+    });
+  }
+
+  async function agendarEn(cliente, datos) {
+    const resultado = await agendarCita(cliente, datos, ahora());
     if (resultado.validar) return resultado.cita;
 
     const status = ERRORES_AGENDAMIENTO[resultado.codigo];
@@ -180,30 +203,41 @@ function crearServicioCitas({ db, ahora = () => new Date() }) {
     return cita;
   }
 
+  // Ejecuta un cambio sobre una cita existente y lo registra en la misma transacción.
+  async function cambiarYRegistrar(usuario, cita, accion, errores, cambiar) {
+    return enTransaccion(db, async (cliente) => {
+      const { cita: cambiada } = lanzarErrorOperacion(await cambiar(cliente), errores);
+      await auditoria.registrar(cliente, {
+        actor_id: usuario.id,
+        titular_id: cita.paciente_id,
+        accion,
+        entidad_id: cita.id,
+        origen: origenDe(usuario.id, cita.paciente_id),
+      });
+      return { ...cambiada, paciente_nombre: cita.paciente_nombre };
+    });
+  }
+
   async function reprogramar(usuario, { citaId, nuevoInicio, motivo }) {
     return conErroresBaseDatos(async () => {
       const cita = await obtenerCitaEnAlcance(usuario, citaId, 'citas:reprogramar');
-      const resultado = await reprogramarCita(db, {
-        citaId,
-        ejecutorId: usuario.id,
-        ejecutorEsProfesional: usuario.rol === 'profesional'
-          && mismoId(usuario.id, cita.profesional_usuario_id),
-        nuevoInicio,
-        motivo,
-      }, ahora());
-      return lanzarErrorOperacion(resultado, ERRORES_REPROGRAMACION).cita;
+      return cambiarYRegistrar(usuario, cita, 'cita.reprogramar', ERRORES_REPROGRAMACION, (cliente) =>
+        reprogramarCita(cliente, {
+          citaId,
+          ejecutorId: usuario.id,
+          ejecutorEsProfesional: usuario.rol === 'profesional'
+            && mismoId(usuario.id, cita.profesional_usuario_id),
+          nuevoInicio,
+          motivo,
+        }, ahora()));
     });
   }
 
   async function cancelar(usuario, { citaId, motivo }) {
     return conErroresBaseDatos(async () => {
-      await obtenerCitaEnAlcance(usuario, citaId, 'citas:cancelar');
-      const resultado = await cancelarCita(db, {
-        citaId,
-        ejecutorId: usuario.id,
-        motivo,
-      }, ahora());
-      return lanzarErrorOperacion(resultado, ERRORES_CANCELACION).cita;
+      const cita = await obtenerCitaEnAlcance(usuario, citaId, 'citas:cancelar');
+      return cambiarYRegistrar(usuario, cita, 'cita.cancelar', ERRORES_CANCELACION, (cliente) =>
+        cancelarCita(cliente, { citaId, ejecutorId: usuario.id, motivo }, ahora()));
     });
   }
 
