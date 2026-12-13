@@ -215,8 +215,8 @@ describeConBase('administración de usuarios con PostgreSQL temporal', () => {
       const a = await crearUsuario('administrador');
       const b = await crearUsuario('administrador');
       return Promise.allSettled([
-        servicio.cambiarRol(b.id, 'paciente'),
-        servicio.cambiarEstado(a.id, false),
+        servicio.cambiarRol(b.id, 'paciente', a.id),
+        servicio.cambiarEstado(a.id, false, b.id),
       ]);
     }
 

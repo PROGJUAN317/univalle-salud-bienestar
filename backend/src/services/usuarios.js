@@ -1,4 +1,5 @@
 const { AppError } = require('../middlewares/errors');
+const auditoriaRepo = require('../repositories/auditoria');
 const profesionalesRepo = require('../repositories/profesionales');
 const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
@@ -13,13 +14,14 @@ function crearServicioUsuarios({
   db,
   usuariosDe = crearRepositorioUsuarios,
   profesionales = profesionalesRepo,
+  auditoria = auditoriaRepo,
   ejecutarTransaccion = ejecutarEnTransaccion,
 }) {
   async function buscarPorDocumento(numeroDocumento) {
     return usuariosDe(db).buscarPorNumeroDocumento(numeroDocumento);
   }
 
-  async function modificar(usuarioId, cambios) {
+  async function modificar(usuarioId, cambios, { actorId, accion }) {
     return ejecutarTransaccion(db, async (cliente) => {
       const usuarios = usuariosDe(cliente);
 
@@ -48,14 +50,28 @@ function crearServicioUsuarios({
         throw new AppError(MENSAJE_SIN_ESPECIALIDAD, 409, 'PROFESIONAL_SIN_ESPECIALIDAD');
       }
 
-      return usuarios.actualizarRolYEstado({ id: usuarioId, rol: nuevo.rol, activo: nuevo.activo });
+      const modificado = await usuarios.actualizarRolYEstado({ id: usuarioId, rol: nuevo.rol, activo: nuevo.activo });
+
+      // 4. La bitácora va en la misma transacción. Si el valor ya era ese, no hubo cambio que registrar.
+      if (nuevo.rol !== actual.rol || nuevo.activo !== actual.activo) {
+        await auditoria.registrar(cliente, {
+          actor_id: actorId,
+          titular_id: usuarioId,
+          accion,
+          entidad_id: usuarioId,
+          origen: 'administrativa',
+        });
+      }
+      return modificado;
     });
   }
 
   return {
     buscarPorDocumento,
-    cambiarRol: (usuarioId, rol) => modificar(usuarioId, { rol }),
-    cambiarEstado: (usuarioId, activo) => modificar(usuarioId, { activo }),
+    cambiarRol: (usuarioId, rol, actorId) =>
+      modificar(usuarioId, { rol }, { actorId, accion: 'usuario.cambiar_rol' }),
+    cambiarEstado: (usuarioId, activo, actorId) =>
+      modificar(usuarioId, { activo }, { actorId, accion: 'usuario.cambiar_estado' }),
   };
 }
 

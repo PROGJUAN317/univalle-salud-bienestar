@@ -115,6 +115,7 @@ Los resultados se registran según las comprobaciones realizadas. Las pantallas 
 | Eventos | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-eventos-1.png` |
 | Agenda del profesional | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
 | Panel del administrador | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
+| Bitácora (filtros y tabla) | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
 | Usuarios (buscador y diálogos) | No verificado | No verificado | No verificado | No verificado | Pendiente de revisión manual. | No generada |
 | Mis inscripciones | Sí | Sí | Sí | Sí | Navegación y operación mediante teclado comprobadas. | `imagenes/teclado-mis-inscripciones-1.png` |
 | Mi perfil | Sí | Sí | Sí | Sí | Navegación y activación de elementos comprobadas. | `imagenes/teclado-mi-perfil-1.png` |

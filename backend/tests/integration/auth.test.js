@@ -43,6 +43,7 @@ function crearDbConBarreraExistencia(db) {
   });
 
   return {
+    connect: () => db.connect(),
     async query(sql, valores) {
       const resultado = await db.query(sql, valores);
       if (sql.includes('SELECT') && sql.includes('AS existe') && consultas < 2) {

@@ -156,6 +156,12 @@ Las tres usan `protegida(accion)`, así que paciente y profesional reciben 403. 
 El detalle de las decisiones está en el
 [ADR 0018](./decisiones/0018-administracion-de-usuarios.md).
 
+## Uso actual de `auditoria:consultar` y `metricas:consultar`
+
+`GET /api/auditoria` y `GET /api/metricas` usan `protegida(accion)`: solo entra el administrador. La
+bitácora registra cuentas creadas, profesionales creados y cambios de rol o estado. Citas, eventos e
+inscripciones aún no se registran ([ADR 0019](./decisiones/0019-bitacora-y-metricas.md)).
+
 ## Límites de la matriz
 
 - Los permisos comunes permiten intentar la operación, pero no conceden acceso general a datos de

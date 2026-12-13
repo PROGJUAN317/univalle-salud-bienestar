@@ -11,6 +11,7 @@ const citasRouter = require('./routes/citas');
 const cronogramaRouter = require('./routes/cronograma');
 const inscripcionesRouter = require('./routes/inscripciones');
 const usuariosRouter = require('./routes/usuarios');
+const administracionRouter = require('./routes/administracion');
 const { crearRepositorioUsuarios } = require('./repositories/usuarios');
 const { crearServicioProfesionales } = require('./services/profesionales');
 const { crearServicioConsultaProfesionales } = require('./services/consulta-profesionales');
@@ -18,6 +19,9 @@ const { crearServicioEventos } = require('./services/eventos');
 const { crearServicioInscripciones } = require('./services/inscripciones');
 const { crearServicioCitas } = require('./services/citas');
 const { crearServicioUsuarios } = require('./services/usuarios');
+const { crearServicioAuditoria } = require('./services/auditoria');
+const { crearServicioMetricas } = require('./services/metricas');
+const { crearCuentaConBitacora } = require('./services/auth');
 const { crearRespuestaError, notFound, errorHandler } = require('./middlewares/errors');
 const { rutaSinConsulta } = require('./middlewares/ruta-sin-consulta');
 
@@ -40,6 +44,8 @@ function createApp({
   servicioInscripciones = crearServicioInscripciones({ pool: db }),
   servicioCitas = crearServicioCitas({ db }),
   servicioUsuarios = crearServicioUsuarios({ db }),
+  servicioAuditoria = crearServicioAuditoria({ db }),
+  servicioMetricas = crearServicioMetricas({ db }),
 }) {
   const app = express();
   app.set('env', config.nodeEnv);
@@ -91,6 +97,7 @@ function createApp({
   app.use('/api', healthRouter({ db }));
   app.use('/api/auth', authRouter({
     usuariosRepository,
+    crearCuenta: crearCuentaConBitacora(db),
     config,
     rateLimits: { ...LIMITES_LOGIN_POR_DEFECTO, ...authRateLimits },
   }));
@@ -142,6 +149,14 @@ function createApp({
     config,
     logger,
     servicioUsuarios,
+  }));
+
+  app.use('/api', administracionRouter({
+    usuariosRepository,
+    config,
+    logger,
+    servicioAuditoria,
+    servicioMetricas,
   }));
 
   // Aquí se registrarán las demás rutas de negocio.

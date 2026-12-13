@@ -70,7 +70,7 @@ describe('POST /api/profesionales', () => {
     expect(respuesta.headers['cache-control']).toBe('no-store');
     expect(respuesta.body).toEqual(resultado);
     expect(respuesta.body).not.toHaveProperty('contrasena_hash');
-    expect(servicioProfesionales.crearProfesional).toHaveBeenCalledWith(datosProfesional);
+    expect(servicioProfesionales.crearProfesional).toHaveBeenCalledWith(datosProfesional, '42');
   });
 
   test('rechaza una especialidad inválida antes de llamar al servicio', async () => {
