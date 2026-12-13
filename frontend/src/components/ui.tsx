@@ -259,26 +259,3 @@ export function EstadoSesionTerminada() {
     </div>
   );
 }
-
-export function AvisoDependencia({
-  etiqueta,
-  titulo,
-  mensaje,
-  detalle,
-}: {
-  etiqueta: string;
-  titulo: string;
-  mensaje: string;
-  detalle: string;
-}) {
-  const tituloId = useId();
-
-  return (
-    <section className="surface dependency-card" aria-labelledby={tituloId}>
-      <span className="dependency-label"><Icon name="info" size={18} />{etiqueta}</span>
-      <h2 id={tituloId}>{titulo}</h2>
-      <p>{mensaje}</p>
-      <p className="dependency-detail">{detalle}</p>
-    </section>
-  );
-}

@@ -94,8 +94,8 @@ describe('validación de la entrada', () => {
     const { pedir, servicio } = preparar();
     await pedir('patch', '/api/usuarios/7/rol', { rol: 'paciente', activo: false });
     await pedir('patch', '/api/usuarios/7/estado', { activo: false, rol: 'administrador' });
-    expect(servicio.cambiarRol).toHaveBeenCalledWith('7', 'paciente');
-    expect(servicio.cambiarEstado).toHaveBeenCalledWith('7', false);
+    expect(servicio.cambiarRol).toHaveBeenCalledWith('7', 'paciente', '42');
+    expect(servicio.cambiarEstado).toHaveBeenCalledWith('7', false, '42');
   });
 });
 

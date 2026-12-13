@@ -43,6 +43,40 @@ export type UsuarioModificado = { id: string; nombre_completo: string; rol: Role
 /** Respuesta 200 de PATCH /api/usuarios/:id/rol y /estado. */
 export type UsuarioModificadoRespuesta = { usuario: UsuarioModificado };
 
+/** GET /api/metricas: solo conteos. por_rol y por_vinculo cuentan cuentas activas. */
+export type Metricas = {
+  usuarios: {
+    activos: number;
+    inactivos: number;
+    por_rol: Record<Role, number>;
+    por_vinculo: Record<"estudiante" | "trabajador", number>;
+  };
+  citas: {
+    por_estado: Record<"activa" | "cancelada", number>;
+    proximas: number;
+    proximas_por_especialidad: Record<EspecialidadProfesional, number>;
+  };
+  eventos: { proximos: number; cupos: number; cupos_ocupados: number };
+};
+
+export type MetricasRespuesta = { metricas: Metricas };
+
+export type RegistroAuditoria = {
+  id: string;
+  ocurrido_en: string;
+  accion: string;
+  entidad: string;
+  entidad_id: string;
+  origen: "autogestion" | "administrativa";
+  actor_id: string;
+  actor_nombre: string | null;
+  titular_id: string | null;
+  titular_nombre: string | null;
+};
+
+/** GET /api/auditoria: del registro más reciente al más antiguo. */
+export type AuditoriaRespuesta = { registros: RegistroAuditoria[]; pagina: number; limite: number; total: number };
+
 export type CrearCitaPayload = {
   /** Solo administradores: persona a cuyo nombre queda la cita. */
   titular_id?: string;

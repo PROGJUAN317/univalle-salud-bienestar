@@ -24,12 +24,14 @@ function crearDependencias({ crearUsuario, crearProfesional } = {}) {
     }),
   };
   const ejecutarTransaccion = jest.fn((_db, operacion) => operacion(cliente));
+  const auditoria = { registrar: jest.fn() };
   const bcryptjs = { hash: jest.fn().mockResolvedValue('hash-bcrypt-prueba') };
   const generarTemporal = jest.fn().mockReturnValue('Abcdef234567');
   const servicio = crearServicioProfesionales({
     db,
     usuariosRepositoryFactory,
     profesionalesRepository,
+    auditoria,
     ejecutarTransaccion,
     bcryptjs,
     generarTemporal,

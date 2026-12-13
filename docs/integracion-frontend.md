@@ -144,7 +144,8 @@ dato de ejemplo en el código y los errores del servidor (cruce de horario, sesi
   eventos reales y crea eventos mediante el backend; no usa los datos de ejemplo ni sus acciones falsas.
   También permite editar, cancelar y consultar inscritos mediante las rutas administrativas. El servidor
   es la autoridad para las reglas de cupos e inscripción única.
-- `AdminPanel`: las cifras (248 usuarios, 36 citas, 67 %…) son inventadas.
+- `AdminPanel`: conectada. Muestra los conteos de `GET /api/metricas`.
+- `Bitacora`: conectada. Lista `GET /api/auditoria` con filtros por acción y fechas, 20 por página.
 - `Professionals`: conectada. Lista los profesionales activos con `GET /api/profesionales` y crea
   cuentas con `POST /api/profesionales`. La contraseña temporal de la respuesta `201` se muestra una
   sola vez, vive solo en el estado del diálogo y se descarta al cerrarlo.
@@ -174,7 +175,6 @@ y muestran el mensaje del servidor. Cancelar usa `DELETE /api/eventos/:id`; la r
 en estado `cancelado` sin borrar el registro ni sus inscripciones. «Ver inscritos» consulta
 `GET /api/eventos/:id/inscripciones`, que incluye inscripciones activas y canceladas. Ambas acciones
 muestran errores del servidor; `429` presenta `Retry-After` y `401` mantiene la gestión global de sesión.
-También sigue pendiente de integración el resumen del panel.
 
 **Mis inscripciones (D7c):** `GET /api/inscripciones` y `GET /api/eventos` cargan las inscripciones
 propias y sus cupos. La pantalla muestra estados activos/cancelados, fechas en `America/Bogota`,

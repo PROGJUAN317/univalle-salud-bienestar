@@ -32,12 +32,12 @@ afterEach(() => {
 
 const pantallasConDatosDeEjemplo = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
-  ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Eventos", () => <Events />],
 ] as const;
 
 const pantallasParaAccesibilidad = [
   ...pantallasConDatosDeEjemplo,
+  ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Gestión de eventos", () => <Events admin />],
   ["Profesionales", () => <Professionals />],
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],

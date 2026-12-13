@@ -17,7 +17,7 @@ Se consideran estos flujos del frontend:
 - Cancelación y reprogramación desde el cronograma profesional.
 - Inscripción a eventos y consulta/cancelación desde “Mis inscripciones”.
 - Gestión de eventos para administración, incluida la confirmación rotulada “Sí, eliminar”.
-- Búsqueda de cuentas y cambio de rol o estado en Gestión de usuarios; mensaje de limitación en Bitácora.
+- Búsqueda de cuentas y cambio de rol o estado en Gestión de usuarios; consulta de la Bitácora con filtros.
 
 La revisión se basa en inspección del código y pruebas automatizadas existentes. No sustituye una sesión observada con usuarios.
 

@@ -57,6 +57,44 @@ Respuestas de las dos rutas `PATCH`:
 - **409** `ULTIMO_ADMINISTRADOR`: el cambio dejaría el sistema sin administradores activos.
 - **409** `PROFESIONAL_SIN_ESPECIALIDAD`: solo en `/rol`; la persona no tiene perfil profesional.
 
+## `GET /api/auditoria`
+
+Bitácora, del registro más reciente al más antiguo. Solo administradores (`auditoria:consultar`).
+Decisiones en el [ADR 0019](./decisiones/0019-bitacora-y-metricas.md).
+
+Filtros opcionales: `accion` (`usuario.crear`, `usuario.cambiar_rol`, `usuario.cambiar_estado` o
+`profesional.crear`), `desde` y `hasta` (`AAAA-MM-DD`, días completos de Bogotá), `pagina` (1 por
+defecto) y `limite` (50 por defecto, máximo 100).
+
+```json
+{ "registros": [
+  { "id": "5", "ocurrido_en": "2026-12-12T23:30:00.000Z", "accion": "usuario.cambiar_rol",
+    "entidad": "usuario", "entidad_id": "7", "origen": "administrativa",
+    "actor_id": "1", "actor_nombre": "Admin Demo", "titular_id": "7", "titular_nombre": "Ana Prueba" }
+], "pagina": 1, "limite": 50, "total": 1 }
+```
+
+- **400** `DATOS_INVALIDOS`: acción, fecha, página o límite inválidos, o `hasta` anterior a `desde`.
+- **401/403**: sesión no válida, cambio obligatorio de contraseña o rol sin permiso.
+
+## `GET /api/metricas`
+
+Conteos para el panel, sin datos personales. Solo administradores (`metricas:consultar`).
+
+```json
+{ "metricas": {
+  "usuarios": { "activos": 12, "inactivos": 2,
+    "por_rol": { "paciente": 8, "profesional": 3, "administrador": 1 },
+    "por_vinculo": { "estudiante": 7, "trabajador": 5 } },
+  "citas": { "por_estado": { "activa": 9, "cancelada": 4 }, "proximas": 4,
+    "proximas_por_especialidad": { "psicologia": 3, "odontologia": 1 } },
+  "eventos": { "proximos": 6, "cupos": 40, "cupos_ocupados": 10 }
+} }
+```
+
+`por_rol` y `por_vinculo` cuentan cuentas activas. Una cita pasada sigue como `activa`, así que
+`proximas` cuenta solo las que aún no empiezan. `eventos` cuenta los activos que aún no ocurren.
+
 ## `POST /api/citas`
 
 Agenda una cita activa. El cuerpo requiere `profesional_id` (ID positivo) e `inicio` (fecha y hora

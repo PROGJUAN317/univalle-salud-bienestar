@@ -11,12 +11,12 @@ sesiones con usuarios) deben confirmarse en GitHub antes de la sustentación.
 | Requisito | Evidencia | Estado |
 |---|---|---|
 | Quién usa el producto y qué necesidad atiende | `README.md` | ✅ |
-| Dos tipos de información relacionados | Migraciones `001` a `005` en `db/migrations/` (usuarios, profesionales, citas, eventos, inscripciones) | ✅ |
+| Dos tipos de información relacionados | Migraciones `001` a `006` en `db/migrations/` (usuarios, profesionales, citas, eventos, inscripciones, auditoría) | ✅ |
 | Registrar, consultar y editar | `backend/src/routes/` y `docs/api.md` (crear, listar, reprogramar/editar y cancelar citas y eventos) | ✅ |
 | Al menos dos reglas de negocio | `backend/src/services/rules/`, `docs/reglas-de-negocio.md` | ✅ |
 | Mensajes comprensibles al validar | `backend/src/schemas/` (Zod), `backend/src/middlewares/errors.js` | 🟡 |
 | Datos guardados de forma permanente | Neon + migraciones | 🟡 |
-| Riesgos y decisiones con beneficio y costo | `docs/riesgos.md`, `docs/decisiones/` (ADR 0001 a 0017, numeración única) | ✅ |
+| Riesgos y decisiones con beneficio y costo | `docs/riesgos.md`, `docs/decisiones/` (ADR 0001 a 0019, numeración única) | ✅ |
 | Ramas, commits y Pull Requests revisados | Historial y PRs del repo | 🟡 |
 | Pruebas de reglas (válido, rechazo, límite) e integración | `backend/tests/unit/`, `backend/tests/integration/` (incluye concurrencia de citas y cupos) y pruebas del frontend | ✅ |
 | CI: construir, probar, informar, bloquear si falla | `.github/workflows/ci.yml` | 🟡 |
@@ -42,7 +42,7 @@ sesiones con usuarios) deben confirmarse en GitHub antes de la sustentación.
 | Guía de estilo (logo, tipografía, paleta) | `docs/guia-de-estilo.md` y página Avances | ✅ |
 | Seguridad básica (datos, autenticación, cifrado) | `backend/` | 🟡 |
 | Optimización de carga | `frontend/` | ⬜ |
-| Panel de administración y gestión de usuarios | `frontend/src/pages/admin/` + `backend/`; gestión de eventos, alta de profesionales, rol y estado de usuarios, y citas a nombre de otra persona en el frontend; panel con cifras de ejemplo y bitácora pendiente | 🟡 |
+| Panel de administración y gestión de usuarios | `frontend/src/pages/admin/` + `backend/`; gestión de eventos, alta de profesionales, rol y estado de usuarios, y citas a nombre de otra persona; panel con cifras reales y bitácora de cuentas y roles | ✅ |
 | Multiplataforma e idioma de la interfaz (es/en) | `frontend/` | ⬜ |
 | SEO básico | `frontend/` | ⬜ |
 | Metodología ágil documentada | `docs/metodologia-agil.md`; falta enlazar GitHub Projects y confirmar cadencia y retrospectivas | 🟡 |

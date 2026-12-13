@@ -21,14 +21,14 @@ module.exports = function usuariosRouter({ usuariosRepository, config, logger, s
   router.patch('/:id/rol', ...protegida('usuarios:gestionar'), async (req, res) => {
     const { id } = usuarioIdSchema.parse(req.params);
     const { rol } = cambiarRolSchema.parse(req.body ?? {});
-    const usuario = await servicioUsuarios.cambiarRol(id, rol);
+    const usuario = await servicioUsuarios.cambiarRol(id, rol, req.usuario.id);
     res.set('Cache-Control', 'no-store').json({ usuario });
   });
 
   router.patch('/:id/estado', ...protegida('usuarios:gestionar'), async (req, res) => {
     const { id } = usuarioIdSchema.parse(req.params);
     const { activo } = cambiarEstadoSchema.parse(req.body ?? {});
-    const usuario = await servicioUsuarios.cambiarEstado(id, activo);
+    const usuario = await servicioUsuarios.cambiarEstado(id, activo, req.usuario.id);
     res.set('Cache-Control', 'no-store').json({ usuario });
   });
 
