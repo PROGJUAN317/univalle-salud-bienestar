@@ -20,7 +20,7 @@ function crearDependencias({
   const pool = { connect: jest.fn().mockResolvedValue(client) };
   const eventos = { bloquearPorId: jest.fn().mockResolvedValue(evento) };
   const inscripciones = { buscarPorId: jest.fn().mockResolvedValue(inscripcion), cancelar };
-  const servicio = crearServicioInscripciones({ pool, eventos, inscripciones });
+  const servicio = crearServicioInscripciones({ pool, eventos, inscripciones, auditoria: { registrar: jest.fn() } });
   const sentencias = () => client.query.mock.calls.map(([sql]) => sql);
 
   return { servicio, client, eventos, inscripciones, sentencias };

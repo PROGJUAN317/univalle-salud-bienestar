@@ -100,7 +100,7 @@ Las pruebas de integración que usan base de datos requieren `DATABASE_URL` apun
 
 Todo cambio llega a `main` mediante una rama y un Pull Request revisado por otra persona.
 El CI ejecuta lint, migraciones y pruebas contra un Postgres temporal, y genera la imagen Docker.
-Detalles en [`docs/ci-cd.md`](docs/ci-cd.md).
+Detalles en [`docs/ci-cd.md`](docs/ci-cd.md). Para publicar la aplicación, ver [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Equipo
 

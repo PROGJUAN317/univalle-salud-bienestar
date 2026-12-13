@@ -295,6 +295,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                       <span className={`status ${cita.estado === "activa" ? "active" : ""}`}>{cita.estado === "activa" ? "Activa" : "Cancelada"}</span>
                     </div>
                     <h3>{nombreProfesional(cita, profesionales)}</h3>
+                    {role !== "paciente" && <p>Paciente: {cita.paciente_nombre}</p>}
                     <p>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
                   </div>
                   <div className="row-actions">
@@ -359,6 +360,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               {detalle.tipo === "exito" && (
                 <dl className="modal-summary">
                   <div><dt>Profesional</dt><dd>{nombreProfesional(detalle.cita, profesionales)}</dd></div>
+                  {role !== "paciente" && <div><dt>Paciente</dt><dd>{detalle.cita.paciente_nombre}</dd></div>}
                   {profesionales.has(String(detalle.cita.profesional_id)) && (
                     <div>
                       <dt>Especialidad</dt>
@@ -398,7 +400,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               <p>Confirma la cita que deseas cancelar:</p>
               <dl className="modal-summary">
                 <div><dt>Profesional</dt><dd>{nombreProfesional(cancelacion.cita, profesionales)}</dd></div>
-                <div><dt>Paciente</dt><dd>Paciente #{cancelacion.cita.paciente_id}</dd></div>
+                <div><dt>Paciente</dt><dd>{cancelacion.cita.paciente_nombre}</dd></div>
                 <div><dt>Fecha y hora (Bogotá)</dt><dd>
                   {formatear(cancelacion.cita.inicio, { dateStyle: "long" })} · {hora(cancelacion.cita)}
                 </dd></div>

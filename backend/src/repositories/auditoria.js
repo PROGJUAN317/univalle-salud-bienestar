@@ -4,6 +4,14 @@ const ACCIONES = Object.freeze([
   'usuario.cambiar_rol',
   'usuario.cambiar_estado',
   'profesional.crear',
+  'cita.agendar',
+  'cita.reprogramar',
+  'cita.cancelar',
+  'evento.crear',
+  'evento.editar',
+  'evento.cancelar',
+  'inscripcion.crear',
+  'inscripcion.cancelar',
 ]);
 
 const CAMPOS = Object.freeze(['actor_id', 'titular_id', 'accion', 'entidad_id', 'origen']);

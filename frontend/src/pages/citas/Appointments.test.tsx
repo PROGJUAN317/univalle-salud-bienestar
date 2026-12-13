@@ -27,6 +27,7 @@ function crearCita(
   return {
     id,
     paciente_id: 7,
+    paciente_nombre: "Luis Paciente",
     profesional_id: "12",
     inicio,
     fin: "2026-12-10T17:00:00.000Z",
@@ -251,6 +252,17 @@ describe("Appointments", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Canceladas/ }));
     expect(document.querySelector(".appointment-card")?.textContent).toContain("Cancelada");
     expect(document.querySelector(".appointment-card")?.textContent).not.toContain("10:00 – 11:00");
+  });
+
+  it("muestra el nombre del paciente al administrador, pero no lo repite al propio paciente", async () => {
+    configurarBackend({ citas: [crearCita({ id: 1, inicio: "2026-12-12T16:00:00.000Z", estado: "activa" })] });
+    const { unmount } = render(<Appointments onReschedule={vi.fn()} role="administrador" />);
+    expect(await screen.findByText("Paciente: Luis Paciente")).toBeTruthy();
+    unmount();
+
+    render(<Appointments onReschedule={vi.fn()} />);
+    await screen.findByRole("button", { name: "Ver detalles" });
+    expect(screen.queryByText(/Luis Paciente/)).toBeNull();
   });
 
   it("distingue el listado totalmente vacío de una pestaña vacía", async () => {

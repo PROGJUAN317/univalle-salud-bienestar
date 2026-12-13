@@ -67,6 +67,12 @@ function esIdValido(id) {
   return typeof id === 'string' && /^[1-9]\d*$/.test(id);
 }
 
+// Origen que se guarda en la bitácora: si actúa el propio titular es autogestión; si actúa otra
+// persona (el administrador o el profesional asignado), es administrativa.
+function origenDe(ejecutorId, titularId) {
+  return mismoId(ejecutorId, titularId) ? 'autogestion' : 'administrativa';
+}
+
 function resolverTitular(usuario, titularSolicitadoId) {
   if (!usuario || !esIdValido(usuario.id)) {
     throw new AppError('Sesión no válida. Inicia sesión de nuevo.', 401, 'SESION_NO_VALIDA');
@@ -95,4 +101,4 @@ function resolverTitular(usuario, titularSolicitadoId) {
   return { titularId: titularSolicitadoId, origen: 'administrativa' };
 }
 
-module.exports = { PERMISOS, puede, mismoId, puedeSobre, resolverTitular };
+module.exports = { PERMISOS, puede, mismoId, puedeSobre, origenDe, resolverTitular };

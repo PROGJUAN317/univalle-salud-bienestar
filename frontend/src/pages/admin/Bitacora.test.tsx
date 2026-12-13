@@ -42,6 +42,20 @@ describe("bitácora", () => {
     expect((await axe(container)).violations).toEqual([]);
   });
 
+  it("nombra las operaciones de citas, eventos e inscripciones", async () => {
+    respuesta = pagina([
+      { ...registro, id: "8", accion: "cita.agendar", entidad: "cita" },
+      { ...registro, id: "7", accion: "evento.cancelar", entidad: "evento", titular_id: null, titular_nombre: null },
+      { ...registro, id: "6", accion: "inscripcion.crear", entidad: "inscripcion" },
+    ]);
+    render(<Bitacora />);
+    const tabla = await screen.findByRole("table");
+    expect(within(tabla).getByText("Cita agendada")).toBeTruthy();
+    expect(within(tabla).getByText("Inscripción creada")).toBeTruthy();
+    const evento = within(tabla).getByText("Evento cancelado").closest("tr")!;
+    expect(within(evento).getByText("No aplica")).toBeTruthy();
+  });
+
   it("identifica por número a quien ya no tiene cuenta", async () => {
     respuesta = pagina([{ ...registro, actor_nombre: null, titular_id: null, titular_nombre: null }]);
     render(<Bitacora />);

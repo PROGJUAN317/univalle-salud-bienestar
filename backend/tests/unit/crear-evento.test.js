@@ -15,7 +15,13 @@ function crearDependencias() {
   const eventos = {
     crear: jest.fn(async (_db, fila) => ({ id: '7', estado: 'activo', ...fila })),
   };
-  const servicio = crearServicioEventos({ db, eventos, ahora: () => AHORA });
+  const servicio = crearServicioEventos({
+    db,
+    eventos,
+    auditoria: { registrar: jest.fn() },
+    enTransaccion: (cliente, operacion) => operacion(cliente),
+    ahora: () => AHORA,
+  });
   return { servicio, db, eventos };
 }
 

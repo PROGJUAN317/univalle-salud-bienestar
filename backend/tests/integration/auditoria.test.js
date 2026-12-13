@@ -11,6 +11,9 @@ const { ejecutarEnTransaccion } = require('../../src/repositories/transacciones'
 const { crearPrimerAdmin } = require('../../src/services/auth');
 const { crearServicioProfesionales } = require('../../src/services/profesionales');
 const { crearServicioUsuarios } = require('../../src/services/usuarios');
+const { crearServicioCitas } = require('../../src/services/citas');
+const { crearServicioEventos } = require('../../src/services/eventos');
+const { crearServicioInscripciones } = require('../../src/services/inscripciones');
 
 const config = { nodeEnv: 'test', trustProxyHops: 0, jwtSecret: 'secreto-ficticio-para-auditoria' };
 
@@ -185,6 +188,151 @@ describeConBase('bitácora y métricas con PostgreSQL temporal', () => {
         .rejects.toThrow('bitácora caída');
       expect((await pool.query('SELECT 1 FROM usuarios WHERE numero_documento = $1', [datos.numero_documento])).rows)
         .toEqual([]);
+    });
+  });
+
+  describe('citas, eventos e inscripciones', () => {
+    const LUNES = '2099-01-05';
+    let paciente;
+    let usuarioProfesional;
+    let profesional;
+    const eventos = [];
+
+    const registrosDeEntidad = async (entidad, id) =>
+      (await pool.query(
+        'SELECT actor_id, titular_id, accion, origen FROM auditoria WHERE entidad = $1 AND entidad_id = $2 ORDER BY id',
+        [entidad, id]
+      )).rows;
+
+    const agendar = (actor, hora, extra = {}) => pedir(actor, 'post', '/citas', {
+      profesional_id: profesional, inicio: `${LUNES}T${hora}:00-05:00`, motivo: 'Dato reservado', ...extra,
+    });
+
+    const crearEvento = async (cupos = 5) => {
+      const respuesta = await pedir(admin, 'post', '/eventos', {
+        nombre: 'Taller de prueba', fecha_hora: '2099-01-05T15:00', cupos,
+      });
+      expect(respuesta.status).toBe(201);
+      eventos.push(respuesta.body.evento.id);
+      return respuesta.body.evento.id;
+    };
+
+    beforeAll(async () => {
+      paciente = await crearUsuario('paciente', { vinculo: 'estudiante' });
+      usuarioProfesional = await crearUsuario('profesional');
+      const { rows } = await pool.query(
+        "INSERT INTO profesionales (usuario_id, especialidad) VALUES ($1, 'psicologia') RETURNING id", [usuarioProfesional]
+      );
+      profesional = rows[0].id;
+    });
+
+    afterAll(async () => {
+      await pool.query('DELETE FROM inscripciones WHERE evento_id = ANY($1::bigint[])', [eventos]);
+      await pool.query('DELETE FROM eventos WHERE id = ANY($1::bigint[])', [eventos]);
+      await pool.query('DELETE FROM citas WHERE profesional_id = $1', [profesional]);
+    });
+
+    test('una cita deja registro al agendar, reprogramar y cancelar, según quién actúa', async () => {
+      const creada = await agendar(paciente, '10:00');
+      expect(creada.status).toBe(201);
+      const { id } = creada.body.cita;
+      expect((await pedir(usuarioProfesional, 'patch', `/citas/${id}/reprogramar`, {
+        inicio: `${LUNES}T11:00:00-05:00`, motivo: 'Dato reservado',
+      })).status).toBe(200);
+      expect((await pedir(paciente, 'post', `/citas/${id}/cancelacion`, { motivo: 'Dato reservado' })).status).toBe(200);
+
+      expect(await registrosDeEntidad('cita', id)).toEqual([
+        { actor_id: paciente, titular_id: paciente, accion: 'cita.agendar', origen: 'autogestion' },
+        { actor_id: usuarioProfesional, titular_id: paciente, accion: 'cita.reprogramar', origen: 'administrativa' },
+        { actor_id: paciente, titular_id: paciente, accion: 'cita.cancelar', origen: 'autogestion' },
+      ]);
+    });
+
+    test('agendar a nombre de otra persona guarda al administrador como actor', async () => {
+      const creada = await agendar(admin, '12:00', { titular_id: paciente });
+      expect(creada.status).toBe(201);
+      expect(await registrosDeEntidad('cita', creada.body.cita.id)).toEqual([
+        { actor_id: admin, titular_id: paciente, accion: 'cita.agendar', origen: 'administrativa' },
+      ]);
+    });
+
+    test('una cita rechazada por cruce no deja registro', async () => {
+      expect((await agendar(paciente, '14:00')).status).toBe(201);
+      const total = async () => (await pool.query(
+        "SELECT count(*)::int AS n FROM auditoria WHERE entidad = 'cita' AND titular_id = $1", [paciente]
+      )).rows[0].n;
+      const antes = await total();
+      expect((await agendar(paciente, '14:00')).status).toBe(409);
+      expect(await total()).toBe(antes);
+    });
+
+    test('un evento deja registro al crear, editar y cancelar, sin persona afectada', async () => {
+      const id = await crearEvento();
+      expect((await pedir(admin, 'patch', `/eventos/${id}`, { cupos: 8 })).status).toBe(200);
+      expect((await pedir(admin, 'delete', `/eventos/${id}`)).status).toBe(200);
+      expect((await pedir(admin, 'delete', `/eventos/${id}`)).status).toBe(409);
+      const comun = { actor_id: admin, titular_id: null, origen: 'administrativa' };
+      expect(await registrosDeEntidad('evento', id)).toEqual([
+        { ...comun, accion: 'evento.crear' },
+        { ...comun, accion: 'evento.editar' },
+        { ...comun, accion: 'evento.cancelar' },
+      ]);
+    });
+
+    test('una inscripción deja registro al crearla y al cancelarla', async () => {
+      const evento = await crearEvento();
+      const creada = await pedir(paciente, 'post', `/eventos/${evento}/inscripciones`, {});
+      expect(creada.status).toBe(201);
+      const { id } = creada.body.inscripcion;
+      expect((await pedir(admin, 'delete', `/inscripciones/${id}`)).status).toBe(200);
+      expect(await registrosDeEntidad('inscripcion', id)).toEqual([
+        { actor_id: paciente, titular_id: paciente, accion: 'inscripcion.crear', origen: 'autogestion' },
+        { actor_id: admin, titular_id: paciente, accion: 'inscripcion.cancelar', origen: 'administrativa' },
+      ]);
+    });
+
+    test('si la bitácora falla, no se guarda la cita, el evento ni la inscripción', async () => {
+      const auditoria = { registrar: jest.fn().mockRejectedValue(new Error('bitácora caída')) };
+      const citas = crearServicioCitas({ db: pool, auditoria });
+      const servicioEventos = crearServicioEventos({ db: pool, auditoria });
+      const inscripciones = crearServicioInscripciones({ pool, auditoria });
+
+      await expect(citas.agendar({
+        titularId: paciente, ejecutorId: paciente, origen: 'autogestion', profesionalId: profesional,
+        inicio: `${LUNES}T16:00:00-05:00`,
+      })).rejects.toThrow('bitácora caída');
+      expect((await pool.query(
+        'SELECT 1 FROM citas WHERE profesional_id = $1 AND inicio = $2', [profesional, `${LUNES}T16:00:00-05:00`]
+      )).rows).toEqual([]);
+
+      const cita = (await agendar(paciente, '17:00')).body.cita.id;
+      await expect(citas.cancelar({ id: paciente, rol: 'paciente' }, { citaId: cita, motivo: 'prueba' }))
+        .rejects.toThrow('bitácora caída');
+      expect((await pool.query('SELECT estado FROM citas WHERE id = $1', [cita])).rows[0].estado).toBe('activa');
+
+      const evento = await crearEvento();
+      await expect(servicioEventos.cancelarEvento(evento, admin)).rejects.toThrow('bitácora caída');
+      expect((await pool.query('SELECT estado FROM eventos WHERE id = $1', [evento])).rows[0].estado).toBe('activo');
+
+      await expect(inscripciones.inscribirse({
+        eventoId: evento, titularId: paciente, ejecutadaPorId: paciente, origen: 'autogestion',
+      })).rejects.toThrow('bitácora caída');
+      expect((await pool.query('SELECT 1 FROM inscripciones WHERE evento_id = $1', [evento])).rows).toEqual([]);
+    });
+
+    test('las citas incluyen el nombre del paciente, también al reprogramar y cancelar', async () => {
+      const { id } = (await agendar(paciente, '18:00')).body.cita;
+      const nombre = 'Persona paciente';
+      const cronograma = await pedir(usuarioProfesional, 'get', `/cronograma?desde=${LUNES}&hasta=${LUNES}`);
+      expect(cronograma.body.citas.find((cita) => cita.id === id).paciente_nombre).toBe(nombre);
+      const listado = await pedir(admin, 'get', `/citas/${id}`);
+      expect(listado.body.cita.paciente_nombre).toBe(nombre);
+      const movida = await pedir(usuarioProfesional, 'patch', `/citas/${id}/reprogramar`, {
+        inicio: `${LUNES}T19:00:00-05:00`, motivo: 'Cambio de agenda',
+      });
+      expect(movida.body.cita.paciente_nombre).toBe(nombre);
+      const cancelada = await pedir(admin, 'post', `/citas/${id}/cancelacion`, { motivo: 'prueba' });
+      expect(cancelada.body.cita.paciente_nombre).toBe(nombre);
     });
   });
 

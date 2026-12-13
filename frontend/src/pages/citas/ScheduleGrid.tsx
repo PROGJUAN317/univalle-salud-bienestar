@@ -187,7 +187,7 @@ function SemanaGrid() {
                 setIntentoDetalle(0);
                 setSeleccionada(String(cita.id));
               }}>
-                <strong>Paciente #{cita.paciente_id}</strong>
+                <strong>{cita.paciente_nombre}</strong>
                 <small>{cita.estado === "activa" ? "Activa" : "Cancelada"}{cita.motivo ? ` · ${cita.motivo}` : ""}</small>
               </button>
             ))}</div>
@@ -206,7 +206,7 @@ function SemanaGrid() {
         {detalle.tipo === "error" && <EstadoError mensaje={detalle.mensaje} onReintentar={() => setIntentoDetalle((n) => n + 1)} reintentarEn={esperaDetalle} />}
         {seleccion && <dl>
           <div><dt>Identificador</dt><dd>{seleccion.id}</dd></div>
-          <div><dt>Paciente</dt><dd>Paciente #{seleccion.paciente_id}</dd></div>
+          <div><dt>Paciente</dt><dd>{seleccion.paciente_nombre}</dd></div>
           <div><dt>Fecha y horario (Bogotá)</dt><dd>{fechaLegible(fechaCita(seleccion.inicio), {
             weekday: "long", day: "numeric", month: "long", year: "numeric",
           })} · {horaCita(seleccion.inicio)} – {horaCita(seleccion.fin)}</dd></div>

@@ -62,8 +62,9 @@ Respuestas de las dos rutas `PATCH`:
 Bitácora, del registro más reciente al más antiguo. Solo administradores (`auditoria:consultar`).
 Decisiones en el [ADR 0019](./decisiones/0019-bitacora-y-metricas.md).
 
-Filtros opcionales: `accion` (`usuario.crear`, `usuario.cambiar_rol`, `usuario.cambiar_estado` o
-`profesional.crear`), `desde` y `hasta` (`AAAA-MM-DD`, días completos de Bogotá), `pagina` (1 por
+Filtros opcionales: `accion` (`usuario.crear`, `usuario.cambiar_rol`, `usuario.cambiar_estado`,
+`profesional.crear`, `cita.agendar`, `cita.reprogramar`, `cita.cancelar`, `evento.crear`,
+`evento.editar`, `evento.cancelar`, `inscripcion.crear` o `inscripcion.cancelar`), `desde` y `hasta` (`AAAA-MM-DD`, días completos de Bogotá), `pagina` (1 por
 defecto) y `limite` (50 por defecto, máximo 100).
 
 ```json
@@ -76,6 +77,8 @@ defecto) y `limite` (50 por defecto, máximo 100).
 
 - **400** `DATOS_INVALIDOS`: acción, fecha, página o límite inválidos, o `hasta` anterior a `desde`.
 - **401/403**: sesión no válida, cambio obligatorio de contraseña o rol sin permiso.
+
+Los registros de eventos llevan `titular_id` y `titular_nombre` en `null`: no afectan a una persona.
 
 ## `GET /api/metricas`
 
@@ -141,6 +144,9 @@ administrador. El cuerpo requiere `motivo`, que se limpia de espacios sobrantes 
 - **503**: base de datos no disponible.
 
 ## `GET /api/citas`
+
+Cada cita incluye `paciente_nombre`, igual que en el detalle, en el cronograma y en las respuestas de
+reprogramar y cancelar. Solo lo recibe quien ya puede ver la cita; no se envían documento ni correo.
 
 Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional ve las
 asignadas a su perfil y aquellas donde es paciente, y el administrador ve todas. Incluye citas
