@@ -48,10 +48,10 @@ desarrollo: puede tener cuentas demo, cuya contraseña es pública en este repos
 
 ### 2. Crear el esquema
 
-Elegir el SHA completo de un commit de `main` con el CI en verde:
+Elegir el SHA completo de un commit de `main` con el CI en verde. La etiqueta lleva el prefijo `sha-`:
 
 ```powershell
-$imagen = "ghcr.io/progjuan317/univalle-salud-bienestar:SHA_COMPLETO"
+$imagen = "ghcr.io/progjuan317/univalle-salud-bienestar:sha-SHA_COMPLETO"
 ```
 
 ```powershell

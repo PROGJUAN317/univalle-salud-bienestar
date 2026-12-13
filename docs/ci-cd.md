@@ -18,7 +18,7 @@ sensibles (riesgo R3). Para demostrarlo: agregar un `console.log` en una rama y 
 
 - **Qué es:** imagen Docker del backend con el frontend incluido.
 - **Dónde:** GitHub Container Registry, `ghcr.io/<usuario>/univalle-salud-bienestar`, pestaña *Packages* del repositorio.
-- **Relación con el código:** cada imagen lleva como etiqueta el **SHA completo del commit** que la generó; `latest` apunta a la última de `main`.
+- **Relación con el código:** cada imagen lleva la etiqueta `sha-` seguida del **SHA completo del commit** que la generó; `latest` apunta a la última de `main`.
 
 ## Entrega
 
