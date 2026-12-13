@@ -25,7 +25,7 @@ minutos antes de la demostración, o pagar un mes del plan de 7 USD.
 
 | Variable | Valor |
 |---|---|
-| `DATABASE_URL` | Cadena de conexión de la base de producción en Neon |
+| `DATABASE_URL` | Cadena de conexión de la rama principal de Neon |
 | `JWT_SECRET` | Clave nueva de al menos 32 caracteres, distinta de la de desarrollo |
 | `TRUST_PROXY_HOPS` | Empieza en `1` y se ajusta en el paso 5 |
 
@@ -43,8 +43,50 @@ consola. `docker run` no lee el archivo `.env`: solo usa la base que se escribe 
 
 ### 1. Base de producción
 
-Crear en Neon un **proyecto nuevo** y copiar su cadena de conexión. No se reutiliza la base de
-desarrollo: puede tener cuentas demo, cuya contraseña es pública en este repositorio.
+Se usa el proyecto de Neon que ya existe: la **rama principal** es producción y la rama de pruebas
+queda para desarrollar.
+
+| | Rama de Neon | Dónde va su cadena de conexión |
+|---|---|---|
+| Producción | Principal (marcada como *default*) | Variables de Render |
+| Desarrollo | Pruebas | Archivo `.env` de cada persona, que no se sube |
+
+**Beneficio.** Un solo proyecto, y cada migración se prueba primero en la rama de pruebas.
+**Costo.** Las dos ramas comparten las horas de cómputo gratuitas. Además, una rama nueva copia los
+datos de la principal, incluidos los de personas reales.
+**Alternativa.** Un proyecto aparte separa todo, pero hay que administrar dos.
+
+El `.env` **no** debe apuntar a la rama principal: `npm run migrate`, `npm run seed` y las pruebas
+usan esa cadena y cambiarían producción.
+
+Antes de publicar, en el *SQL Editor* de Neon, con la **rama principal** seleccionada:
+
+```sql
+SELECT to_regclass('public.usuarios') IS NOT NULL AS hay_tablas;
+```
+
+Si responde `false`, la rama está vacía: seguir con el paso 2. Si responde `true`:
+
+```sql
+SELECT
+  (SELECT string_agg(left(nombre, 3), ', ' ORDER BY nombre) FROM schema_migrations) AS migraciones,
+  (SELECT count(*) FROM usuarios) AS cuentas,
+  (SELECT count(*) FROM usuarios WHERE correo LIKE '%.demo@correounivalle.edu.co' AND activo) AS demo_activas,
+  (SELECT count(*) FROM usuarios WHERE rol = 'administrador' AND activo
+     AND correo NOT LIKE '%.demo@correounivalle.edu.co') AS administradores_reales;
+```
+
+- **`demo_activas` mayor que 0:** la contraseña de esas cuentas es pública en este repositorio. Hay que
+  desactivarlas antes de publicar. Sus citas y eventos se conservan:
+
+  ```sql
+  UPDATE usuarios
+  SET activo = false, rol = CASE WHEN rol = 'administrador' THEN 'paciente' ELSE rol END
+  WHERE correo LIKE '%.demo@correounivalle.edu.co';
+  ```
+
+- **`administradores_reales` mayor que 0:** saltar el paso 3 y entrar con esa cuenta.
+- **Migraciones incompletas:** el paso 2 aplica solo las que faltan.
 
 ### 2. Crear el esquema
 
