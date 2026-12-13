@@ -8,7 +8,12 @@ import path from 'node:path'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // Las fuentes pequeñas se incrustarían como data:, y la CSP (font-src 'self') las bloquea.
+    assetsInlineLimit: (archivo) => (/\.(woff2?|ttf|otf)$/i.test(archivo) ? false : undefined),
+  },
   server: {
     port: 5173,
     proxy: { '/api': { target: process.env.API_URL || 'http://localhost:3000', changeOrigin: false } },
