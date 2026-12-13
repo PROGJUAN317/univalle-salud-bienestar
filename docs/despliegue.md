@@ -112,13 +112,15 @@ Con datos de una persona real del equipo. Son las mismas reglas del registro
 ([autenticación](./autenticacion.md)).
 
 ```powershell
-$env:PRIMER_ADMIN_TIPO_DOCUMENTO = Read-Host "Tipo de documento (CC, TI, CE o PA)"
-$env:PRIMER_ADMIN_NUMERO_DOCUMENTO = Read-Host "Número de documento"
-$env:PRIMER_ADMIN_NOMBRE_COMPLETO = Read-Host "Nombre completo"
-$env:PRIMER_ADMIN_CORREO = Read-Host "Correo institucional"
-$env:PRIMER_ADMIN_FECHA_NACIMIENTO = Read-Host "Fecha de nacimiento (AAAA-MM-DD)"
-$clave = Read-Host "Contraseña temporal" -AsSecureString
-$env:PRIMER_ADMIN_CONTRASENA = [Net.NetworkCredential]::new("", $clave).Password
+& {
+  $env:PRIMER_ADMIN_TIPO_DOCUMENTO = Read-Host "Tipo de documento (CC, TI, CE o PA)"
+  $env:PRIMER_ADMIN_NUMERO_DOCUMENTO = Read-Host "Número de documento"
+  $env:PRIMER_ADMIN_NOMBRE_COMPLETO = Read-Host "Nombre completo"
+  $env:PRIMER_ADMIN_CORREO = Read-Host "Correo institucional"
+  $env:PRIMER_ADMIN_FECHA_NACIMIENTO = Read-Host "Fecha de nacimiento (AAAA-MM-DD)"
+  $clave = Read-Host "Contraseña temporal" -AsSecureString
+  $env:PRIMER_ADMIN_CONTRASENA = [Net.NetworkCredential]::new("", $clave).Password
+}
 ```
 
 ```powershell
