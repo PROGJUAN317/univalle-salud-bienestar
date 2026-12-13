@@ -15,6 +15,18 @@ Las rutas de negocio de este documento requieren el token de `login` y, si la cu
 su contraseña, rechazan la petición con 403 hasta que lo haga. Roles y permisos:
 [`roles-y-permisos.md`](./roles-y-permisos.md).
 
+## `GET /api/salud`
+
+Indica si el servicio y la base de datos responden. No requiere token. Sirve para revisar el sitio
+publicado y para el escenario de fallo de la base.
+
+| Situación | Código | Cuerpo |
+|---|---|---|
+| Todo funciona | 200 | `{"estado":"disponible","base_de_datos":"conectada"}` |
+| La base no responde | 503 | `{"estado":"degradado","base_de_datos":"no_disponible"}` |
+
+No se usa como *Health Check Path* en Render: ver [despliegue](./despliegue.md#4-crear-el-servicio-en-render).
+
 ## Profesionales (`/api/profesionales`)
 
 - `POST /api/profesionales`: crea un profesional (solo administrador). Detalle en
