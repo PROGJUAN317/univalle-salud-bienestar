@@ -592,7 +592,8 @@ describe("Appointments", () => {
       return termino.parentElement?.querySelector("dd")?.textContent;
     };
     expect(fetchSimulado.mock.calls.some(([ruta]) => String(ruta) === "/api/citas/501")).toBe(true);
-    expect(within(dialog).getByText("Ana Prueba")).toBeTruthy();
+    // El diálogo abre antes de que lleguen los datos: hay que esperarlos.
+    expect(await within(dialog).findByText("Ana Prueba")).toBeTruthy();
     expect(within(dialog).getByText("Psicología")).toBeTruthy();
     expect(within(dialog).getByText("Control dental")).toBeTruthy();
     expect(within(dialog).getByText("Administrativa")).toBeTruthy();
