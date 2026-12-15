@@ -405,17 +405,19 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                   {formatear(cancelacion.cita.inicio, { dateStyle: "long" })} · {hora(cancelacion.cita)}
                 </dd></div>
               </dl>
-              <label htmlFor="motivo-cancelacion">Motivo de cancelación</label>
-              <textarea
-                id="motivo-cancelacion"
-                required
-                aria-describedby="ayuda-motivo-cancelacion"
-                value={cancelacion.motivo}
-                onChange={(event) => setCancelacion({ ...cancelacion, motivo: event.target.value })}
-              />
-              <p id="ayuda-motivo-cancelacion">
-                Escribe entre 1 y 500 caracteres después de quitar espacios. {cancelacion.motivo.trim().length}/500.
-              </p>
+              <div className="field modal-field">
+                <label htmlFor="motivo-cancelacion">Motivo de cancelación</label>
+                <textarea
+                  id="motivo-cancelacion"
+                  required
+                  aria-describedby="ayuda-motivo-cancelacion"
+                  value={cancelacion.motivo}
+                  onChange={(event) => setCancelacion({ ...cancelacion, motivo: event.target.value })}
+                />
+                <p id="ayuda-motivo-cancelacion">
+                  Escribe entre 1 y 500 caracteres después de quitar espacios. {cancelacion.motivo.trim().length}/500.
+                </p>
+              </div>
               {cancelacion.error && <div role="alert" className="error-state">
                 <p>{cancelacion.error}</p>
                 {reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0
@@ -445,12 +447,14 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                 )}
               </p>
               <p>Cita actual: {formatear(reprogramacion.cita.inicio, { dateStyle: "long" })} · {hora(reprogramacion.cita)}</p>
-              <label htmlFor="nueva-fecha-cita">Nueva fecha</label>
-              <input id="nueva-fecha-cita" type="date" min={fechaBogota(new Date().toISOString())}
-                value={reprogramacion.fecha}
-                onChange={(event) => setReprogramacion({
-                  ...reprogramacion, fecha: event.target.value, horario: "", horarios: [],
-                })} />
+              <div className="field modal-field">
+                <label htmlFor="nueva-fecha-cita">Nueva fecha</label>
+                <input id="nueva-fecha-cita" type="date" min={fechaBogota(new Date().toISOString())}
+                  value={reprogramacion.fecha}
+                  onChange={(event) => setReprogramacion({
+                    ...reprogramacion, fecha: event.target.value, horario: "", horarios: [],
+                  })} />
+              </div>
               {reprogramacion.fecha === fechaBogota(reprogramacion.cita.inicio) && (
                 <p className="info-note">El horario vigente ya está reservado para esta cita.</p>
               )}
@@ -465,7 +469,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               </div>}
               {!reprogramacion.cargando && !reprogramacion.error && reprogramacion.horarios.length === 0
                 && <p role="status">No hay franjas disponibles para esta fecha.</p>}
-              {reprogramacion.horarios.length > 0 && <>
+              {reprogramacion.horarios.length > 0 && <div className="field modal-field">
                 <label htmlFor="nuevo-horario-cita">Nuevo horario</label>
                 <select id="nuevo-horario-cita" value={reprogramacion.horario}
                   onChange={(event) => setReprogramacion({ ...reprogramacion, horario: event.target.value })}>
@@ -474,18 +478,20 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                     <option key={slot} value={slot}>{formatearHora(reprogramacion.fecha, slot)}</option>
                   ))}
                 </select>
-              </>}
-              <label htmlFor="motivo-reprogramacion">
-                Motivo {role === "profesional" ? "(obligatorio)" : "(opcional)"}
-              </label>
-              <textarea id="motivo-reprogramacion" maxLength={500}
-                aria-describedby="ayuda-motivo-reprogramacion"
-                value={reprogramacion.motivo}
-                onChange={(event) => setReprogramacion({ ...reprogramacion, motivo: event.target.value })} />
-              <p id="ayuda-motivo-reprogramacion">
-                {role === "profesional" ? "Obligatorio para el profesional asignado." : "Opcional."}
-                {" "}{reprogramacion.motivo.length}/500 caracteres.
-              </p>
+              </div>}
+              <div className="field modal-field">
+                <label htmlFor="motivo-reprogramacion">
+                  Motivo {role === "profesional" ? "(obligatorio)" : "(opcional)"}
+                </label>
+                <textarea id="motivo-reprogramacion" maxLength={500}
+                  aria-describedby="ayuda-motivo-reprogramacion"
+                  value={reprogramacion.motivo}
+                  onChange={(event) => setReprogramacion({ ...reprogramacion, motivo: event.target.value })} />
+                <p id="ayuda-motivo-reprogramacion">
+                  {role === "profesional" ? "Obligatorio para el profesional asignado." : "Opcional."}
+                  {" "}{reprogramacion.motivo.length}/500 caracteres.
+                </p>
+              </div>
               <div className="form-actions">
                 <button type="button" className="btn secondary" disabled={reprogramacion.enviando}
                   onClick={() => setReprogramacion(null)}>Volver</button>

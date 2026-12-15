@@ -82,8 +82,8 @@
 .role-switch button.active { background: var(--ink); color: white; }
 .form-grid { display: grid; gap: 17px; }
 .field { display: grid; gap: 7px; min-width: 0; }
-.field > span { font-size: 14px; font-weight: 700; color: var(--ink); }
-.field > small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.field > span, .field > label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.field > small, .field > p { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .field input, .field select, .field textarea { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--blue); border-radius: 10px; background: white; color: var(--ink); }
 .field textarea { min-height: 100px; padding-top: 13px; resize: vertical; }
 .field input::placeholder,
@@ -224,7 +224,7 @@
 .filter-tabs button.active { color: var(--red); border-bottom: 3px solid var(--red); }
 .filter-tabs span { border-radius: 20px; background: #fde8ea; padding: 3px 7px; font-size: 12px; }
 .list-stack { display: grid; gap: 14px; }
-.appointment-card .row-actions { display: flex; gap: 6px; }
+.appointment-card .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .empty-state { min-height: 220px; border: 1px dashed var(--line); border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 8px; padding: 28px; text-align: center; color: var(--muted); }
 .empty-state h3 { color: var(--ink); }
 .preview-notice { margin: 0 0 20px; }
@@ -377,6 +377,7 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
 .modal { width: min(100%, 600px); max-height: calc(100dvh - 40px); overflow-y: auto; background: white; border-radius: 16px; border: 1px solid var(--line); padding: 26px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .modal > p { color: var(--muted); line-height: 1.55; }
+.modal-field { margin-top: 16px; }
 .modal-summary { background: var(--cream); border-radius: 10px; padding: 15px; margin-top: 18px; display: grid; gap: 5px; }
 .modal-summary span { color: var(--muted); font-size: 13px; }
 
@@ -397,7 +398,9 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
 .assistant-suggestions button:hover { border-color: var(--squirrel); background: #f7faff; }
 .assistant-suggestions button:active { transform: scale(.98); }
 .assistant-note { border-top: 1px solid var(--line); padding: 11px 18px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.content { animation: content-in .35s ease both; }
+/* Sin "both": si la animación sigue aplicada al terminar, .content atrapa los modales (position: fixed)
+   y quedan fuera de la pantalla o debajo del encabezado. */
+.content { animation: content-in .35s ease; }
 .welcome img { animation: squirrel-float 3.5s ease-in-out infinite; }
 @keyframes content-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes assistant-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
@@ -406,7 +409,10 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
 
 @media (max-width: 1000px) {
   .topbar { grid-template-columns: auto 1fr; }
-  .top-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; justify-content: center; border-radius: 0; border-top: 1px solid var(--line); background: white; }
+  .top-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; border-radius: 0; border-top: 1px solid var(--line); background: white; }
+  /* Centra el menú si cabe; si no cabe, el primer botón sigue siendo alcanzable. */
+  .top-nav button:first-child { margin-left: auto; }
+  .top-nav button:last-child { margin-right: auto; }
   .topbar { height: 144px; }
   .app-shell { padding-top: 144px; }
   .top-account { justify-self: end; }
@@ -444,7 +450,7 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .two-col > div:empty { display: none; }
   .app-shell { padding: 66px 0 76px; }
   .topbar { height: 66px; grid-template-columns: 1fr auto; padding: 0 16px; }
-  .topbar-brand > span, .topbar-brand .logo > div, .top-account > div:nth-child(2), .top-account > .icon-button, .top-nav { display: none; }
+  .topbar-brand > span, .topbar-brand .logo > div, .top-account > div:nth-child(2), .top-nav { display: none; }
   .topbar-brand .logo { min-width: 0; }
   .topbar-brand .logo img { width: 38px; height: 44px; }
   .top-account .avatar { width: 36px; height: 36px; }
@@ -466,7 +472,7 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .quick-card:last-child { grid-column: auto; }
   .appointment-feature, .appointment-card { align-items: flex-start; flex-wrap: wrap; gap: 14px; }
   .appointment-feature > .btn, .row-actions { width: 100%; }
-  .row-actions .btn { flex: 1; }
+  .row-actions .btn { flex: 1 1 130px; }
   .page-title { align-items: flex-start; flex-direction: column; margin-bottom: 26px; }
   .page-title > .btn { width: 100%; }
   .stepper small { display: none; }
