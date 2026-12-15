@@ -108,7 +108,8 @@ function Professionals() {
             <EstadoVacio compacto mensaje="Ningún profesional coincide con la búsqueda." />
           ) : (
             <table>
-              <thead><tr><th>Profesional</th><th>Especialidad</th></tr></thead>
+              <caption className="sr-only">Profesionales activos y su especialidad</caption>
+              <thead><tr><th scope="col">Profesional</th><th scope="col">Especialidad</th></tr></thead>
               <tbody>
                 {visibles.map((profesional) => (
                   <tr key={profesional.id}>

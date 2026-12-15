@@ -285,16 +285,17 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
             {filtradas.map((cita) => {
               const profesional = profesionales.get(String(cita.profesional_id));
               const psicologia = profesional?.especialidad === "psicologia";
-              const diaMes = formatear(cita.inicio, { day: "2-digit", month: "short" }).replace(".", "").split(" ");
+              const dia = formatear(cita.inicio, { day: "2-digit" });
+              const mes = formatear(cita.inicio, { month: "short" }).replace(".", "").toLocaleUpperCase("es-CO");
               return (
                 <article className="appointment-card" key={cita.id}>
-                  <div className={`date-block ${psicologia ? "blue" : ""}`}><strong>{diaMes[0]}</strong><span>{diaMes[1]?.toLocaleUpperCase("es-CO")}</span></div>
+                  <div className={`date-block ${psicologia ? "blue" : ""}`} aria-hidden="true"><strong>{dia}</strong><span>{mes}</span></div>
                   <div className="appointment-info">
                     <div>
                       {profesional && <span className={`tag ${psicologia ? "blue" : ""}`}>{psicologia ? "Psicología" : "Odontología"}</span>}
                       <span className={`status ${cita.estado === "activa" ? "active" : ""}`}>{cita.estado === "activa" ? "Activa" : "Cancelada"}</span>
                     </div>
-                    <h3>{nombreProfesional(cita, profesionales)}</h3>
+                    <h2>{nombreProfesional(cita, profesionales)}</h2>
                     {role !== "paciente" && <p>Paciente: {cita.paciente_nombre}</p>}
                     <p>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
                   </div>

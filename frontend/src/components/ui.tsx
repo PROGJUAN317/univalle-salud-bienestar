@@ -30,7 +30,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`logo ${compact ? "logo-compact" : ""}`} aria-label="nexo UV">
+    <div className={`logo ${compact ? "logo-compact" : ""}`} role="img" aria-label="nexo UV">
       <img src="/assets/bc385.svg" alt="" />
       {!compact && <div><span>ne<b>x</b>o</span><small>UV</small></div>}
     </div>
@@ -202,17 +202,21 @@ export function EstadoVacio({
   titulo,
   mensaje,
   compacto = false,
+  nivel = 2,
   children,
 }: {
   titulo?: string;
   mensaje: string;
   compacto?: boolean;
+  /** Nivel del encabezado: 2 bajo el título de la pantalla, 3 dentro de una sección con h2. */
+  nivel?: 2 | 3;
   children?: ReactNode;
 }) {
+  const Titulo = `h${nivel}` as const;
   return (
     <div className={compacto ? "empty-inline" : "empty-state"}>
       {children}
-      {titulo && <h3>{titulo}</h3>}
+      {titulo && <Titulo>{titulo}</Titulo>}
       <p>{mensaje}</p>
     </div>
   );

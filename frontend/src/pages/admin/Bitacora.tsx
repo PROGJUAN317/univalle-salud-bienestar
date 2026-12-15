@@ -129,6 +129,7 @@ function Tabla({ registros }: { registros: RegistroAuditoria[] }) {
   return (
     <div className="surface table-wrap bitacora-tabla" role="region" aria-label="Registros de la bitácora" tabIndex={0}>
       <table>
+        <caption className="sr-only">Registros de la bitácora, del más reciente al más antiguo</caption>
         <thead>
           <tr>
             <th scope="col">Fecha y hora</th>

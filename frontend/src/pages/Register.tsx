@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, Field, Icon, Logo } from "@/components/ui";
+import AyudaContacto from "@/components/AyudaContacto";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { fechaActualBogota, validarRegistro } from "@/lib/validadores";
@@ -112,9 +113,9 @@ export default function Register({ onBack, onDone }: Props) {
   }
 
   return (
-    <main className="register-page">
+    <div className="register-page">
       <header className="public-header"><Logo /><button className="text-button" type="button" onClick={onBack}><Icon name="back" /> Volver al ingreso</button></header>
-      <section className="register-wrap">
+      <main className="register-wrap">
         <div className="page-intro"><p className="eyebrow">Crea tu cuenta</p><h1>Empecemos a cuidarte</h1><p>El registro está disponible para estudiantes y trabajadores de Univalle.</p></div>
         <form ref={formulario} className="surface register-form" onSubmit={submit} noValidate>
           <div className="two-col">
@@ -170,7 +171,8 @@ export default function Register({ onBack, onDone }: Props) {
           )}
           <div className="form-actions"><button type="button" className="btn secondary" onClick={onBack}>Cancelar</button><button className="btn primary" disabled={enviando || reintentarEn > 0}>{enviando ? "Creando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Crear mi cuenta <Icon name="arrow" /></>}</button></div>
         </form>
-      </section>
-    </main>
+      </main>
+      <AyudaContacto />
+    </div>
   );
 }

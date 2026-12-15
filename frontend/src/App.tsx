@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import AppShell from "@/components/AppShell";
 import { EstadoCarga, EstadoError } from "@/components/ui";
+import { nav } from "@/lib/nav";
+import { useEnfoqueAlCambiar, useTituloPantalla } from "@/lib/pantalla";
 import type { Page, Role } from "@/lib/types";
 import Login from "@/pages/Login";
 import Perfil from "@/pages/Perfil";
@@ -29,6 +31,8 @@ function Aplicacion() {
     usuario!.debe_cambiar_contrasena ? "perfil" : null
   ));
   const page = usuario!.debe_cambiar_contrasena ? "perfil" : seleccion ?? paginaInicial[role];
+  useTituloPantalla(nav[role].find((item) => item.id === page)?.label);
+  useEnfoqueAlCambiar(page, "main h1");
 
   const content = useMemo(() => {
     if (role === "administrador" && page === "panel") return <AdminPanel setPage={setPage} />;
@@ -54,6 +58,12 @@ function Raiz() {
   const { estado, errorPerfil, usuario, cerrarSesion, reintentarPerfil } = useAuth();
   const [vista, setVista] = useState<"login" | "registro">("login");
   const [tras, setTras] = useState<{ aviso: string; documento: { tipo_documento: string; numero_documento: string } } | null>(null);
+
+  useTituloPantalla(
+    estado === "anonimo" ? (vista === "registro" ? "Crear cuenta" : "Iniciar sesión") : undefined,
+  );
+  // La primera carga no mueve el foco; entrar, salir o ir al registro sí lo lleva al título nuevo.
+  useEnfoqueAlCambiar(estado === "cargando" ? null : estado === "anonimo" ? vista : estado, "main h1");
 
   if (estado === "cargando") {
     return (

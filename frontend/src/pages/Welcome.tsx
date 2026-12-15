@@ -23,7 +23,7 @@ function Welcome({ setPage }: { setPage: (p: Page) => void }) {
       </div>
       <div className="section-head"><div><h2>Próximamente</h2><p>Tu agenda de bienestar.</p></div></div>
       <article className="appointment-feature">
-        <div className="date-block"><strong>16</strong><span>MAY</span></div>
+        <div className="date-block" aria-hidden="true"><strong>16</strong><span>MAY</span></div>
         <div className="appointment-info"><span className="tag">Odontología</span><h3>Consulta con Dra. Valentina Ruiz</h3><p><Icon name="clock" /> 11:00 · Atención de 1 hora</p></div>
         <button className="btn secondary" onClick={() => setPage("citas")}>Ver detalle</button>
       </article>
