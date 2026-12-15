@@ -4,6 +4,7 @@ import { Icon, Logo } from "@/components/ui";
 import type { Page } from "@/lib/types";
 import { roleNames, nav } from "@/lib/nav";
 
+import BotonLecturaVoz from "@/components/BotonLecturaVoz";
 import WellbeingAssistant from "@/components/WellbeingAssistant";
 import { useAuth, useUsuario } from "@/auth/AuthContext";
 import { iniciales, nombreCorto } from "@/lib/nombres";
@@ -31,6 +32,7 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
         </nav>
         <div className="top-account">
           <div className="avatar" aria-hidden="true">{iniciales(usuario.nombre_completo)}</div><div><strong>{nombreCorto(usuario.nombre_completo)}</strong><small>{roleNames[role]}</small></div>
+          <BotonLecturaVoz compacto />
           <button className="icon-button" aria-label="Cerrar sesión" onClick={cerrarSesion}><Icon name="logout" /></button>
         </div>
       </header>

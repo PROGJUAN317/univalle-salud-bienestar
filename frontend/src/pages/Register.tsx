@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, Field, Icon, Logo } from "@/components/ui";
 import AyudaContacto from "@/components/AyudaContacto";
+import BotonLecturaVoz from "@/components/BotonLecturaVoz";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { fechaActualBogota, validarRegistro } from "@/lib/validadores";
@@ -114,7 +115,13 @@ export default function Register({ onBack, onDone }: Props) {
 
   return (
     <div className="register-page">
-      <header className="public-header"><Logo /><button className="text-button" type="button" onClick={onBack}><Icon name="back" /> Volver al ingreso</button></header>
+      <header className="public-header">
+        <Logo />
+        <div className="header-actions">
+          <BotonLecturaVoz compacto />
+          <button className="text-button" type="button" onClick={onBack}><Icon name="back" /> Volver al ingreso</button>
+        </div>
+      </header>
       <main className="register-wrap">
         <div className="page-intro"><p className="eyebrow">Crea tu cuenta</p><h1>Empecemos a cuidarte</h1><p>El registro está disponible para estudiantes y trabajadores de Univalle.</p></div>
         <form ref={formulario} className="surface register-form" onSubmit={submit} noValidate>

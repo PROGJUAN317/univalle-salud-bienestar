@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, EstadoSesionTerminada, Field, Icon, Logo } from "@/components/ui";
+import BotonLecturaVoz from "@/components/BotonLecturaVoz";
 import { CORREO_BIENESTAR } from "@/components/AyudaContacto";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
@@ -99,6 +100,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
       <header className="auth-header">
         <Logo />
         <div>
+          <BotonLecturaVoz compacto />
           <span>¿Aún no tienes cuenta?</span>
           <button className="btn secondary" type="button" onClick={onRegister}>Registrarse</button>
         </div>
