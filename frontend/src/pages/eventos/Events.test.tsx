@@ -89,6 +89,7 @@ describe("eventos de comunidad", () => {
     expect(screen.getByText("Este evento ya ocurrió.")).toBeTruthy();
     expect(screen.getByText("Este evento fue cancelado.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
     expect(await screen.findByText("Ya tienes una inscripción activa en este evento.")).toBeTruthy();
     const resultado = await axe(container);
     expect(
@@ -108,6 +109,7 @@ describe("eventos de comunidad", () => {
     render(<Events />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
 
     expect(await screen.findByText("Tu inscripción a “Taller de bienestar” fue confirmada.")).toBeTruthy();
     expect(screen.getByText("6 de 20 cupos ocupados · 14 disponibles")).toBeTruthy();
@@ -130,6 +132,7 @@ describe("eventos de comunidad", () => {
     render(<Events />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(mensaje);
   });
@@ -145,6 +148,7 @@ describe("eventos de comunidad", () => {
     render(<AuthProvider><EventsConSesion /></AuthProvider>);
 
     fireEvent.click(await screen.findByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
 
     expect(await screen.findByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
@@ -162,6 +166,7 @@ describe("eventos de comunidad", () => {
     render(<Events />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Demasiadas solicitudes. Puedes intentarlo de nuevo en 45 segundos.",

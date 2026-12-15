@@ -108,7 +108,8 @@ function Professionals() {
             <EstadoVacio compacto mensaje="Ningún profesional coincide con la búsqueda." />
           ) : (
             <table>
-              <thead><tr><th>Profesional</th><th>Especialidad</th></tr></thead>
+              <caption className="sr-only">Profesionales activos y su especialidad</caption>
+              <thead><tr><th scope="col">Profesional</th><th scope="col">Especialidad</th></tr></thead>
               <tbody>
                 {visibles.map((profesional) => (
                   <tr key={profesional.id}>
@@ -205,6 +206,7 @@ function FormularioProfesional({ onClose, onCreado }: {
   return (
     <Modal title="Crear profesional" onClose={() => { if (!enCurso.current) onClose(); }}>
       <form ref={formulario} onSubmit={(event) => void guardar(event)} noValidate autoComplete="off">
+        <p className="nota-obligatorios">Todos los campos son obligatorios.</p>
         <div className="two-col">
           <Field label="Nombre completo" error={errores.nombre_completo}>
             <input {...control("nombre_completo")} required placeholder="Nombres y apellidos" />

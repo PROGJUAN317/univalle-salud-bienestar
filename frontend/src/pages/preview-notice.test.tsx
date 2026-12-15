@@ -30,13 +30,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const pantallasConDatosDeEjemplo = [
+const pantallasParaAccesibilidad = [
   ["Inicio", () => <Welcome setPage={vi.fn()} />],
   ["Eventos", () => <Events />],
-] as const;
-
-const pantallasParaAccesibilidad = [
-  ...pantallasConDatosDeEjemplo,
   ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
   ["Gestión de eventos", () => <Events admin />],
   ["Profesionales", () => <Professionals />],
@@ -56,16 +52,14 @@ function simularCitasVacias() {
 }
 
 describe("aviso de vista previa", () => {
-  it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
-    "%s indica que sus datos son de ejemplo",
-    (_nombre, crearPantalla) => {
-      render(crearPantalla());
+  it("Inicio conectada no muestra aviso ni datos de ejemplo", async () => {
+    simularCitasVacias();
+    render(<Welcome setPage={vi.fn()} />);
 
-      expect(
-        screen.getByRole("note", { name: "Aviso de datos de ejemplo" }).textContent,
-      ).toBe("Vista previa con datos de ejemplo");
-    },
-  );
+    expect(await screen.findByRole("heading", { name: "No tienes citas próximas" })).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+    expect(screen.queryByText(/Valentina Ruiz/)).toBeNull();
+  });
 
   it("Agendar por alguien conectada permite buscar y no muestra datos de ejemplo", () => {
     render(<Representation onVerCitas={vi.fn()} />);
@@ -135,7 +129,7 @@ describe("aviso de vista previa", () => {
           { status: 200 },
         )));
       }
-      if (_nombre === "Mis citas" || _nombre === "Profesionales") simularCitasVacias();
+      if (_nombre === "Inicio" || _nombre === "Mis citas" || _nombre === "Profesionales") simularCitasVacias();
       if (_nombre === "Cronograma semanal") {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
           JSON.stringify({ citas: [] }),
@@ -149,6 +143,7 @@ describe("aviso de vista previa", () => {
         )));
       }
       const { container } = render(crearPantalla());
+      if (_nombre === "Inicio") await screen.findByRole("heading", { name: "No tienes citas próximas" });
       if (_nombre === "Mis citas") {
         await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
       }

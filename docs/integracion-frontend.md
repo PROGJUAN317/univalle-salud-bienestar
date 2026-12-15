@@ -85,7 +85,7 @@ frontend/src/
    `nav.ts`, `types.ts`, `index.css`), que el cambio sea pequeño, en su propio commit, y avise al equipo.
 3. Estilos nuevos: añadir al final de `index.css` con prefijos propios y reutilizar las variables
    (`--ink`, `--blue`, `--red-brand`…) y las clases existentes (`surface`, `btn primary`, `field`…).
-4. Nada de `localStorage` ni de URLs absolutas a la API: siempre `api.*` desde `@/lib/api`.
+4. Nada de `localStorage` (salvo la preferencia de lectura en voz alta) ni de URLs absolutas a la API: siempre `api.*` desde `@/lib/api`.
 5. Antes de abrir el PR: `cd frontend && npm run build` (tipos + build) debe pasar.
 
 ---
@@ -93,7 +93,7 @@ frontend/src/
 ## Parte 2 · Citas
 
 **Pantallas:** `pages/citas/` (`Schedule`, `Calendar`, `Appointments`, `ScheduleGrid`, `Representation`)
-y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx`.
+y la tarjeta «Próximamente» / «citas para hoy» de `pages/Welcome.tsx` (ya conectadas a la API).
 
 **Qué está de ejemplo y hay que reemplazar por datos reales**
 

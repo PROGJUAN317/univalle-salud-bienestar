@@ -2,7 +2,7 @@
 
 Estado: ✅ listo · 🟡 base lista, falta completar · ⬜ pendiente. Actualizar en cada Pull Request relevante.
 
-Última revisión: 12/dic/2026, contrastada con el contenido del repositorio. Los estados 🟡 que dependen
+Última revisión: 15/dic/2026 (accesibilidad y usabilidad; el resto, 12/dic/2026), contrastada con el contenido del repositorio. Los estados 🟡 que dependen
 de algo fuera del código (revisiones de PR, bloqueo de `main`, imagen publicada, despliegue en Neon/Render,
 sesiones con usuarios) deben confirmarse en GitHub antes de la sustentación.
 
@@ -35,8 +35,8 @@ sesiones con usuarios) deben confirmarse en GitHub antes de la sustentación.
 | Análisis de competencia | `docs/` | ⬜ |
 | Al menos 4 personas y escenarios de uso | `docs/` | ⬜ |
 | Sitemap y wireframes | `docs/` + Figma | 🟡 |
-| Prototipo interactivo y pruebas con 5 usuarios | Figma + `docs/informe-usabilidad.md` (tareas propuestas; las sesiones con participantes siguen pendientes) | 🟡 |
-| Accesibilidad e inclusión | `docs/informe-accesibilidad.md`, pruebas con `vitest-axe`; faltan las comprobaciones manuales (teclado, NVDA, zoom 200 %, Lighthouse) | 🟡 |
+| Prototipo interactivo y pruebas con 5 usuarios | Figma + `docs/informe-usabilidad.md` (tareas propuestas) y `docs/guia-verificacion-manual.md` (tablas y SUS); las sesiones con participantes siguen pendientes | 🟡 |
+| Accesibilidad e inclusión | `docs/informe-accesibilidad.md`, pruebas con `vitest-axe`, lectura en voz alta opcional; falta repetir o completar las comprobaciones manuales (teclado, NVDA, zoom 200 %, Lighthouse) con `docs/guia-verificacion-manual.md` | 🟡 |
 | HTML, CSS y JS responsivo | `frontend/` | 🟡 |
 | Pruebas funcionales y de rendimiento documentadas | Funcionales: `docs/informe-usabilidad.md`, `docs/informe-accesibilidad.md` y suites de prueba; rendimiento sin documentar | 🟡 |
 | Guía de estilo (logo, tipografía, paleta) | `docs/guia-de-estilo.md` y página Avances | ✅ |

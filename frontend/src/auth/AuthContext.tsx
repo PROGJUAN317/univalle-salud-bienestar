@@ -25,6 +25,8 @@ type AuthValor = {
   /** Crea la cuenta de paciente. No inicia sesión (así lo define el backend). */
   registrar: (datos: DatosRegistro) => Promise<string>;
   cerrarSesion: () => void;
+  /** Cambia el token por uno nuevo sin salir de la pantalla. No hay renovación en la API: pide la contraseña. */
+  renovarSesion: (contrasena: string) => Promise<void>;
   reintentarPerfil: () => Promise<void>;
   /** Vuelve a pedir el perfil (p. ej. tras cambiar la contraseña). */
   refrescarPerfil: () => Promise<void>;
@@ -108,6 +110,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [cargarPerfil, manejarErrorPerfil]);
 
+  const tipoDocumento = usuario?.tipo_documento;
+  const numeroDocumento = usuario?.numero_documento;
+  const renovarSesion: AuthValor["renovarSesion"] = useCallback(async (contrasena) => {
+    const { token } = await api.post<{ token: string }>("/auth/login", {
+      tipo_documento: tipoDocumento, numero_documento: numeroDocumento, contrasena,
+    });
+    sesion.guardar(token);
+  }, [tipoDocumento, numeroDocumento]);
+
   const registrar: AuthValor["registrar"] = useCallback(async (datos) => {
     const { mensaje } = await api.post<{ mensaje: string }>("/auth/registro", datos);
     return mensaje;
@@ -136,8 +147,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refrescarPerfil = useCallback(async () => { await cargarPerfil(); }, [cargarPerfil]);
 
   const valor = useMemo(
-    () => ({ estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena }),
-    [estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena],
+    () => ({ estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, renovarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena }),
+    [estado, errorPerfil, sesionTerminada, usuario, iniciarSesion, renovarSesion, registrar, cerrarSesion, reintentarPerfil, refrescarPerfil, cambiarContrasena],
   );
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

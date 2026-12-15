@@ -288,7 +288,7 @@ async function esperarSinViolacionesGraves(container: HTMLElement) {
     rules: { "color-contrast": { enabled: false } },
   });
   const violacionesGraves = resultado.violations.filter(
-    ({ impact }) => impact === "serious" || impact === "critical",
+    ({ impact }) => impact === "moderate" || impact === "serious" || impact === "critical",
   );
 
   expect(violacionesGraves).toEqual([]);
