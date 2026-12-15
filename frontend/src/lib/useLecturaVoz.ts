@@ -30,13 +30,13 @@ const esCampo = (elemento: Element): elemento is HTMLInputElement | HTMLSelectEl
   elemento.matches("input, select, textarea");
 
 /** Texto de un elemento, sin lo oculto a tecnologías de apoyo ni el contenido de los campos. */
-function textoVisible(elemento: Element, omitir: (hijo: Element) => boolean = () => false): string {
+function textoVisible(elemento: Element): string {
   const partes: string[] = [];
   for (const nodo of elemento.childNodes) {
     if (nodo.nodeType === Node.TEXT_NODE) partes.push(nodo.textContent ?? "");
     if (!(nodo instanceof Element) || nodo.getAttribute("aria-hidden") === "true") continue;
-    if (esCampo(nodo) || nodo.tagName === "CODE" || omitir(nodo)) continue;
-    partes.push(nodo.getAttribute("aria-label") ?? (nodo.getAttribute("alt") || textoVisible(nodo, omitir)));
+    if (esCampo(nodo) || nodo.tagName === "CODE") continue;
+    partes.push(nodo.getAttribute("aria-label") ?? (nodo.getAttribute("alt") || textoVisible(nodo)));
   }
   return limpiar(partes.join(" "));
 }
@@ -44,12 +44,10 @@ function textoVisible(elemento: Element, omitir: (hijo: Element) => boolean = ()
 const porIds = (ids: string | null) => limpiar((ids ?? "").split(/\s+/).filter(Boolean)
   .map((id) => document.getElementById(id)).filter((e) => e !== null).map((e) => textoVisible(e)).join(" "));
 
-/** La ayuda y el error viven dentro de la etiqueta: se leen aparte, como descripción. */
-const textoEtiqueta = (etiqueta: Element) => textoVisible(etiqueta, (hijo) => hijo.tagName === "SMALL");
-
 function valorDe(campo: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
   // Una contraseña nunca se dice en voz alta.
-  if (campo instanceof HTMLInputElement && campo.type === "password") return "";
+  // El autocomplete la reconoce también cuando la persona eligió mostrarla.
+  if (campo.matches('[type="password"], [autocomplete$="password"]')) return "";
   if (campo instanceof HTMLSelectElement) return campo.selectedOptions[0]?.textContent ?? "";
   if (campo.type === "date" && campo.value) {
     return new Date(`${campo.value}T12:00:00`).toLocaleDateString(idioma(), { dateStyle: "long" });
@@ -62,10 +60,10 @@ export function textoParaLeer(elemento: Element): string {
   const nombre = limpiar(elemento.getAttribute("aria-label") ?? "") || porIds(elemento.getAttribute("aria-labelledby"));
   const descripcion = porIds(elemento.getAttribute("aria-describedby"));
   if (!esCampo(elemento)) {
-    const texto = nombre || (elemento.tagName === "LABEL" ? textoEtiqueta(elemento) : textoVisible(elemento));
+    const texto = nombre || textoVisible(elemento);
     return [texto, descripcion].filter(Boolean).join(". ");
   }
-  const etiquetas = [...(elemento.labels ?? [])].map(textoEtiqueta).join(" ");
+  const etiquetas = [...(elemento.labels ?? [])].map(textoVisible).join(" ");
   return [nombre || limpiar(etiquetas), limpiar(valorDe(elemento)), descripcion]
     .filter(Boolean).join(". ");
 }

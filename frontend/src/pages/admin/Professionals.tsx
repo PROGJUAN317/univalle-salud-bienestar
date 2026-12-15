@@ -206,6 +206,7 @@ function FormularioProfesional({ onClose, onCreado }: {
   return (
     <Modal title="Crear profesional" onClose={() => { if (!enCurso.current) onClose(); }}>
       <form ref={formulario} onSubmit={(event) => void guardar(event)} noValidate autoComplete="off">
+        <p className="nota-obligatorios">Todos los campos son obligatorios.</p>
         <div className="two-col">
           <Field label="Nombre completo" error={errores.nombre_completo}>
             <input {...control("nombre_completo")} required placeholder="Nombres y apellidos" />

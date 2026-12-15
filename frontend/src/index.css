@@ -88,10 +88,14 @@
 .role-switch button.active { background: var(--ink); color: white; }
 .form-grid { display: grid; gap: 17px; }
 .field { display: grid; gap: 7px; min-width: 0; }
-.field > span, .field > label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.field > label { display: grid; gap: 7px; min-width: 0; }
+.field > label, .field > label > span { font-size: 14px; font-weight: 700; color: var(--ink); }
+.field input, .field select, .field textarea { font-size: 16px; font-weight: 400; }
 .field > small, .field > p { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.field > .error-text { margin-top: 0; color: #a51f2b; font-size: 13px; font-weight: 700; }
 .field input, .field select, .field textarea { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--blue); border-radius: 10px; background: white; color: var(--ink); }
 .field textarea { min-height: 100px; padding-top: 13px; resize: vertical; }
+.field [aria-invalid="true"] { border: 2px solid #a51f2b; }
 .field input::placeholder,
 .field textarea::placeholder {
   color: var(--muted);
@@ -119,6 +123,11 @@
 .text-button { border: 0; background: transparent; display: flex; align-items: center; gap: 7px; cursor: pointer; min-height: 44px; }
 
 .header-actions { display: flex; align-items: center; gap: 12px; }
+.campo-contrasena { position: relative; min-width: 0; }
+.ver-contrasena { position: absolute; top: -4px; right: 0; min-height: 28px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.nota-obligatorios { margin: 0; color: var(--muted); font-size: 14px; }
+.register-form > .nota-obligatorios, .modal .nota-obligatorios { margin-bottom: 18px; }
+.form-grid > .nota-obligatorios { margin-bottom: 0; }
 .lectura-voz { position: relative; }
 .lectura-voz .btn { white-space: nowrap; padding: 0 14px; font-size: 14px; }
 .lectura-voz .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: white; }

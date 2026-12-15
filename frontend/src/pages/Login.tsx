@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, EstadoSesionTerminada, Field, Icon, Logo } from "@/components/ui";
 import BotonLecturaVoz from "@/components/BotonLecturaVoz";
+import CampoContrasena from "@/components/CampoContrasena";
 import { CORREO_BIENESTAR } from "@/components/AyudaContacto";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
@@ -112,7 +113,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
           <div className="auth-mark"><img src="/assets/bc385.svg" alt="" /></div>
           <p className="eyebrow">Bienvenido de nuevo</p>
           <h1>Inicia sesión</h1>
-          <p className="muted">Ingresa tus datos para continuar.</p>
+          <p className="muted">Ingresa tus datos para continuar. Todos los campos son obligatorios.</p>
           {sesionTerminada && <EstadoSesionTerminada />}
           {aviso && <p className="feedback-note" role="status" style={{ margin: "16px 0 0" }}>{aviso}</p>}
           <div className="form-grid">
@@ -135,9 +136,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
                 placeholder="Escribe tu número"
               />
             </Field>
-            <Field label="Contraseña" error={errores.contrasena}>
-              <input name="contrasena" aria-invalid={Boolean(errores.contrasena)} required type="password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
-            </Field>
+            <CampoContrasena label="Contraseña" error={errores.contrasena} name="contrasena" aria-invalid={Boolean(errores.contrasena)} required value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
           </div>
           {error && (
             errorReintentable ? (

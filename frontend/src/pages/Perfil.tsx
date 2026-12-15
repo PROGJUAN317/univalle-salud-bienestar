@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { useAuth, useUsuario } from "@/auth/AuthContext";
+import CampoContrasena from "@/components/CampoContrasena";
 import { Field, PageTitle } from "@/components/ui";
 import { roleNames } from "@/lib/nav";
 import type { CampoCambioContrasena } from "@/lib/validadores";
@@ -117,44 +118,38 @@ function Perfil() {
         <div className="section-head compact">
           <div>
             <h2 id="perfil-contrasena">Cambiar contraseña</h2>
-            <p>Usa una contraseña nueva que no hayas utilizado en esta cuenta.</p>
+            <p>Usa una contraseña nueva que no hayas utilizado en esta cuenta. Todos los campos son obligatorios.</p>
           </div>
         </div>
         <form ref={formulario} className="form-grid" onSubmit={submit} noValidate>
-          <Field label="Contraseña actual" error={errores.contrasena_actual}>
-            <input
-              name="contrasena_actual"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={contrasenaActual}
-              onChange={(event) => setContrasenaActual(event.target.value)}
-            />
-          </Field>
-          <Field
+          <CampoContrasena
+            label="Contraseña actual"
+            error={errores.contrasena_actual}
+            name="contrasena_actual"
+            autoComplete="current-password"
+            required
+            value={contrasenaActual}
+            onChange={(event) => setContrasenaActual(event.target.value)}
+          />
+          <CampoContrasena
             label="Contraseña nueva"
             help="Mínimo 8 caracteres, con al menos una letra y un número."
             error={errores.contrasena_nueva}
-          >
-            <input
-              name="contrasena_nueva"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={contrasenaNueva}
-              onChange={(event) => setContrasenaNueva(event.target.value)}
-            />
-          </Field>
-          <Field label="Confirmar contraseña nueva" error={errores.confirmar_contrasena}>
-            <input
-              name="confirmar_contrasena"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={confirmacion}
+            name="contrasena_nueva"
+            autoComplete="new-password"
+            required
+            value={contrasenaNueva}
+            onChange={(event) => setContrasenaNueva(event.target.value)}
+          />
+          <CampoContrasena
+            label="Confirmar contraseña nueva"
+            error={errores.confirmar_contrasena}
+            name="confirmar_contrasena"
+            autoComplete="new-password"
+            required
+            value={confirmacion}
               onChange={(event) => setConfirmacion(event.target.value)}
-            />
-          </Field>
+          />
 
           {errorGeneral && <p className="error-note" role="alert">{errorGeneral}</p>}
           {aviso && <p className="feedback-note" role="status">{aviso}</p>}

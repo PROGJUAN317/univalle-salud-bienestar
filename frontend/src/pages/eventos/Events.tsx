@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   EstadoCarga,
   EstadoError,
@@ -9,6 +9,7 @@ import {
   Modal,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { fechaActualBogota } from "@/lib/validadores";
 import type {
   Evento,
   EventoRespuesta,
@@ -300,6 +301,13 @@ function EventsComunidad({ rutaInscripciones }: { rutaInscripciones?: string }) 
   );
 }
 
+type CampoEvento = "nombre" | "descripcion" | "fecha" | "hora" | "cupos";
+
+/** El servidor llama `fecha_hora` a lo que aquí son dos campos. */
+const CAMPOS_SERVIDOR: Record<string, CampoEvento> = {
+  nombre: "nombre", descripcion: "descripcion", fecha_hora: "fecha", cupos: "cupos",
+};
+
 function EventsAdmin() {
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<
@@ -326,6 +334,30 @@ function EventsAdmin() {
   const [cupos, setCupos] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [errorCrear, setErrorCrear] = useState("");
+  const [errorCampo, setErrorCampo] = useState<{ campo: CampoEvento; mensaje: string } | null>(null);
+  const formulario = useRef<HTMLFormElement>(null);
+  const errorDe = (campo: CampoEvento) => errorCampo?.campo === campo ? errorCampo.mensaje : undefined;
+
+  function senalar(campo: CampoEvento, mensajeCampo: string) {
+    setErrorCampo({ campo, mensaje: mensajeCampo });
+    const control = formulario.current?.elements.namedItem(campo);
+    if (control instanceof HTMLElement) control.focus();
+  }
+
+  function limpiarFormulario() {
+    setNombre("");
+    setDescripcion("");
+    setFecha("");
+    setHora("");
+    setCupos("");
+  }
+
+  function cerrarFormulario() {
+    setCreate(false);
+    // Lo escrito para un evento nuevo se conserva; los datos de una edición no deben pasar al siguiente.
+    if (editing) limpiarFormulario();
+    setEditing(null);
+  }
   const [mensaje, setMensaje] = useState("");
 
   useEffect(() => {
@@ -379,19 +411,29 @@ function EventsAdmin() {
   async function crearEvento(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorCrear("");
+    setErrorCampo(null);
     const nombreLimpio = nombre.trim();
     const cuposNumero = Number(cupos);
     const fechaHora = `${fecha}T${hora}:00-05:00`;
     if (!nombreLimpio) {
-      setErrorCrear("Escribe el nombre del evento.");
+      senalar("nombre", "Escribe el nombre del evento.");
       return;
     }
-    if (!fecha || !hora || new Date(fechaHora).getTime() <= Date.now()) {
-      setErrorCrear("La fecha del evento debe ser futura.");
+    if (!fecha) {
+      senalar("fecha", "Elige la fecha del evento.");
+      return;
+    }
+    if (!hora) {
+      senalar("hora", "Elige la hora del evento.");
+      return;
+    }
+    if (new Date(fechaHora).getTime() <= Date.now()) {
+      // Si el día es hoy, lo que hay que corregir es la hora.
+      senalar(fecha === fechaActualBogota(new Date()) ? "hora" : "fecha", "La fecha del evento debe ser futura.");
       return;
     }
     if (!Number.isInteger(cuposNumero) || cuposNumero <= 0) {
-      setErrorCrear("Los cupos deben ser un número entero mayor que 0.");
+      senalar("cupos", "Los cupos deben ser un número entero mayor que 0.");
       return;
     }
 
@@ -417,11 +459,7 @@ function EventsAdmin() {
       });
       setCreate(false);
       setEditing(null);
-      setNombre("");
-      setDescripcion("");
-      setFecha("");
-      setHora("");
-      setCupos("");
+      limpiarFormulario();
       setMensaje(`Se ${editing ? "actualizó" : "creó"} el evento “${evento.nombre}”.`);
     } catch (error) {
       if (error instanceof ApiError && (
@@ -431,6 +469,11 @@ function EventsAdmin() {
         ? error.message
         : "No se pudo crear el evento. Intenta de nuevo.";
       const espera = error instanceof ApiError ? error.reintentarEn : undefined;
+      if (error instanceof ApiError) {
+        const detalle = error.detalles.find(({ campo }) => CAMPOS_SERVIDOR[campo]);
+        if (detalle) return senalar(CAMPOS_SERVIDOR[detalle.campo], detalle.mensaje);
+        if (error.codigo === "CUPOS_MENORES_QUE_INSCRITOS") return senalar("cupos", mensajeError);
+      }
       setErrorCrear(espera === undefined ? mensajeError
         : `${mensajeError} Puedes intentarlo de nuevo en ${espera} segundos.`);
     } finally {
@@ -472,6 +515,7 @@ function EventsAdmin() {
         action={
           <button className="btn primary" type="button" onClick={() => {
             setErrorCrear("");
+            setErrorCampo(null);
             setMensaje("");
             setCreate(true);
           }}>
@@ -520,6 +564,7 @@ function EventsAdmin() {
                         setHora(local.hora);
                         setCupos(String(evento.cupos));
                         setErrorCrear("");
+                        setErrorCampo(null);
                         setCreate(true);
                       }}>Editar</button>
                       <button className="btn text-danger" type="button" aria-describedby={`evento-${evento.id}`} onClick={() => {
@@ -541,35 +586,30 @@ function EventsAdmin() {
 
       {create && (
         <Modal title={editing ? "Editar evento" : "Crear evento"} onClose={() => {
-          if (!guardando) {
-            setCreate(false);
-            setEditing(null);
-          }
+          if (!guardando) cerrarFormulario();
         }}>
-          <form className="form-grid" onSubmit={(event) => void crearEvento(event)}>
-            <Field label="Nombre del evento">
-              <input value={nombre} onChange={(event) => setNombre(event.target.value)} />
+          <form ref={formulario} className="form-grid" noValidate onSubmit={(event) => void crearEvento(event)}>
+            <p className="nota-obligatorios">Todos los campos son obligatorios, excepto la descripción.</p>
+            <Field label="Nombre del evento" error={errorDe("nombre")}>
+              <input name="nombre" required value={nombre} onChange={(event) => setNombre(event.target.value)} />
             </Field>
-            <Field label="Descripción">
-              <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} />
+            <Field label="Descripción" error={errorDe("descripcion")}>
+              <textarea name="descripcion" value={descripcion} onChange={(event) => setDescripcion(event.target.value)} />
             </Field>
             <div className="two-col">
-              <Field label="Fecha">
-                <input type="date" value={fecha} onChange={(event) => setFecha(event.target.value)} />
+              <Field label="Fecha" error={errorDe("fecha")}>
+                <input name="fecha" required min={fechaActualBogota(new Date())} type="date" value={fecha} onChange={(event) => setFecha(event.target.value)} />
               </Field>
-              <Field label="Hora">
-                <input type="time" value={hora} onChange={(event) => setHora(event.target.value)} />
+              <Field label="Hora" error={errorDe("hora")}>
+                <input name="hora" required type="time" value={hora} onChange={(event) => setHora(event.target.value)} />
               </Field>
             </div>
-            <Field label="Cupos disponibles">
-              <input type="number" value={cupos} onChange={(event) => setCupos(event.target.value)} />
+            <Field label="Cupos disponibles" error={errorDe("cupos")}>
+              <input name="cupos" required min={Math.max(1, editing?.cupos_ocupados ?? 1)} step={1} type="number" value={cupos} onChange={(event) => setCupos(event.target.value)} />
             </Field>
             {errorCrear && <p className="error-note" role="alert">{errorCrear}</p>}
             <div className="form-actions">
-              <button className="btn secondary" type="button" disabled={guardando} onClick={() => {
-                setCreate(false);
-                setEditing(null);
-              }}>Cancelar</button>
+              <button className="btn secondary" type="button" disabled={guardando} onClick={cerrarFormulario}>Cancelar</button>
               <button className="btn primary" type="submit" disabled={guardando}>
                 {guardando ? "Guardando…" : editing ? "Guardar cambios" : "Crear evento"}
               </button>

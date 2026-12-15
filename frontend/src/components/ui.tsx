@@ -75,9 +75,12 @@ export function Field({
   });
 
   return (
-    <label className="field">
-      <span>{label}</span>
-      {describedChildren}
+    <div className="field">
+      {/* La ayuda y el error van fuera de la etiqueta: son descripción, no parte del nombre. */}
+      <label>
+        <span>{label}</span>
+        {describedChildren}
+      </label>
       {error ? (
         <small id={messageId} className="error-text" role="alert">
           {error}
@@ -85,7 +88,7 @@ export function Field({
       ) : help ? (
         <small id={messageId}>{help}</small>
       ) : null}
-    </label>
+    </div>
   );
 }
 

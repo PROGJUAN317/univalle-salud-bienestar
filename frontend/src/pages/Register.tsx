@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, Field, Icon, Logo } from "@/components/ui";
 import AyudaContacto from "@/components/AyudaContacto";
 import BotonLecturaVoz from "@/components/BotonLecturaVoz";
+import CampoContrasena from "@/components/CampoContrasena";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { fechaActualBogota, validarRegistro } from "@/lib/validadores";
@@ -125,12 +126,13 @@ export default function Register({ onBack, onDone }: Props) {
       <main className="register-wrap">
         <div className="page-intro"><p className="eyebrow">Crea tu cuenta</p><h1>Empecemos a cuidarte</h1><p>El registro está disponible para estudiantes y trabajadores de Univalle.</p></div>
         <form ref={formulario} className="surface register-form" onSubmit={submit} noValidate>
+          <p className="nota-obligatorios">Todos los campos son obligatorios.</p>
           <div className="two-col">
             <Field label="Tipo de documento" help="Selecciona el documento con el que te identificas." error={errores.tipo_documento}>
               <select name="tipo_documento" aria-invalid={Boolean(errores.tipo_documento)} value={f.tipo_documento} onChange={set("tipo_documento")}>{TIPOS_DOCUMENTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
             </Field>
             <Field label="Número de documento" help="Entre 4 y 20 letras o números." error={errores.numero_documento}>
-              <input name="numero_documento" aria-invalid={Boolean(errores.numero_documento)} required value={f.numero_documento} onChange={set("numero_documento")} placeholder="Ej. 1110456789" />
+              <input name="numero_documento" aria-invalid={Boolean(errores.numero_documento)} required value={f.numero_documento} onChange={set("numero_documento")} autoComplete="username" placeholder="Ej. 1110456789" />
             </Field>
             <Field label="Nombre completo" help="Escríbelo como aparece en tu documento." error={errores.nombre_completo}>
               <input name="nombre_completo" aria-invalid={Boolean(errores.nombre_completo)} required value={f.nombre_completo} onChange={set("nombre_completo")} autoComplete="name" placeholder="Nombres y apellidos" />
@@ -142,18 +144,14 @@ export default function Register({ onBack, onDone }: Props) {
               <input name="correo" aria-invalid={Boolean(errores.correo)} required type="email" value={f.correo} onChange={set("correo")} autoComplete="email" placeholder="nombre@correounivalle.edu.co" />
             </Field>
             <Field label="Confirmar correo" help="Vuelve a escribir tu correo institucional." error={errores.correo2}>
-              <input name="correo2" aria-invalid={Boolean(errores.correo2)} required type="email" value={f.correo2} onChange={set("correo2")} placeholder="nombre@correounivalle.edu.co" />
+              <input name="correo2" aria-invalid={Boolean(errores.correo2)} required type="email" value={f.correo2} onChange={set("correo2")} autoComplete="email" placeholder="nombre@correounivalle.edu.co" />
             </Field>
             <Field label="Fecha de nacimiento" help="Usaremos este dato para confirmar tu edad." error={errores.fecha_nacimiento}>
-              <input name="fecha_nacimiento" aria-invalid={Boolean(errores.fecha_nacimiento)} required type="date" value={f.fecha_nacimiento} onChange={set("fecha_nacimiento")} max={fechaActualBogota(new Date())} />
+              <input name="fecha_nacimiento" aria-invalid={Boolean(errores.fecha_nacimiento)} required type="date" value={f.fecha_nacimiento} onChange={set("fecha_nacimiento")} autoComplete="bday" max={fechaActualBogota(new Date())} />
             </Field>
             <div />
-            <Field label="Contraseña" help="Mínimo 8 caracteres, con letras y números." error={errores.contrasena}>
-              <input name="contrasena" aria-invalid={Boolean(errores.contrasena)} required type="password" value={f.contrasena} onChange={set("contrasena")} autoComplete="new-password" placeholder="Crea una contraseña segura" />
-            </Field>
-            <Field label="Confirmar contraseña" help="Debe coincidir con la contraseña anterior." error={errores.contrasena2}>
-              <input name="contrasena2" aria-invalid={Boolean(errores.contrasena2)} required type="password" value={f.contrasena2} onChange={set("contrasena2")} autoComplete="new-password" placeholder="Escríbela de nuevo" />
-            </Field>
+            <CampoContrasena label="Contraseña" help="Mínimo 8 caracteres, con letras y números." error={errores.contrasena} name="contrasena" aria-invalid={Boolean(errores.contrasena)} required value={f.contrasena} onChange={set("contrasena")} autoComplete="new-password" placeholder="Crea una contraseña segura" />
+            <CampoContrasena label="Confirmar contraseña" help="Debe coincidir con la contraseña anterior." error={errores.contrasena2} name="contrasena2" aria-invalid={Boolean(errores.contrasena2)} required value={f.contrasena2} onChange={set("contrasena2")} autoComplete="new-password" placeholder="Escríbela de nuevo" />
           </div>
         
           {general && (

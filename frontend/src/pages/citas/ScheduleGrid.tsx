@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { EstadoCarga, EstadoError, Field, Icon, PageTitle } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { fechaActualBogota } from "@/lib/validadores";
 import type {
   CancelarCitaPayload,
   CancelarCitaRespuesta,
@@ -237,7 +238,7 @@ function SemanaGrid() {
           </div>}
           {accion && <form onSubmit={enviarAccion}>
             {accion === "reprogramar" && <>
-              <Field label="Nueva fecha"><input type="date" required value={nuevaFecha} onChange={(evento) => setNuevaFecha(evento.target.value)} /></Field>
+              <Field label="Nueva fecha"><input type="date" required min={fechaActualBogota(new Date())} value={nuevaFecha} onChange={(evento) => setNuevaFecha(evento.target.value)} /></Field>
               <Field label="Nueva hora de inicio (Bogotá)"><input type="time" required value={nuevaHora} onChange={(evento) => setNuevaHora(evento.target.value)} /></Field>
             </>}
             <Field label={accion === "cancelar" ? "Motivo de cancelación" : "Motivo de reprogramación"} help="Obligatorio, de 1 a 500 caracteres.">
