@@ -6,6 +6,7 @@ const { agendarCita } = require('../../src/services/agendar-cita');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
 
 afterAll(async () => {
   await pool.end();
@@ -63,13 +64,17 @@ function solicitud(pacienteId, profesionalId) {
   };
 }
 
+function agendarConAhora(client, datos) {
+  return agendarCita(client, datos, AHORA);
+}
+
 describe('agendarCita con repositorios reales', () => {
   test('agenda una cita y buscarPorId la encuentra', async () => {
     await enTransaccion(async (client) => {
       const pacienteId = await crearPaciente(client, 1);
       const profesionalId = await crearProfesional(client, 2);
 
-      const resultado = await agendarCita(client, solicitud(pacienteId, profesionalId));
+      const resultado = await agendarConAhora(client, solicitud(pacienteId, profesionalId));
       expect(resultado.validar).toBe(true);
       expect(resultado.cita.id).toEqual(expect.any(String));
 
@@ -87,8 +92,8 @@ describe('agendarCita con repositorios reales', () => {
       const profesionalId = await crearProfesional(client, 11);
       const datos = solicitud(pacienteId, profesionalId);
 
-      await expect(agendarCita(client, datos)).resolves.toMatchObject({ validar: true });
-      await expect(agendarCita(client, datos)).resolves.toEqual({
+      await expect(agendarConAhora(client, datos)).resolves.toMatchObject({ validar: true });
+      await expect(agendarConAhora(client, datos)).resolves.toEqual({
         validar: false,
         mensaje: 'El profesional ya tiene una cita en ese horario. Elige otro horario.',
         codigo: 'CONFLICTO_HORARIO',
@@ -113,7 +118,7 @@ describe('agendarCita con repositorios reales', () => {
       jest.spyOn(citasRepository, 'listarActivasDelProfesional').mockResolvedValue([]);
 
       // Tras el error de exclusión la transacción queda abortada; no se consulta de nuevo antes del ROLLBACK.
-      await expect(agendarCita(client, datos)).resolves.toEqual({
+      await expect(agendarConAhora(client, datos)).resolves.toEqual({
         validar: false,
         mensaje: 'El profesional ya tiene una cita en ese horario. Elige otro horario.',
         codigo: 'CONFLICTO_HORARIO',

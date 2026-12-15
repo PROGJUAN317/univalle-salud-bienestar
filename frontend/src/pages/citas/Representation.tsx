@@ -1,16 +1,77 @@
-import { useState } from "react";
-import AvisoVistaPrevia from "@/components/AvisoVistaPrevia";
-import { Icon, Field, PageTitle } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import BuscadorPersonas from "@/components/BuscadorPersonas";
+import { Icon, PageTitle } from "@/components/ui";
+import type { UsuarioEncontrado } from "@/lib/types";
+import Schedule from "./Schedule";
 
-function Representation({ onContinue }: { onContinue: () => void }) {
-  const [found, setFound] = useState(false);
-  return <>
-    <AvisoVistaPrevia />
-    <PageTitle eyebrow="Gestión administrativa" title="Agendar en representación" description="Busca a la persona y realiza el proceso en su nombre." />
-    {found && <div className="acting-note"><Icon name="users" /><span>Estás actuando en nombre de <strong>Daniela Gómez</strong>.</span></div>}
-    <section className="surface search-person"><h2>Buscar persona</h2><p>Ingresa el número de documento registrado.</p><div className="search-line"><Field label="Número de documento"><input placeholder="Ej. 1110456789" /></Field><button className="btn primary" onClick={() => setFound(true)}><Icon name="search" /> Buscar</button></div>{found && <div className="search-result"><div className="avatar pale">DG</div><div><strong>Daniela Gómez</strong><span>CC · 1110456789</span></div><Icon name="check" /></div>}</section>
-    {found && <section className="surface next-action"><h2>¿Qué deseas hacer?</h2><div className="choice-grid"><button className="choice selected" onClick={onContinue}><span className="quick-icon"><Icon name="calendar" /></span><span><strong>Agendar una cita</strong><small>Psicología u odontología</small></span><Icon name="arrow" /></button><button className="choice"><span className="quick-icon"><Icon name="spark" /></span><span><strong>Inscribir a un evento</strong><small>Actividades con cupos</small></span><Icon name="arrow" /></button></div></section>}
-  </>;
+function Representation({ onVerCitas }: { onVerCitas: () => void }) {
+  const [titular, setTitular] = useState<UsuarioEncontrado | null>(null);
+  const [agendada, setAgendada] = useState(false);
+  const aviso = useRef<HTMLDivElement>(null);
+
+  // Al elegir a la persona o terminar cambia toda la pantalla: el foco va al aviso que lo explica.
+  useEffect(() => { if (titular) aviso.current?.focus(); }, [titular, agendada]);
+
+  const otraPersona = () => { setTitular(null); setAgendada(false); };
+
+  if (!titular) {
+    return (
+      <>
+        <PageTitle
+          eyebrow="Administración"
+          title="Agendar por alguien"
+          description="Agenda una cita a nombre de otra persona."
+        />
+        <BuscadorPersonas
+          titulo="¿Para quién es la cita?"
+          descripcion="La persona debe tener una cuenta activa."
+          acciones={(persona) => (
+            <button
+              className="btn primary"
+              type="button"
+              aria-label={`Agendar para ${persona.nombre_completo}, ${persona.tipo_documento}`}
+              onClick={() => setTitular(persona)}
+            >
+              Agendar <Icon name="arrow" />
+            </button>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (agendada) {
+    return (
+      <>
+        <PageTitle eyebrow="Administración" title="Cita agendada" description="La cita ya aparece en el listado de citas." />
+        <div className="surface search-person" ref={aviso} tabIndex={-1} role="status">
+          <h2>La cita quedó a nombre de {titular.nombre_completo}</h2>
+          <p>{titular.tipo_documento} · {titular.numero_documento}</p>
+          <div className="form-actions">
+            <button className="btn secondary" type="button" onClick={otraPersona}>Agendar otra cita</button>
+            <button className="btn primary" type="button" onClick={onVerCitas}>Ver citas</button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <Schedule
+      role="administrador"
+      titular={titular}
+      onDone={() => setAgendada(true)}
+      aviso={
+        <div className="acting-note" ref={aviso} tabIndex={-1}>
+          <Icon name="users" />
+          <span>
+            Agendas a nombre de <strong>{titular.nombre_completo}</strong> ({titular.tipo_documento} · {titular.numero_documento}).
+          </span>
+          <button className="btn secondary" type="button" onClick={otraPersona}>Cambiar persona</button>
+        </div>
+      }
+    />
+  );
 }
 
 export default Representation;

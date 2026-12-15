@@ -18,6 +18,18 @@ const citaIdSchema = z.object({
   id: z.string().regex(/^[1-9]\d*$/, 'El identificador de la cita no es válido.'),
 });
 
+const reprogramarCitaSchema = z.object({
+  inicio: fechaHoraIsoSchema,
+  motivo: z.string().max(500, 'El motivo no puede superar 500 caracteres.').optional(),
+});
+
+const cancelarCitaSchema = z.object({
+  motivo: z.string()
+    .trim()
+    .min(1, 'Escribe un motivo de cancelación.')
+    .max(500, 'El motivo no puede superar 500 caracteres.'),
+});
+
 const filtrosCitasSchema = z.object({
   desde: fechaHoraIsoSchema.optional(),
   hasta: fechaHoraIsoSchema.optional(),
@@ -68,6 +80,8 @@ const filtrosCronogramaSchema = z.object({
 module.exports = {
   crearCitaSchema,
   citaIdSchema,
+  reprogramarCitaSchema,
+  cancelarCitaSchema,
   filtrosCitasSchema,
   filtrosCronogramaSchema,
 };

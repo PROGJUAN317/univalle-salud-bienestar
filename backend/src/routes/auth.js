@@ -70,9 +70,9 @@ function responderLimiteCambioContrasena(req, res) {
   );
 }
 
-module.exports = function authRouter({ usuariosRepository, config, rateLimits }) {
+module.exports = function authRouter({ usuariosRepository, crearCuenta, config, rateLimits }) {
   const router = Router();
-  const auth = crearServicioAuth({ usuarios: usuariosRepository });
+  const auth = crearServicioAuth({ usuarios: usuariosRepository, crearCuenta });
   const autenticarPeticion = autenticar({ usuariosRepository, config });
   const clavePorIdentidad = (req) =>
     `${claveIp(req)}:${normalizarParte(req.body && req.body.tipo_documento)}:${normalizarParte(

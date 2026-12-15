@@ -14,3 +14,15 @@ describe("recursos locales", () => {
     },
   );
 });
+describe("fuentes en la compilación", () => {
+  it("no se incrustan como data:, que la CSP (font-src) bloquearía", async () => {
+    const { default: config } = await import("../vite.config");
+    const limite = config.build?.assetsInlineLimit;
+    expect(typeof limite).toBe("function");
+    const decidir = limite as (archivo: string, contenido: Buffer) => boolean | undefined;
+    for (const archivo of ["lato-latin-400.woff2", "poppins-latin-ext-700.woff"]) {
+      expect(decidir(archivo, Buffer.alloc(10))).toBe(false);
+    }
+    expect(decidir("logo.svg", Buffer.alloc(10))).toBeUndefined();
+  });
+});

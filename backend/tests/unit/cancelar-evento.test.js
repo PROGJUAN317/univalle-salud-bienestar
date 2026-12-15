@@ -24,17 +24,23 @@ function crearServicio({ cancelado = null, existente = null, ocupados = 0 } = {}
     buscarPorId: jest.fn().mockResolvedValue(existente),
   };
   const inscripciones = { contarActivasPorEvento: jest.fn().mockResolvedValue(ocupados) };
-  const servicio = crearServicioEventos({ db, eventos, inscripciones, ahora: () => AHORA });
-  return { servicio, db, eventos };
+  const auditoria = { registrar: jest.fn() };
+  const servicio = crearServicioEventos({
+    db, eventos, inscripciones, auditoria, enTransaccion: (cliente, operacion) => operacion(cliente), ahora: () => AHORA,
+  });
+  return { servicio, db, eventos, auditoria };
 }
 
 describe('servicio cancelarEvento', () => {
   test('válido: cancela un evento activo y futuro y conserva sus cupos ocupados', async () => {
-    const { servicio, db, eventos } = crearServicio({ cancelado: { ...activo, estado: 'cancelado' }, ocupados: 3 });
+    const { servicio, db, eventos, auditoria } = crearServicio({ cancelado: { ...activo, estado: 'cancelado' }, ocupados: 3 });
 
-    const evento = await servicio.cancelarEvento('7');
+    const evento = await servicio.cancelarEvento('7', '42');
 
     expect(eventos.cancelar).toHaveBeenCalledWith(db, '7', AHORA);
+    expect(auditoria.registrar).toHaveBeenCalledWith(db, {
+      actor_id: '42', accion: 'evento.cancelar', entidad_id: '7', origen: 'administrativa',
+    });
     expect(evento).toMatchObject({ id: '7', estado: 'cancelado', cupos_ocupados: 3, cupos_restantes: 17 });
     expect(evento).not.toHaveProperty('creado_por_id');
   });
@@ -107,7 +113,7 @@ describe('DELETE /api/eventos/:id', () => {
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers['cache-control']).toBe('no-store');
     expect(respuesta.body).toEqual({ evento });
-    expect(servicioEventos.cancelarEvento).toHaveBeenCalledWith('7');
+    expect(servicioEventos.cancelarEvento).toHaveBeenCalledWith('7', '42');
   });
 
   test.each(['paciente', 'profesional'])('un %s no puede cancelar eventos: 403', async (rol) => {

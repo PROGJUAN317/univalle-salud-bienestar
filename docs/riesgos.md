@@ -1,7 +1,8 @@
 # Riesgos de diseño, calidad y entrega
 
-> **Borrador inicial: el equipo debe revisarlo, ajustarlo y apropiarse de él.** El PDF pide al menos
-> dos riesgos, priorizar uno y explicar una decisión con su beneficio y al menos un costo.
+> **Estado: vigente.** Registro de los riesgos del proyecto, su prioridad y las medidas aplicadas.
+> Se actualiza en cada Pull Request que cambie un riesgo o su mitigación. Las decisiones técnicas
+> asociadas, con su beneficio y costo, están en [`docs/decisiones/`](./decisiones/).
 
 | # | Riesgo | Probabilidad | Impacto | Prioridad |
 |---|---|---|---|---|
@@ -13,6 +14,9 @@
 | R6 | Los límites de login y cambio de contraseña usan contadores en memoria y no se comparten entre instancias | Media | Medio | 6 |
 | R7 | Un JWT anterior al cambio de contraseña permanece válido hasta expirar | Media | Alto | 7 |
 | R8 | Una IP puede crear muchas cuentas válidas porque los registros exitosos no consumen el límite | Media | Medio | 8 |
+| R9 | Dos administradores se quitan el acceso **al mismo tiempo** y el sistema queda sin administradores activos | Baja | Alto | 9 |
+| R10 | Se desactiva o cambia de rol a un profesional que tiene citas futuras, y esas citas quedan sin atender | Media | Medio | 10 |
+| R11 | La bitácora expone datos personales, se altera para ocultar un cambio o no está disponible y detiene operaciones | Baja | Alto | 11 |
 
 ## Decisión para el riesgo prioritario (R1)
 
@@ -69,6 +73,22 @@ también el evento.
 - **R6:** los contadores de intentos de login y cambio de contraseña están en memoria, se reinician con el servidor y no se comparten entre instancias. Para esta escala se acepta esa limitación; si se ejecutan varias instancias o se requiere persistencia, reemplazar el almacén por uno compartido y con expiración antes de escalar.
 - **R7:** cambiar la contraseña no revoca los JWT ya emitidos; siguen aceptándose hasta que venza su expiración de ocho horas. Se acepta esta ventana para evitar otra migración en este PR. La alternativa de guardar la fecha del último cambio y rechazar tokens anteriores se registra en el [ADR 0010](./decisiones/0010-cambio-obligatorio-de-contrasena.md); requiere una migración nueva.
 - **R8:** al ignorar éxitos, una IP puede automatizar muchas altas válidas. El registro exige correo institucional, unicidad de documento y correo, y siempre crea pacientes: no permite elevar el rol desde la petición. Se acepta para la escala y las demostraciones de este alcance; verificación de correo o CAPTCHA queda para una necesidad de producción.
+- **R9:** cada cambio de rol o estado bloquea con `SELECT ... FOR UPDATE` a la persona y a todos los
+  administradores activos antes de contar cuántos quedan. El segundo cambio espera, vuelve a contar y
+  recibe 409. La [prueba](../backend/tests/integration/usuarios-administracion.test.js) cruza dos
+  cambios simultáneos y demuestra que, sin el bloqueo, el sistema sí queda sin administradores. No
+  cubre cambios hechos con SQL directo. Ver [ADR 0018](./decisiones/0018-administracion-de-usuarios.md).
+- **R10:** el profesional deja de aparecer para agendar, pero sus citas futuras siguen activas. El
+  administrador debe cancelarlas o reprogramarlas. Cancelarlas automáticamente queda pendiente,
+  porque exige un motivo y avisar a cada paciente.
+- **R11:** `registrar` solo acepta una lista cerrada de campos, sin datos personales ni el motivo de las
+  citas, y un trigger rechaza modificar o borrar registros. Como se escribe en la misma transacción,
+  sin la migración 006 fallan el registro de cuentas, la creación de profesionales y los cambios de rol
+  o estado: hay que aplicarla **antes** de desplegar. Quien tenga `DATABASE_URL` puede quitar el
+  trigger. Ver [ADR 0019](./decisiones/0019-bitacora-y-metricas.md).
+- **R3, búsqueda por documento:** el número viaja en la URL, así que los registros de la aplicación
+  guardan solo la ruta, sin la consulta. Un proxy o el proveedor de alojamiento podrían registrar la
+  URL completa en sus propios registros.
 
 ## Riesgo residual: acceso a la base de datos
 

@@ -1,5 +1,6 @@
 const TIPOS_DOCUMENTO = new Set(["CC", "TI", "CE", "PA"]);
 const VINCULOS = new Set(["estudiante", "trabajador"]);
+const ESPECIALIDADES = new Set(["psicologia", "odontologia"]);
 const FORMATO_DOCUMENTO = /^[A-Za-z0-9]{4,20}$/;
 const FORMATO_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,6 +16,12 @@ export type DatosRegistroParaValidar = {
 };
 
 export type DatosLoginParaValidar = Pick<DatosRegistroParaValidar, "tipo_documento" | "numero_documento" | "contrasena">;
+
+export type DatosProfesionalParaValidar = Pick<
+  DatosRegistroParaValidar,
+  "tipo_documento" | "numero_documento" | "nombre_completo" | "correo" | "fecha_nacimiento"
+> & { especialidad: string };
+export type CampoProfesional = keyof DatosProfesionalParaValidar;
 
 export type CampoRegistro = keyof DatosRegistroParaValidar;
 export type CampoLogin = keyof DatosLoginParaValidar;
@@ -46,7 +53,7 @@ function validarTipoDocumento(valor: string): string | undefined {
   if (!TIPOS_DOCUMENTO.has(valor)) return "Elige CC, TI, CE o PA como tipo de documento.";
 }
 
-function validarNumeroDocumento(valor: string): string | undefined {
+export function validarNumeroDocumento(valor: string): string | undefined {
   if (!FORMATO_DOCUMENTO.test(valor)) {
     return "Escribe entre 4 y 20 letras o números, sin espacios ni símbolos.";
   }
@@ -97,6 +104,29 @@ export function validarRegistro(datos: DatosRegistroParaValidar, hoyBogota: stri
     ["fecha_nacimiento", validarFechaNacimiento(datos.fecha_nacimiento, hoyBogota)],
     ["vinculo", validarVinculo(datos.vinculo)],
     ["contrasena", validarContrasenaRegistro(datos.contrasena)],
+  ];
+
+  for (const [campo, mensaje] of reglas) {
+    if (mensaje) errores[campo] = mensaje;
+  }
+
+  return errores;
+}
+
+/** Datos que un administrador escribe sobre otra persona al crear un profesional. */
+export function validarProfesional(
+  datos: DatosProfesionalParaValidar,
+  hoyBogota: string,
+): ErroresValidacion<CampoProfesional> {
+  const errores: ErroresValidacion<CampoProfesional> = {};
+  const reglas: [CampoProfesional, string | undefined][] = [
+    ["nombre_completo", datos.nombre_completo.trim() ? undefined : "Escribe el nombre completo."],
+    ["especialidad", ESPECIALIDADES.has(datos.especialidad)
+      ? undefined : "Elige psicología u odontología como especialidad."],
+    ["tipo_documento", validarTipoDocumento(datos.tipo_documento)],
+    ["numero_documento", validarNumeroDocumento(datos.numero_documento)],
+    ["correo", validarCorreo(datos.correo)],
+    ["fecha_nacimiento", validarFechaNacimiento(datos.fecha_nacimiento, hoyBogota)],
   ];
 
   for (const [campo, mensaje] of reglas) {

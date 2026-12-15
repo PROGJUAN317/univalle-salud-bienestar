@@ -353,8 +353,8 @@ una sola vez, con el script `crear-primer-admin`. El script valida los mismos da
 crea una cuenta activa con vínculo `trabajador` y exige cambiar la contraseña antes de usar rutas
 de negocio. Si ya existe un administrador, el script se niega a crear otro.
 
-Antes de ejecutarlo, confirma que `DATABASE_URL` apunta a tu rama de desarrollo de Neon, nunca a
-`production`. En el `.env` de la raíz, completa temporalmente estas variables:
+Para producción, sigue la [guía de despliegue](./despliegue.md), que no usa el `.env`. Con estos pasos,
+confirma antes que `DATABASE_URL` apunta a tu rama de desarrollo de Neon, nunca a la principal. En el `.env` de la raíz, completa temporalmente estas variables:
 
 - `PRIMER_ADMIN_TIPO_DOCUMENTO`
 - `PRIMER_ADMIN_NUMERO_DOCUMENTO`

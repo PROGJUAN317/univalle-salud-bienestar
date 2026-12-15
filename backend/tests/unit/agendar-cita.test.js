@@ -8,14 +8,24 @@ jest.mock('../../src/repositories/profesionales', () => ({
 jest.mock('../../src/repositories/usuarios', () => ({
   crearRepositorioUsuarios: jest.fn(),
 }));
+jest.mock('../../src/services/rules/franja-horaria', () => {
+  const regla = jest.requireActual('../../src/services/rules/franja-horaria');
+  return {
+    ...regla,
+    calcularFin: jest.fn(regla.calcularFin),
+  };
+});
 
 const citasRepository = require('../../src/repositories/citas');
 const profesionalesRepository = require('../../src/repositories/profesionales');
 const { crearRepositorioUsuarios } = require('../../src/repositories/usuarios');
+const { calcularFin } = require('../../src/services/rules/franja-horaria');
 const { ConflictoDeHorario } = require('../../src/errors/conflicto-de-horario');
 const { agendarCita } = require('../../src/services/agendar-cita');
 
 const db = {};
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
+const calcularFinOriginal = jest.requireActual('../../src/services/rules/franja-horaria').calcularFin;
 const usuariosRepository = { buscarUsuarioAutenticadoPorId: jest.fn() };
 const profesionalActivo = {
   id: '30',
@@ -37,8 +47,12 @@ function datosSolicitud(cambios = {}) {
   };
 }
 
+function agendar(datos) {
+  return agendarCita(db, datos, AHORA);
+}
+
 async function esperarRechazo(datos, mensaje, codigo, crearEsperado = false) {
-  await expect(agendarCita(db, datos)).resolves.toEqual({
+  await expect(agendar(datos)).resolves.toEqual({
     validar: false,
     mensaje,
     codigo,
@@ -52,6 +66,7 @@ async function esperarRechazo(datos, mensaje, codigo, crearEsperado = false) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  calcularFin.mockImplementation(calcularFinOriginal);
   profesionalesRepository.buscarPorId.mockResolvedValue(profesionalActivo);
   crearRepositorioUsuarios.mockReturnValue(usuariosRepository);
   usuariosRepository.buscarUsuarioAutenticadoPorId.mockResolvedValue({ id: '10', activo: true });
@@ -62,7 +77,7 @@ beforeEach(() => {
 describe('agendarCita', () => {
   test('agenda una cita y calcula su fin una hora después', async () => {
     const datos = datosSolicitud();
-    const resultado = await agendarCita(db, datos);
+    const resultado = await agendar(datos);
 
     expect(resultado).toEqual({ validar: true, cita: citaCreada });
     expect(citasRepository.crear).toHaveBeenCalledTimes(1);
@@ -79,6 +94,21 @@ describe('agendarCita', () => {
     expect(cita.fin.getTime()).toBe(Date.parse(datos.inicio) + 60 * 60 * 1000);
   });
 
+  test('rechaza un fin calculado inválido antes de consultar los repositorios', async () => {
+    const datos = datosSolicitud();
+    calcularFin.mockReturnValue(new Date(datos.inicio));
+
+    await esperarRechazo(
+      datos,
+      'La hora de fin debe ser posterior a la hora de inicio.',
+      'HORAS_INVALIDAS'
+    );
+
+    expect(profesionalesRepository.buscarPorId).not.toHaveBeenCalled();
+    expect(crearRepositorioUsuarios).not.toHaveBeenCalled();
+    expect(citasRepository.listarActivasDelProfesional).not.toHaveBeenCalled();
+  });
+
   test('rechaza una franja inválida antes de consultar los repositorios', async () => {
     await esperarRechazo(
       datosSolicitud({ inicio: '2026-12-06T10:00:00-05:00' }),
@@ -88,6 +118,15 @@ describe('agendarCita', () => {
 
     expect(profesionalesRepository.buscarPorId).not.toHaveBeenCalled();
     expect(citasRepository.listarActivasDelProfesional).not.toHaveBeenCalled();
+  });
+
+  test('rechaza agendar una cita cuya fecha ya pasó', async () => {
+    await esperarRechazo(
+      datosSolicitud({ inicio: '2020-01-06T10:00:00-05:00' }),
+      'La fecha y hora de inicio debe ser posterior al momento actual.',
+      'FECHA_EN_EL_PASADO'
+    );
+    expect(profesionalesRepository.buscarPorId).not.toHaveBeenCalled();
   });
 
   test.each(['titularId', 'ejecutorId', 'profesionalId', 'inicio'])(
@@ -168,7 +207,7 @@ describe('agendarCita', () => {
   ])('rechaza al titular que %s', async (_caso, titular) => {
     usuariosRepository.buscarUsuarioAutenticadoPorId.mockResolvedValue(titular);
 
-    await expect(agendarCita(db, datosSolicitud())).rejects.toMatchObject({
+    await expect(agendar(datosSolicitud())).rejects.toMatchObject({
       status: 404,
       codigo: 'TITULAR_NO_ENCONTRADO',
       message: 'La persona indicada no existe o no está activa.',
@@ -203,7 +242,7 @@ describe('agendarCita', () => {
       estado: 'activa',
     }]);
 
-    await expect(agendarCita(db, datosSolicitud())).resolves.toEqual({
+    await expect(agendar(datosSolicitud())).resolves.toEqual({
       validar: true,
       cita: citaCreada,
     });
@@ -219,7 +258,7 @@ describe('agendarCita', () => {
       estado: 'cancelada',
     }]);
 
-    await expect(agendarCita(db, datosSolicitud())).resolves.toEqual({
+    await expect(agendar(datosSolicitud())).resolves.toEqual({
       validar: true,
       cita: citaCreada,
     });
@@ -245,14 +284,14 @@ describe('agendarCita', () => {
     const error = Object.assign(new Error('database connection failure'), { code: '08006' });
     citasRepository.crear.mockRejectedValue(error);
 
-    await expect(agendarCita(db, datosSolicitud())).rejects.toBe(error);
+    await expect(agendar(datosSolicitud())).rejects.toBe(error);
   });
 
   test('traduce una llave foránea inválida de INSERT a titular no encontrado', async () => {
     const error = Object.assign(new Error('foreign key violation'), { code: '23503' });
     citasRepository.crear.mockRejectedValue(error);
 
-    await expect(agendarCita(db, datosSolicitud())).rejects.toMatchObject({
+    await expect(agendar(datosSolicitud())).rejects.toMatchObject({
       status: 404,
       codigo: 'TITULAR_NO_ENCONTRADO',
       message: 'La persona indicada no existe o no está activa.',

@@ -70,6 +70,14 @@ npm ci
 npm run dev          # http://localhost:5173
 ```
 
+> **Advertencia (Docker y datos de ejemplo):** la imagen Docker fija `NODE_ENV=production` y
+> `npm run seed` / `migrate.js --seed` se niegan a correr en ese modo, así que con Docker los datos de
+> ejemplo **no se cargan** por defecto (el comando termina con el error "Los datos de ejemplo no se
+> cargan con NODE_ENV=production"). `migrate.js` sin `--seed` sí funciona. Para sembrar una base
+> **local de desarrollo** desde Docker, sobrescribe la variable solo para ese comando:
+> `docker compose run --rm -e NODE_ENV=development app node backend/scripts/migrate.js --seed`.
+> Nunca lo hagas contra Neon ni contra una base real: las cuentas demo tienen contraseñas conocidas.
+
 Para probar el sitio tal como va a producción: `cd frontend && npm run build` y abrir http://localhost:3000
 (Express sirve `frontend/dist`).
 
@@ -92,7 +100,7 @@ Las pruebas de integración que usan base de datos requieren `DATABASE_URL` apun
 
 Todo cambio llega a `main` mediante una rama y un Pull Request revisado por otra persona.
 El CI ejecuta lint, migraciones y pruebas contra un Postgres temporal, y genera la imagen Docker.
-Detalles en [`docs/ci-cd.md`](docs/ci-cd.md).
+Detalles en [`docs/ci-cd.md`](docs/ci-cd.md). Para publicar la aplicación, ver [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Equipo
 

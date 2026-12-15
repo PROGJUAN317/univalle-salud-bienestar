@@ -295,25 +295,20 @@
 .participant-list .avatar { width: 36px; height: 36px; }
 .participant-list .btn { min-height: 38px; padding: 0 10px; }
 .empty-inline { padding: 24px 0; text-align: center; color: var(--muted); }
-.dependency-card { max-width: 820px; margin: 0 auto; }
-.dependency-card h2 { margin: 18px 0 10px; }
-.dependency-card > p { line-height: 1.6; }
-.dependency-detail { margin-top: 20px; padding: 14px 16px; border: 1px solid #b8cef8; border-radius: 10px; background: #e8f0ff; color: #274f8a; }
-.dependency-label { display: inline-flex; align-items: center; gap: 8px; color: #274f8a; font-size: 13px; font-weight: 700; }
 .warning-note { margin-top: 14px !important; padding: 12px 14px; background: #fde8ea; border-radius: 9px; color: #8e2029 !important; font-size: 13px; }
 
 .schedule-toolbar { display: flex; align-items: center; justify-content: space-between; margin: -5px 0 20px; }
 .schedule-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .pro-layout { display: grid; grid-template-columns: minmax(600px, 1fr) 310px; gap: 16px; align-items: start; }
 .week-grid { overflow-x: auto; background: white; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: 62px minmax(640px, 1fr); }
-.day-head { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--line); }
+.day-head { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line); }
 .day-head span { min-height: 52px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--line); }
 .day-head span.today { color: var(--red); background: #fff7f7; }
 .week-row { display: contents; }
 .hour { min-height: 76px; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .week-row > .slot:first-of-type { grid-column: 2; }
 .slot { min-height: 76px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); position: relative; }
-.week-row { grid-column: 1 / -1; grid-template-columns: 62px repeat(6, minmax(105px, 1fr)); display: grid; }
+.week-row { grid-column: 1 / -1; grid-template-columns: 62px repeat(7, minmax(105px, 1fr)); display: grid; }
 .booking { position: absolute; inset: 5px; border: 0; border-left: 3px solid var(--squirrel); border-radius: 6px; background: #e8f0ff; padding: 7px; text-align: left; cursor: pointer; overflow: hidden; }
 .booking strong, .booking small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .booking strong { font-size: 12px; }
@@ -356,6 +351,11 @@
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 15px 20px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; }
 th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; background: #f8fbfa; }
+.acciones-rapidas { margin-top: 20px; }
+.bitacora-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: start; margin-bottom: 20px; }
+.bitacora-botones { display: flex; gap: 10px; padding-top: 26px; }
+.bitacora-tabla { overflow-x: auto; margin-bottom: 18px; }
+.bitacora-tabla th, .bitacora-tabla time { white-space: nowrap; }
 .table-person { display: flex; align-items: center; gap: 11px; }
 .table-person .avatar { width: 36px; height: 36px; }
 .password-once { text-align: center; }
@@ -501,4 +501,20 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
 
 @media (hover: none), (pointer: coarse) {
   #root::after { display: none; }
+}
+
+/* Búsqueda de personas: Usuarios y Agendar por alguien */
+.search-result { flex-wrap: wrap; }
+.search-result > div:nth-child(2) { min-width: 160px; overflow-wrap: anywhere; }
+.search-result .avatar { color: var(--ink); }
+.search-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.cambio-persona { margin: 0 0 18px; }
+.cambio-persona span { color: var(--muted); font-size: 13px; }
+.cambio-guardado { max-width: 720px; }
+.acting-note { flex-wrap: wrap; }
+.acting-note > span { flex: 1; min-width: 180px; }
+
+@media (max-width: 760px) {
+  .search-actions { width: 100%; }
+  .search-actions .btn { flex: 1; }
 }

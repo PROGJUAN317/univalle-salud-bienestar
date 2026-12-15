@@ -6,6 +6,7 @@ const { reprogramarCita } = require('../../src/services/reprogramar-cita');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const AHORA = new Date('2026-12-01T10:00:00-05:00');
 
 afterAll(async () => {
   await pool.end();
@@ -56,6 +57,10 @@ async function crearCita(client, profesionalId, pacienteId, creadaPorId, inicio,
   });
 }
 
+function reprogramarConAhora(client, datos) {
+  return reprogramarCita(client, datos, AHORA);
+}
+
 describe('reprogramarCita con repositorios reales', () => {
   test('mueve la cita a una hora libre sin crear otra fila', async () => {
     await enTransaccion(async (client) => {
@@ -71,7 +76,7 @@ describe('reprogramarCita con repositorios reales', () => {
         '2026-12-07T11:00:00-05:00'
       );
 
-      const resultado = await reprogramarCita(client, {
+      const resultado = await reprogramarConAhora(client, {
         citaId: citaOriginal.id,
         ejecutorId: pacienteId,
         ejecutorEsProfesional: false,
@@ -128,7 +133,7 @@ describe('reprogramarCita con repositorios reales', () => {
         '2026-12-07T13:00:00-05:00'
       );
 
-      await expect(reprogramarCita(client, {
+      await expect(reprogramarConAhora(client, {
         citaId: citaPorMover.id,
         ejecutorId: otroPacienteId,
         ejecutorEsProfesional: false,
@@ -169,7 +174,7 @@ describe('reprogramarCita con repositorios reales', () => {
         '2026-12-07T13:00:00-05:00'
       );
 
-      const resultado = await reprogramarCita(client, {
+      const resultado = await reprogramarConAhora(client, {
         citaId: citaPorMover.id,
         ejecutorId: otroPacienteId,
         ejecutorEsProfesional: false,

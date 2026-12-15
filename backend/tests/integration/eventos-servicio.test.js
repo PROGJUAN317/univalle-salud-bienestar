@@ -29,7 +29,7 @@ describeConBase('Servicio de eventos con la base real', () => {
   beforeEach(async () => {
     client = await pool.connect();
     await client.query('BEGIN');
-    servicio = crearServicioEventos({ db: client });
+    servicio = crearServicioEventos({ db: client, enTransaccion: (db, operacion) => operacion(db) });
     const { rows } = await client.query(
       `INSERT INTO usuarios (
          tipo_documento, numero_documento, nombre_completo, fecha_nacimiento,

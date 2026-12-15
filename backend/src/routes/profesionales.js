@@ -16,7 +16,7 @@ module.exports = function profesionalesRouter({
     ...protegida('profesionales:gestionar'),
     async (req, res) => {
       const datos = crearProfesionalSchema.parse(req.body);
-      const resultado = await servicioProfesionales.crearProfesional(datos);
+      const resultado = await servicioProfesionales.crearProfesional(datos, req.usuario.id);
 
       res.set('Cache-Control', 'no-store').status(201).json(resultado);
     }
