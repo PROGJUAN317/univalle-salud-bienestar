@@ -245,7 +245,7 @@ function SemanaGrid() {
             </Field>
             {errorAccion && <div role="alert">
               <p>{errorAccion.mensaje}</p>
-              {esperaAccion !== undefined && esperaAccion > 0 && <p role="status">Podrás reintentar en {esperaAccion} s.</p>}
+              {esperaAccion !== undefined && esperaAccion > 0 && <p role="status" aria-live="off">Podrás reintentar en {esperaAccion} s.</p>}
             </div>}
             <div className="form-actions">
               <button type="button" className="btn secondary" disabled={enviando} onClick={() => {

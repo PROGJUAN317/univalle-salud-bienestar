@@ -60,11 +60,13 @@ function valorDe(campo: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEleme
 /** Nombre accesible: aria-label, aria-labelledby, etiqueta del campo y, por último, texto visible. */
 export function textoParaLeer(elemento: Element): string {
   const nombre = limpiar(elemento.getAttribute("aria-label") ?? "") || porIds(elemento.getAttribute("aria-labelledby"));
+  const descripcion = porIds(elemento.getAttribute("aria-describedby"));
   if (!esCampo(elemento)) {
-    return nombre || (elemento.tagName === "LABEL" ? textoEtiqueta(elemento) : textoVisible(elemento));
+    const texto = nombre || (elemento.tagName === "LABEL" ? textoEtiqueta(elemento) : textoVisible(elemento));
+    return [texto, descripcion].filter(Boolean).join(". ");
   }
   const etiquetas = [...(elemento.labels ?? [])].map(textoEtiqueta).join(" ");
-  return [nombre || limpiar(etiquetas), limpiar(valorDe(elemento)), porIds(elemento.getAttribute("aria-describedby"))]
+  return [nombre || limpiar(etiquetas), limpiar(valorDe(elemento)), descripcion]
     .filter(Boolean).join(". ");
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { EstadoCarga, EstadoError, EstadoVacio, Icon, Modal, PageTitle } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import type {
@@ -265,44 +266,63 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
   const conteos = pestañas.map(([id]) => citas.filter((cita) => pertenece(cita, id, ahora)).length);
   const paginas = Math.ceil(respuesta.total / respuesta.limite);
 
+  // Patrón de pestañas: Tab entra a la elegida y las flechas cambian entre ellas.
+  function moverPestana(event: KeyboardEvent<HTMLButtonElement>, indice: number) {
+    const destinos: Record<string, number> = {
+      ArrowRight: (indice + 1) % pestañas.length,
+      ArrowLeft: (indice - 1 + pestañas.length) % pestañas.length,
+      Home: 0,
+      End: pestañas.length - 1,
+    };
+    const destino = destinos[event.key];
+    if (destino === undefined) return;
+    event.preventDefault();
+    const [id] = pestañas[destino];
+    setPestana(id);
+    document.getElementById(`pestana-${id}`)?.focus();
+  }
+
   return (
     <>
       <PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." />
       {confirmacionCancelacion && <p className="info-note" role="status">{confirmacionCancelacion}</p>}
       {confirmacionReprogramacion && <p className="info-note" role="status">{confirmacionReprogramacion}</p>}
       {respuesta.total === 0 ? (
-        <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."><Icon name="calendar" size={28} /></EstadoVacio>
+        <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."
+          accion={<button type="button" className="btn primary" onClick={onReschedule}>Agendar cita</button>}><Icon name="calendar" size={28} /></EstadoVacio>
       ) : (
         <>
           <div className="filter-tabs" role="tablist" aria-label="Filtrar citas">
             {pestañas.map(([id, etiqueta], i) => (
-              <button type="button" role="tab" aria-selected={pestana === id} className={pestana === id ? "active" : ""} key={id} onClick={() => setPestana(id)}>
+              <button type="button" role="tab" id={`pestana-${id}`} aria-controls="panel-citas" aria-selected={pestana === id} tabIndex={pestana === id ? 0 : -1} onKeyDown={(event) => moverPestana(event, i)} className={pestana === id ? "active" : ""} key={id} onClick={() => setPestana(id)}>
                 {etiqueta} <span>{conteos[i]}</span>
               </button>
             ))}
           </div>
-          <div className="list-stack">
+          <div className="list-stack" role="tabpanel" id="panel-citas" aria-labelledby={`pestana-${pestana}`}>
             {filtradas.map((cita) => {
               const profesional = profesionales.get(String(cita.profesional_id));
               const psicologia = profesional?.especialidad === "psicologia";
+              const idTitulo = `cita-${cita.id}`;
               const dia = formatear(cita.inicio, { day: "2-digit" });
               const mes = formatear(cita.inicio, { month: "short" }).replace(".", "").toLocaleUpperCase("es-CO");
               return (
-                <article className="appointment-card" key={cita.id}>
+                <article className="appointment-card" key={cita.id} aria-labelledby={idTitulo}>
                   <div className={`date-block ${psicologia ? "blue" : ""}`} aria-hidden="true"><strong>{dia}</strong><span>{mes}</span></div>
                   <div className="appointment-info">
                     <div>
                       {profesional && <span className={`tag ${psicologia ? "blue" : ""}`}>{psicologia ? "Psicología" : "Odontología"}</span>}
                       <span className={`status ${cita.estado === "activa" ? "active" : ""}`}>{cita.estado === "activa" ? "Activa" : "Cancelada"}</span>
                     </div>
-                    <h2>{nombreProfesional(cita, profesionales)}</h2>
+                    <h2 id={idTitulo}>{nombreProfesional(cita, profesionales)}</h2>
                     {role !== "paciente" && <p>Paciente: {cita.paciente_nombre}</p>}
-                    <p>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
+                    <p id={`${idTitulo}-fecha`}>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
                   </div>
                   <div className="row-actions">
                     <button
                       type="button"
                       className="btn secondary"
+                      aria-describedby={`${idTitulo} ${idTitulo}-fecha`}
                       onClick={() => {
                         setIntentoDetalle(0);
                         setCitaSeleccionada(String(cita.id));
@@ -313,7 +333,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                     {cita.estado === "activa" && <>
                       <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>
                       {Date.parse(cita.inicio) > ahora && <>
-                        <button type="button" className="btn secondary" onClick={() => {
+                        <button type="button" className="btn secondary" aria-describedby={`${idTitulo} ${idTitulo}-fecha`} onClick={() => {
                           setConfirmacionReprogramacion("");
                           setReprogramacion({
                             cita, fecha: fechaBogota(cita.inicio), horario: "", motivo: "",
@@ -323,6 +343,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                         <button
                         type="button"
                         className="btn text-danger"
+                        aria-describedby={`${idTitulo} ${idTitulo}-fecha`}
                         onClick={() => {
                           setConfirmacionCancelacion("");
                           setCancelacion({ cita, motivo: "", enviando: false });
@@ -422,7 +443,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               {cancelacion.error && <div role="alert" className="error-state">
                 <p>{cancelacion.error}</p>
                 {reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0
-                  && <p role="status">Podrás reintentar en {reintentarCancelacionEn} s.</p>}
+                  && <p role="status" aria-live="off">Podrás reintentar en {reintentarCancelacionEn} s.</p>}
               </div>}
               <div className="form-actions">
                 <button type="button" className="btn secondary" disabled={cancelacion.enviando}
@@ -463,7 +484,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               {reprogramacion.error && <div role="alert" className="error-state">
                 <p>{reprogramacion.error}</p>
                 {reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0
-                  && <p role="status">Podrás reintentar en {reintentarReprogramacionEn} s.</p>}
+                  && <p role="status" aria-live="off">Podrás reintentar en {reintentarReprogramacionEn} s.</p>}
                 <button type="button" className="btn secondary"
                   disabled={reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0}
                   onClick={() => setIntentoDisponibilidad((n) => n + 1)}>Reintentar horarios</button>

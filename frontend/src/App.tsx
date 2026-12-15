@@ -34,13 +34,17 @@ function Aplicacion() {
   useTituloPantalla(nav[role].find((item) => item.id === page)?.label);
   useEnfoqueAlCambiar(page, "main h1");
 
+  // Sin el filtro, un administrador recibiría las inscripciones de todas las personas.
+  const rutaInscripciones = role === "administrador"
+    ? `/inscripciones?usuario_id=${encodeURIComponent(String(usuario!.id))}` : "/inscripciones";
+
   const content = useMemo(() => {
     if (role === "administrador" && page === "panel") return <AdminPanel setPage={setPage} />;
     if (page === "perfil") return <Perfil />;
     if (page === "inicio") return <Welcome setPage={setPage} />;
     if (page === "agendar") return <Schedule role={role} onDone={() => setPage("citas")} />;
     if (page === "citas") return <Appointments role={role} onReschedule={() => setPage("agendar")} />;
-    if (page === "eventos") return <Events />;
+    if (page === "eventos") return <Events rutaInscripciones={rutaInscripciones} />;
     if (page === "inscripciones") return <MisInscripciones onVolverEventos={() => setPage("eventos")} />;
     if (page === "cronograma") return <ScheduleGrid />;
     if (page === "profesionales") return <Professionals />;
@@ -49,7 +53,7 @@ function Aplicacion() {
     if (role === "administrador" && page === "usuarios") return <Usuarios />;
     if (role === "administrador" && page === "bitacora") return <Bitacora />;
     return <Welcome setPage={setPage} />;
-  }, [page, role]);
+  }, [page, role, rutaInscripciones]);
 
   return <AppShell page={page} setPage={setPage}>{content}</AppShell>;
 }

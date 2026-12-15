@@ -18,6 +18,13 @@ export function enfocarEncabezado(selector: string, contenedor: ParentNode = doc
   encabezado.focus();
 }
 
+/** Devuelve el foco a `elemento`; si ya no existe o quedó deshabilitado, va al título de la pantalla. */
+export function devolverFoco(elemento: HTMLElement | null) {
+  if (!elemento) return;
+  if (elemento.isConnected) elemento.focus();
+  if (document.activeElement !== elemento) enfocarEncabezado("main h1");
+}
+
 /** Enfoca el encabezado cuando `clave` cambia. Con null (todavía cargando) no hay pantalla que enfocar,
  *  así que la primera carga de la página no mueve el foco. */
 export function useEnfoqueAlCambiar(

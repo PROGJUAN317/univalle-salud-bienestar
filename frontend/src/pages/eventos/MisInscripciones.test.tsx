@@ -242,6 +242,7 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
 
     expect((await screen.findByRole("status")).textContent).toContain(
       "Cancelaste tu inscripción a “Taller de bienestar”.",
@@ -267,6 +268,7 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
 
     expect(await screen.findByText("Tu sesión terminó. Ingresa de nuevo.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Inicia sesión" })).toBeTruthy();
@@ -284,6 +286,7 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(mensaje);
   });
@@ -302,6 +305,7 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Demasiadas solicitudes. Puedes intentarlo de nuevo en 30 segundos.",
@@ -315,11 +319,13 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
     expect(await screen.findByText("Cancelada")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Volver a Eventos" }));
     expect(await screen.findByRole("heading", { name: "Eventos para ti" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Inscribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar inscripción" }));
     expect(await screen.findByText("Tu inscripción a “Taller de bienestar” fue confirmada.")).toBeTruthy();
     expect(fetchSimulado).toHaveBeenCalledWith(
       `/api/eventos/${evento.id}/inscripciones`,
@@ -356,6 +362,7 @@ describe("Mis inscripciones", () => {
     await abrirMisInscripciones();
     await screen.findByText("Taller de bienestar");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar inscripción" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cancelar" }));
     await screen.findByRole("alert");
     const resultado = await axe(document.querySelector(".content")!);
 

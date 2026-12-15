@@ -323,7 +323,8 @@ function Schedule({ role, onDone, titular, aviso }: {
           <p className="muted">Profesionales disponibles en {especialidad ? etiquetaEspecialidad(especialidad).toLocaleLowerCase("es-CO") : "la especialidad seleccionada"}.</p>
           {estadoProfesionales.tipo === "cargando" && <EstadoCarga mensaje="Cargando profesionales…" />}
           {estadoProfesionales.tipo === "error" && <ErrorSolicitud estado={estadoProfesionales} onReintentar={() => setIntentoProfesionales((actual) => actual + 1)} />}
-          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length === 0 && <EstadoVacio nivel={3} titulo="Sin profesionales" mensaje="No hay profesionales activos para esta especialidad." />}
+          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length === 0 && <EstadoVacio nivel={3} titulo="Sin profesionales" mensaje="No hay profesionales activos para esta especialidad."
+            accion={<button type="button" className="btn secondary" onClick={() => setStep(1)}>Elegir otra especialidad</button>} />}
           {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length > 0 && (
             <div className="professional-list">
               {estadoProfesionales.datos.map((item) => (
@@ -345,7 +346,7 @@ function Schedule({ role, onDone, titular, aviso }: {
         </>}
         {step === 3 && <>
           <h2>Selecciona una fecha</h2>
-          <p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00.</p>
+          <p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00. Los domingos y los días que ya pasaron no se pueden elegir.</p>
           <Calendar selected={fecha} onSelect={seleccionarFecha} hoy={hoy} />
         </>}
         {step === 4 && <>
@@ -353,7 +354,8 @@ function Schedule({ role, onDone, titular, aviso }: {
           {fecha && <p className="muted">{formatearFecha(fecha, { weekday: "long", day: "numeric", month: "long" })} · citas de 1 hora.</p>}
           {estadoDisponibilidad.tipo === "cargando" && <EstadoCarga mensaje="Cargando horas libres…" />}
           {estadoDisponibilidad.tipo === "error" && <ErrorSolicitud estado={estadoDisponibilidad} onReintentar={() => setIntentoDisponibilidad((actual) => actual + 1)} />}
-          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length === 0 && <EstadoVacio nivel={3} titulo="Sin horas libres" mensaje="No hay horas disponibles para esta fecha. Selecciona otra fecha." />}
+          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length === 0 && <EstadoVacio nivel={3} titulo="Sin horas libres" mensaje="No hay horas disponibles para esta fecha. Selecciona otra fecha."
+            accion={<button type="button" className="btn secondary" onClick={() => setStep(3)}>Elegir otra fecha</button>} />}
           {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length > 0 && (
             <div className="time-grid">
               {HORAS_POSIBLES.map((hora) => {
@@ -387,6 +389,19 @@ function Schedule({ role, onDone, titular, aviso }: {
               onChange={(event) => setMotivo(event.target.value)}
             />
           </Field>
+          {time && fecha && profesional && especialidad && (
+            <section className="modal-summary resumen-cita" aria-labelledby="resumen-cita">
+              <h3 id="resumen-cita">Revisa antes de confirmar</h3>
+              <dl>
+                {titular && <div><dt>Persona</dt><dd>{titular.nombre_completo}</dd></div>}
+                <div><dt>Atención</dt><dd>{etiquetaEspecialidad(especialidad)}</dd></div>
+                <div><dt>Profesional</dt><dd>{profesional.nombre_completo}</dd></div>
+                <div><dt>Fecha</dt><dd>{formatearFecha(fecha, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</dd></div>
+                <div><dt>Hora</dt><dd>{formatearHoraBogota(fecha, time)}, dura 1 hora</dd></div>
+              </dl>
+              <p>Para cambiar un dato usa el botón Atrás.</p>
+            </section>
+          )}
           {estadoConfirmacion.tipo === "error" && (
             estadoConfirmacion.codigo === "CONFLICTO_HORARIO"
               ? <div className="error-state" role="alert"><p>{estadoConfirmacion.mensaje}</p></div>

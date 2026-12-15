@@ -1,5 +1,6 @@
 import { Children, cloneElement, isValidElement,useEffect, useId, useRef } from "react";
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
+import { devolverFoco } from "@/lib/pantalla";
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -121,9 +122,7 @@ export function Modal({
 
     (primerControl ?? dialog).focus();
 
-    return () => {
-      if (focoAnterior?.isConnected) focoAnterior.focus();
-    };
+    return () => devolverFoco(focoAnterior);
   }, []);
 
   function manejarTeclado(event: KeyboardEvent<HTMLElement>) {
@@ -205,6 +204,7 @@ export function EstadoVacio({
   mensaje,
   compacto = false,
   nivel = 2,
+  accion,
   children,
 }: {
   titulo?: string;
@@ -212,14 +212,19 @@ export function EstadoVacio({
   compacto?: boolean;
   /** Nivel del encabezado: 2 bajo el título de la pantalla, 3 dentro de una sección con h2. */
   nivel?: 2 | 3;
+  /** Botón con el siguiente paso posible. */
+  accion?: ReactNode;
   children?: ReactNode;
 }) {
   const Titulo = `h${nivel}` as const;
   return (
     <div className={compacto ? "empty-inline" : "empty-state"}>
       {children}
-      {titulo && <Titulo>{titulo}</Titulo>}
-      <p>{mensaje}</p>
+      <div role="status">
+        {titulo && <Titulo>{titulo}</Titulo>}
+        <p>{mensaje}</p>
+      </div>
+      {accion}
     </div>
   );
 }
@@ -239,7 +244,8 @@ export function EstadoError({
     <div className="error-state" role="alert">
       <p>{mensaje}</p>
       {reintentarEn !== undefined && reintentarEn > 0 && (
-        <p role="status">Podrás reintentar en {reintentarEn} s.</p>
+        // Sin anuncio por segundo: el mensaje de error ya se leyó completo una vez.
+        <p role="status" aria-live="off">Podrás reintentar en {reintentarEn} s.</p>
       )}
       <button
         className="btn secondary"

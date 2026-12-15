@@ -14,10 +14,12 @@ import type {
   EventoRespuesta,
   EventosRespuesta,
   InscripcionRespuesta,
+  InscripcionesRespuesta,
 } from "@/lib/types";
 
-function Events({ admin = false }: { admin?: boolean }) {
-  return admin ? <EventsAdmin /> : <EventsComunidad />;
+/** `rutaInscripciones`: de dónde leer las inscripciones propias para marcar "Ya inscrito" desde el inicio. */
+function Events({ admin = false, rutaInscripciones }: { admin?: boolean; rutaInscripciones?: string }) {
+  return admin ? <EventsAdmin /> : <EventsComunidad rutaInscripciones={rutaInscripciones} />;
 }
 
 function formatearFechaEvento(fechaHora: string): string {
@@ -57,7 +59,7 @@ type ParticipanteEvento = {
 
 type ParticipantesRespuesta = { participantes: ParticipanteEvento[] };
 
-function EventsComunidad() {
+function EventsComunidad({ rutaInscripciones }: { rutaInscripciones?: string }) {
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<
     | { tipo: "cargando" }
@@ -65,6 +67,7 @@ function EventsComunidad() {
     | { tipo: "exito"; eventos: Evento[] }
   >({ tipo: "cargando" });
   const [inscritos, setInscritos] = useState<Set<string>>(() => new Set());
+  const [porConfirmar, setPorConfirmar] = useState<Evento | null>(null);
   const [inscribiendoId, setInscribiendoId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [errorInscripcion, setErrorInscripcion] = useState("");
@@ -90,6 +93,19 @@ function EventsComunidad() {
       vigente = false;
     };
   }, [intento]);
+
+  useEffect(() => {
+    if (!rutaInscripciones) return;
+    let vigente = true;
+    api.get<InscripcionesRespuesta>(rutaInscripciones).then(({ inscripciones }) => {
+      if (!vigente) return;
+      const activas = inscripciones.filter(({ estado }) => estado === "activa").map(({ evento }) => evento.id);
+      setInscritos((actuales) => new Set([...actuales, ...activas]));
+    }).catch(() => {
+      // Es solo una ayuda: sin ella los eventos se ven igual y el servidor rechaza los duplicados.
+    });
+    return () => { vigente = false; };
+  }, [rutaInscripciones, intento]);
 
   async function inscribirse(evento: Evento) {
     if (inscribiendoId) return;
@@ -157,6 +173,7 @@ function EventsComunidad() {
       if (error instanceof ApiError) setEsperaReintento(error.reintentarEn);
     } finally {
       setInscribiendoId(null);
+      setPorConfirmar(null);
     }
   }
 
@@ -206,13 +223,13 @@ function EventsComunidad() {
             );
 
             return (
-              <article className="event-card" key={evento.id}>
+              <article className="event-card" key={evento.id} aria-labelledby={`evento-${evento.id}`}>
                 <div className={`event-art art-${indice}`}>
                   <span>{formatearFechaEvento(evento.fecha_hora)}</span>
                 </div>
 
                 <div className="event-body">
-                  <h2>{evento.nombre}</h2>
+                  <h2 id={`evento-${evento.id}`}>{evento.nombre}</h2>
                   <p>{evento.descripcion ?? "Descripción no disponible."}</p>
 
                   {cancelado && <p className="status">Este evento fue cancelado.</p>}
@@ -241,7 +258,8 @@ function EventsComunidad() {
                     type="button"
                     disabled={cancelado || sinCupos || pasado || inscrito || ocupado}
                     aria-busy={inscribiendoId === evento.id}
-                    onClick={() => void inscribirse(evento)}
+                    aria-describedby={`evento-${evento.id}`}
+                    onClick={() => { setMensaje(""); setErrorInscripcion(""); setPorConfirmar(evento); }}
                   >
                     {inscribiendoId === evento.id
                       ? "Inscribiendo…"
@@ -260,6 +278,23 @@ function EventsComunidad() {
             );
           })}
         </div>
+      )}
+
+      {porConfirmar && (
+        <Modal title="Confirmar inscripción" onClose={() => { if (!inscribiendoId) setPorConfirmar(null); }}>
+          <p>Vas a inscribirte a este evento:</p>
+          <dl className="modal-summary">
+            <div><dt>Evento</dt><dd>{porConfirmar.nombre}</dd></div>
+            <div><dt>Fecha y hora</dt><dd>{formatearFechaEvento(porConfirmar.fecha_hora)}</dd></div>
+            <div><dt>Cupos</dt><dd>Quedan {porConfirmar.cupos_restantes} de {porConfirmar.cupos}</dd></div>
+          </dl>
+          <div className="form-actions">
+            <button className="btn secondary" type="button" disabled={inscribiendoId !== null} onClick={() => setPorConfirmar(null)}>Volver</button>
+            <button className="btn primary" type="button" disabled={inscribiendoId !== null} onClick={() => void inscribirse(porConfirmar)}>
+              {inscribiendoId ? "Inscribiendo…" : "Confirmar inscripción"}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   );
@@ -460,12 +495,12 @@ function EventsAdmin() {
       {estado.tipo === "exito" && estado.eventos.length > 0 && (
         <div className="event-grid">
           {estado.eventos.map((evento, indice) => (
-            <article className="event-card" key={evento.id}>
+            <article className="event-card" key={evento.id} aria-labelledby={`evento-${evento.id}`}>
               <div className={`event-art art-${indice}`}>
                 <span>{formatearFechaEvento(evento.fecha_hora)}</span>
               </div>
               <div className="event-body">
-                <h2>{evento.nombre}</h2>
+                <h2 id={`evento-${evento.id}`}>{evento.nombre}</h2>
                 <p>{evento.descripcion ?? "Descripción no disponible."}</p>
                 <div className="admin-event-meta">
                   <span>{evento.cupos_ocupados} de {evento.cupos} cupos ocupados · {evento.cupos_restantes} disponibles</span>
@@ -476,7 +511,7 @@ function EventsAdmin() {
                 <div className="admin-event-actions">
                   {evento.estado === "activo" && (
                     <>
-                      <button className="btn secondary" type="button" onClick={() => {
+                      <button className="btn secondary" type="button" aria-describedby={`evento-${evento.id}`} onClick={() => {
                         const local = fechaYHoraBogota(evento.fecha_hora);
                         setEditing(evento);
                         setNombre(evento.nombre);
@@ -487,13 +522,13 @@ function EventsAdmin() {
                         setErrorCrear("");
                         setCreate(true);
                       }}>Editar</button>
-                      <button className="btn text-danger" type="button" onClick={() => {
+                      <button className="btn text-danger" type="button" aria-describedby={`evento-${evento.id}`} onClick={() => {
                         setCancelError("");
                         setCanceling(evento);
                       }}>Cancelar evento</button>
                     </>
                   )}
-                  <button className="btn secondary" type="button" onClick={() => {
+                  <button className="btn secondary" type="button" aria-describedby={`evento-${evento.id}`} onClick={() => {
                     setParticipantsRetry(undefined);
                     setParticipantsFor(evento);
                   }}>Ver inscritos</button>
@@ -564,7 +599,7 @@ function EventsAdmin() {
             <div className="error-state" role="alert">
               <p>{participantsState.mensaje}</p>
               {participantsRetry !== undefined && participantsRetry > 0 && (
-                <p role="status">Podrás reintentar en {participantsRetry} s.</p>
+                <p role="status" aria-live="off">Podrás reintentar en {participantsRetry} s.</p>
               )}
               <button className="btn secondary" type="button" onClick={() => setParticipantsAttempt((actual) => actual + 1)}>Reintentar</button>
             </div>
