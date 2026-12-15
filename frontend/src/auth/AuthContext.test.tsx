@@ -53,7 +53,10 @@ describe("carga y expiración de sesión", () => {
       }), { status: 500 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         usuario: usuarioDePrueba,
-      }), { status: 200 }));
+      }), { status: 200 }))
+      // Inicio consulta la próxima cita y los profesionales.
+      .mockResolvedValueOnce(new Response(JSON.stringify({ datos: [], pagina: 1, limite: 100, total: 0 })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ profesionales: [] })));
 
     const { container } = render(<App />);
 
@@ -67,7 +70,7 @@ describe("carga y expiración de sesión", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("navigation", { name: "Menú de Usuario" })).toBeTruthy();
     expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado.mock.calls.filter(([ruta]) => ruta === "/api/auth/yo")).toHaveLength(2);
   });
 
   it.each(["SESION_EXPIRADA", "SESION_NO_VALIDA"])(
