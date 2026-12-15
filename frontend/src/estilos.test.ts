@@ -72,7 +72,7 @@ describe("reglas de estilo que protegen la accesibilidad", () => {
   });
 
   it("reserva espacio para que las barras fijas no tapen el elemento con foco", () => {
-    expect(css.match(/scroll-padding(-top)?:/g)).toHaveLength(3);
+    expect(css.match(/scroll-padding(-top)?:/g)).toHaveLength(4);
   });
 
   it("el menú superior no se centra recortando el primer botón", () => {

@@ -4,6 +4,7 @@ import { Icon, Logo } from "@/components/ui";
 import type { Page } from "@/lib/types";
 import { roleNames, nav } from "@/lib/nav";
 
+import AvisoSesion from "@/components/AvisoSesion";
 import BotonLecturaVoz from "@/components/BotonLecturaVoz";
 import WellbeingAssistant from "@/components/WellbeingAssistant";
 import { useAuth, useUsuario } from "@/auth/AuthContext";
@@ -20,7 +21,7 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
     ? nav[role].filter((item) => item.id === "perfil")
     : nav[role];
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${elementosNav.length > 6 ? "menu-largo" : ""}`}>
       <a className="skip-link" href="#contenido">Saltar al contenido principal</a>
       <header className="topbar">
         <div className="topbar-brand">
@@ -45,6 +46,7 @@ function AppShell({ page, setPage, children }: { page: Page; setPage: (p: Page) 
         {assistantOpen ? <Icon name="close" size={22} /> : <><Icon name="chat" size={23} /><span>Pregúntale a Nexo</span></>}
       </button>
       {assistantOpen && <WellbeingAssistant setPage={setPage} onClose={() => setAssistantOpen(false)} onEscape={cerrarAsistente} />}
+      <AvisoSesion />
     </div>
   );
 }

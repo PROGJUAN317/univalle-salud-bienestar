@@ -110,6 +110,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLElement | null>(null);
+  const tituloId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -174,12 +175,12 @@ export function Modal({
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={tituloId}
         tabIndex={-1}
         onKeyDown={manejarTeclado}
       >
         <div className="modal-head">
-          <h2 id="modal-title">{title}</h2>
+          <h2 id={tituloId}>{title}</h2>
           <button
             className="icon-button"
             aria-label="Cerrar"

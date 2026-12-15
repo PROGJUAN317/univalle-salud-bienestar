@@ -324,25 +324,30 @@
 .schedule-toolbar { display: flex; align-items: center; justify-content: space-between; margin: -5px 0 20px; }
 .schedule-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .pro-layout { display: grid; grid-template-columns: minmax(600px, 1fr) 310px; gap: 16px; align-items: start; }
-.week-grid { overflow-x: auto; background: white; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: 62px minmax(640px, 1fr); }
-.day-head { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line); }
-.day-head span { min-height: 52px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--line); }
-.day-head span.today { color: var(--red); background: #fff7f7; }
-.week-row { display: contents; }
+.week-grid { overflow-x: auto; background: white; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: 62px repeat(7, minmax(105px, 1fr)); }
+/* Encabezado y filas comparten las columnas de .week-grid: así cada día queda sobre sus citas. */
+.day-head, .week-row { display: contents; }
+.day-head span { border-bottom: 1px solid var(--line); min-height: 52px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--line); }
+.day-head span.today { color: var(--red); background: #fff7f7; align-content: center; }
+.day-head b { font-size: 12px; }
 .hour { min-height: 76px; padding-top: 8px; text-align: center; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
-.week-row > .slot:first-of-type { grid-column: 2; }
 .slot { min-height: 76px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); position: relative; }
-.week-row { grid-column: 1 / -1; grid-template-columns: 62px repeat(7, minmax(105px, 1fr)); display: grid; }
-.booking { position: absolute; inset: 5px; border: 0; border-left: 3px solid var(--squirrel); border-radius: 6px; background: #e8f0ff; padding: 7px; text-align: left; cursor: pointer; overflow: hidden; }
-.booking strong, .booking small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.booking { display: block; width: calc(100% - 10px); min-height: calc(100% - 10px); margin: 5px; border: 0; border-left: 3px solid var(--squirrel); border-radius: 6px; background: #e8f0ff; padding: 7px; text-align: left; cursor: pointer; }
+.booking strong, .booking small { display: block; overflow-wrap: anywhere; line-height: 1.3; }
 .booking strong { font-size: 12px; }
 .booking small { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .consult-panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-.consult-head { display: flex; justify-content: space-between; }
+.consult-head { display: flex; align-items: center; justify-content: space-between; }
+.consult-head h2 { font-family: inherit; font-size: 14px; }
+.aviso-sesion { position: fixed; z-index: 45; top: 12px; left: 50%; transform: translateX(-50%); width: min(720px, calc(100% - 24px)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; background: white; border: 2px solid var(--ink); border-radius: 14px; }
+.aviso-sesion p { margin: 0; flex: 1 1 260px; font-weight: 700; }
+.aviso-sesion > div { display: flex; flex-wrap: wrap; gap: 10px; }
 .patient-name { display: flex; gap: 12px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .patient-name h3 { font-size: 17px; }
 .patient-name p { color: var(--muted); font-size: 13px; margin-top: 3px; }
 .consult-panel dl { margin: 0; }
+.consult-panel form { display: grid; gap: 16px; padding-top: 17px; }
+.schedule-toolbar + .muted { margin: 0 0 12px; }
 .consult-panel dl > div { padding: 17px 0; border-bottom: 1px solid var(--line); }
 .consult-panel dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
 .consult-panel dd { margin: 0; line-height: 1.5; font-size: 14px; }
@@ -444,9 +449,20 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .topbar .lectura-voz.compacta .btn { width: 44px; min-height: 44px; padding: 0; }
 }
 
-@media (max-width: 1000px) {
+/* Profesional y administrador tienen más opciones: su menú baja a una segunda fila antes. */
+@media (min-width: 1301px) and (max-width: 1900px) {
+  html:has(.menu-largo) { scroll-padding-top: 160px; }
+  .menu-largo { padding-top: 144px; }
+  .menu-largo .topbar { height: 144px; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; row-gap: 0; }
+  .menu-largo .top-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; border-radius: 0; border-top: 1px solid var(--line); background: white; }
+  .menu-largo .top-nav button:first-child { margin-left: auto; }
+  .menu-largo .top-nav button:last-child { margin-right: auto; }
+  .menu-largo .top-account { justify-self: end; }
+}
+
+@media (max-width: 1300px) {
   html { scroll-padding-top: 160px; }
-  .topbar { grid-template-columns: auto 1fr; }
+  .topbar { grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; row-gap: 0; }
   .top-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; border-radius: 0; border-top: 1px solid var(--line); background: white; }
   /* Centra el menú si cabe; si no cabe, el primer botón sigue siendo alcanzable. */
   .top-nav button:first-child { margin-left: auto; }
@@ -454,6 +470,9 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .topbar { height: 144px; }
   .app-shell { padding-top: 144px; }
   .top-account { justify-self: end; }
+}
+
+@media (max-width: 1000px) {
   .quick-grid, .event-grid { grid-template-columns: 1fr 1fr; }
   .quick-card:last-child { grid-column: span 2; }
   .pro-layout { grid-template-columns: 1fr; }
@@ -492,7 +511,7 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .two-col { grid-template-columns: 1fr; }
   .two-col > div:empty { display: none; }
   .app-shell { padding: 66px 0 76px; }
-  .topbar { height: 66px; grid-template-columns: auto auto; padding: 0 16px; }
+  .topbar { height: 66px; grid-template-columns: auto auto; grid-template-rows: auto; padding: 0 16px; }
   .topbar-brand > span, .topbar-brand .logo > div, .top-account > div:nth-child(2), .top-nav { display: none; }
   .topbar-brand .logo { min-width: 0; }
   .topbar-brand .logo img { width: 38px; height: 44px; }
@@ -531,7 +550,6 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .admin-event-actions { grid-template-columns: 1fr 1fr 44px; }
   .schedule-toolbar { align-items: flex-start; gap: 10px; }
   .schedule-toolbar strong { font-size: 13px; }
-  .week-grid { grid-template-columns: 55px 640px; }
   .consult-panel { max-width: none; }
   .stat-grid, .admin-grid { grid-template-columns: 1fr; }
   .stat-card { padding: 17px; }
