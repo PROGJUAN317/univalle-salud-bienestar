@@ -1,5 +1,8 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EstadoError, EstadoSesionTerminada, Field, Icon, Logo } from "@/components/ui";
+import BotonLecturaVoz from "@/components/BotonLecturaVoz";
+import CampoContrasena from "@/components/CampoContrasena";
+import { CORREO_BIENESTAR } from "@/components/AyudaContacto";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { validarLogin } from "@/lib/validadores";
@@ -94,22 +97,23 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <header className="auth-header">
         <Logo />
         <div>
+          <BotonLecturaVoz compacto />
           <span>¿Aún no tienes cuenta?</span>
           <button className="btn secondary" type="button" onClick={onRegister}>Registrarse</button>
         </div>
       </header>
-      <section className="auth-stage">
+      <main className="auth-stage">
         <div className="auth-decoration decoration-left"><span /><span /><span /></div>
         <div className="auth-decoration decoration-right"><span /><span /></div>
         <form ref={formulario} className="auth-card" onSubmit={submit} noValidate>
           <div className="auth-mark"><img src="/assets/bc385.svg" alt="" /></div>
           <p className="eyebrow">Bienvenido de nuevo</p>
           <h1>Inicia sesión</h1>
-          <p className="muted">Ingresa tus datos para continuar.</p>
+          <p className="muted">Ingresa tus datos para continuar. Todos los campos son obligatorios.</p>
           {sesionTerminada && <EstadoSesionTerminada />}
           {aviso && <p className="feedback-note" role="status" style={{ margin: "16px 0 0" }}>{aviso}</p>}
           <div className="form-grid">
@@ -132,9 +136,7 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
                 placeholder="Escribe tu número"
               />
             </Field>
-            <Field label="Contraseña" error={errores.contrasena}>
-              <input name="contrasena" aria-invalid={Boolean(errores.contrasena)} required type="password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
-            </Field>
+            <CampoContrasena label="Contraseña" error={errores.contrasena} name="contrasena" aria-invalid={Boolean(errores.contrasena)} required value={contrasena} onChange={(e) => setContrasena(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" />
           </div>
           {error && (
             errorReintentable ? (
@@ -157,12 +159,12 @@ export default function Login({ onRegister, aviso, inicial }: Props) {
              </div>
           )}
           <button className="btn primary full" type="submit" disabled={enviando || reintentarEn > 0}>{enviando ? "Ingresando…" : reintentarEn > 0 ? `Espera ${reintentarEn}s…` : <>Ingresar <Icon name="arrow" /></>}</button>
-          <a className="help-contact" href="mailto:bienestar.tulua@correounivalle.edu.co">
+          <a className="help-contact" href={`mailto:${CORREO_BIENESTAR}`}>
             <span><Icon name="mail" size={18} /></span>
-            <span><small>Correo de Bienestar</small>bienestar.tulua@correounivalle.edu.co</span>
+            <span><small>Correo de Bienestar</small>{CORREO_BIENESTAR}</span>
           </a>
         </form>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

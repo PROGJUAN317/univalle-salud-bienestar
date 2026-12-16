@@ -10,6 +10,10 @@ Las pruebas automatizadas cubren nueve pantallas en su estado inicial, ocho esta
 **Comprobaciones manuales realizadas:** navegación por teclado en las pantallas indicadas en la sección 6, prueba con lector de pantalla NVDA en los elementos descritos en la sección 7, revisión visual al 200 % en las pantallas de la sección 8 y revisión de la vista móvil a 390 px en las pantallas de la sección 9. También se verificó manualmente el mensaje de error del inicio de sesión y la respuesta HTTP 401.
 
  
+> **Actualización del 15/dic/2026.** La sección 15 resume los cambios y el estado por criterio. Las comprobaciones
+> manuales de las secciones 6 a 9 se hicieron **antes** de esos cambios, que tocaron todas las pantallas: hay que
+> repetirlas con `docs/guia-verificacion-manual.md`.
+
 ## 2. Norma de referencia
  
 Se usó como guía **WCAG 2.2, nivel AA**. Los criterios citados en este informe son:
@@ -47,17 +51,17 @@ Se usó como guía **WCAG 2.2, nivel AA**. Los criterios citados en este informe
  
 | Prueba | Resultado registrado |
 |---|---|
-| Teclado manual por pantalla | Pendiente; no se realizó el recorrido manual |
+| Teclado manual por pantalla | Revisión parcial anterior a los cambios (sección 6); pendiente de repetir |
 | Teclado en `Modal` | Cuatro pruebas automatizadas pasaron; falta comprobación manual en la aplicación |
-| Lector de pantalla | Pendiente; NVDA no se ejecutó |
-| Zoom al 200 % | Pendiente; no se comprobó en navegador |
-| Vista de 390 px | Pendiente; no se realizó comprobación visual ni se generó captura |
+| Lector de pantalla | Revisión anterior a los cambios (sección 7); pendiente de repetir |
+| Zoom al 200 % | Revisión anterior a los cambios (sección 8); pendiente de repetir |
+| Vista de 390 px | Revisión anterior a los cambios (sección 9); pendiente de repetir |
 | Lighthouse | Pendiente; no se ejecutó la auditoría |
 | Pruebas automatizadas dirigidas | 25 pruebas aprobadas en 4 archivos. Las pruebas axe excluyen contraste y verifican únicamente impactos `serious` o `critical` |
 | Pruebas de Retry-After | 2 pruebas aprobadas en `auth-429.test.tsx` |
 | Contraste de la paleta | Se conservan los cálculos previamente documentados en la sección 5; no se verificaron con una herramienta del navegador durante esta revisión |
 
-No se ejecutó la suite completa del frontend para esta actualización; por tanto, aquí no se informa un resultado de suite completa.
+Estos resultados corresponden al 11/dic/2026. El de la suite completa actual está en la sección 15.
  
 ## 5. Revisión del código y la paleta
  
@@ -72,7 +76,7 @@ No se ejecutó la suite completa del frontend para esta actualización; por tant
 | Respeto por el movimiento reducido | Bloque `prefers-reduced-motion` que desactiva animaciones y transiciones | Buena práctica |
 | Objetivos táctiles amplios | Botones, pestañas y navegación entre 40 y 58 px de alto (el mínimo AA es 24 px) | 2.5.8 |
 | Diseño adaptable | Puntos de quiebre a 1000 px y 760 px, con navegación inferior en móvil | 1.4.10 |
-| Grilla semanal (S3) | En `frontend/src/pages/citas/ScheduleGrid.tsx` el código presenta lunes a sábado y las horas de 10:00 a 19:00. Inspección de código; no se ejecutó una prueba funcional específica de esos valores | Alcance S3 |
+| Grilla semanal (S3) | En `frontend/src/pages/citas/ScheduleGrid.tsx` el código presenta los siete días, de lunes a domingo, y las horas de 10:00 a 19:00 (se atiende de lunes a sábado). `ScheduleGrid.test.tsx` comprueba que se consulte la semana de lunes a domingo | Alcance S3 |
 | Foco de modal (S4) | `Modal` enfoca al abrir, cicla Tab/Shift+Tab, cierra con Escape y restaura el foco; 4 pruebas automatizadas pasaron | 2.1.2, 2.4.3 |
 | Ayuda y error de campo (S4) | `Field` enlaza ayuda/error con `aria-describedby` y marca errores con `aria-invalid`; las dos pruebas del componente pasaron en la ejecución dirigida | 1.3.1, 3.3.1, 3.3.2 |
 | Avisos (S4) | Los avisos usan `role="status"` o `role="alert"`. El texto accesible del límite 429 es estable y el contador visual está oculto a lectores de pantalla; las dos pruebas actuales de Retry-After pasaron | 4.1.3 |
@@ -144,8 +148,6 @@ Las capturas de pantalla se encuentran almacenadas en la carpeta `imagenes`, ubi
 ### Evidencias de navegación por teclado
 
 **Inicio de sesión**
-
-![Lighthouse - Inicio de sesión](imagenes/lighthouse-login.png)
 
 ![Navegación por teclado - Inicio de sesión](imagenes/teclado-inicio-sesion-2.png)
 
@@ -242,7 +244,7 @@ Las pantallas de la tabla fueron revisadas visualmente al 200 %. En las pantalla
 - Elementos sin superposición.
 - Revisión visual de las pantallas indicadas a 390 px.
 
-En las pantallas informadas, la revisión visual a 390 px confirmó que se ven bien, sin cortes ni elementos superpuestos.
+En las pantallas informadas, la revisión visual a 390 px confirmó que se ven bien, sin cortes ni elementos superpuestos. "Mis citas" se revisó **sin citas**: una medición posterior con datos mostró que la lista se desbordaba a 512 px y que el botón de cerrar sesión no aparecía. Ambos se corrigieron.
 
 | Pantalla | Resultado | Observación |
 |---|---|---|
@@ -276,13 +278,13 @@ El CSS también establece breakpoints responsive y desplazamiento horizontal en 
  
 ## 10. Lighthouse
 
-La medición se realizó con Lighthouse, categoría **Accessibility**, en la pantalla de **Inicio de sesión**. Procedimiento: abrir DevTools, seleccionar **Lighthouse**, marcar **Accessibility** y pulsar **Analyze page load**.
+**Pendiente de verificación manual.** No hay un puntaje registrado. Procedimiento: abrir DevTools, seleccionar **Lighthouse**, marcar **Accessibility** y pulsar **Analyze page load**.
 
 | Pantalla | Puntaje de accesibilidad | Problemas encontrados | Captura |
 |---|---|---|---|
-| Inicio de sesión | ___ / 100 | Sin problemas relevantes reportados | 
+| Inicio de sesión | Pendiente | Pendiente | Pendiente |
 
-![Lighthouse - Inicio de sesión](imagenes/lighthouse-login.png)
+El archivo `imagenes/lighthouse-login.png` no muestra Lighthouse sino la pestaña Network de la pantalla de Inicio, por lo que no sirve como evidencia de un puntaje.
 
 ## 11. Mensajes de error en el login
 
@@ -339,9 +341,82 @@ Severidad: **Alta** (impide o dificulta usar la aplicación), **Media** (genera 
  
 ## 14. Conclusiones
 
-La inspección de `ScheduleGrid.tsx` muestra una grilla de lunes a sábado, de 10:00 a 19:00; no se ejecutó una prueba funcional específica para esos valores. El CSS actual define foco visible en controles y placeholders con `--muted`; los ratios consignados en la sección 5 son cálculos previos, no mediciones realizadas en esta revisión.
+El CSS actual define foco visible en controles y placeholders con `--muted`; los ratios consignados en la sección 5 son cálculos previos, no mediciones realizadas en esta revisión.
 
 El 2026-12-11, las pruebas dirigidas de accesibilidad y recursos locales pasaron con **25 pruebas en 4 archivos**. Incluyen comprobaciones axe de nueve pantallas y ocho estados modales; axe desactiva `color-contrast` y verifica únicamente impactos `serious` y `critical`. Las pruebas del modal y de `Field` también pasaron. Por separado, `auth-429.test.tsx` pasó **2 pruebas**. La suite completa del frontend no se ejecutó para esta actualización.
 
+## 15. Actualización del 15/dic/2026
 
- 
+### 15.1 Cómo se comprobó
+
+- **Pruebas automáticas:** suite completa del frontend, 391 pruebas aprobadas en 36 archivos. Las comprobaciones axe de las pantallas
+  rechazan ahora también los avisos de impacto `moderate`.
+- **Contraste:** jsdom no pinta la página ni aplica la hoja de estilos, así que la regla `color-contrast` de axe no
+  puede evaluarse ahí y sigue desactivada. En su lugar, `estilos.test.ts` calcula los contrastes de la paleta
+  a partir de `index.css`.
+- **Navegador:** medición con Microsoft Edge automatizado, axe-core y **datos simulados**, a 320, 390, 640 y 1280 px
+  (el menú, hasta 1920 px). No es una revisión manual, ni Lighthouse, ni una prueba con lector de pantalla.
+
+### 15.2 Estado por criterio
+
+"Automático" significa comprobado con pruebas o con la medición en Edge. Todos necesitan además la verificación
+manual indicada.
+
+| Criterio | Qué se comprobó de forma automática | Pendiente de verificación manual |
+|---|---|---|
+| 1.3.1 Información y relaciones | Encabezados, regiones, listas, tablas con `scope` y campos con etiqueta (axe) | NVDA |
+| 1.3.5 Propósito de los campos | `autocomplete` del registro, incluidos nacimiento y usuario | — |
+| 1.4.3 Contraste de texto | Pares de la paleta calculados y axe en Edge | Estados `hover` |
+| 1.4.4 y 1.4.10 Zoom y reflow | Sin desborde de página a 320, 390 y 640 px con datos simulados | Zoom real al 200 % |
+| 1.4.11 Contraste no textual | Bordes de campos y foco, calculados | Revisión visual |
+| 2.1.1 y 2.1.2 Teclado | Pestañas con flechas, modales con ciclo de foco y `Esc`, cronograma desplazable | Recorridos completos |
+| 2.2.1 Tiempo ajustable | Aviso cinco minutos antes de vencer la sesión y continuación sin perder lo escrito | Con una sesión real |
+| 2.4.1 Evitar bloques | "Saltar al contenido principal" | Teclado |
+| 2.4.2 Título de página | Cambia en cada pantalla | — |
+| 2.4.3 Orden del foco | Va al título al cambiar de pantalla o de paso y vuelve al cerrar un diálogo | Teclado y NVDA |
+| 2.4.7 y 2.4.11 Foco visible y no tapado | `scroll-padding` para las barras fijas | Teclado |
+| 2.5.8 Tamaño del objetivo | Sin controles menores de 24 px en la medición | — |
+| 3.3.1 y 3.3.3 Errores | Mensaje junto al campo, enlazado y con el foco en él | NVDA |
+| 3.3.2 Instrucciones | Campos obligatorios indicados con texto | — |
+| 3.3.4 Prevención de errores | Resumen antes de agendar y confirmación al inscribirse o cancelar | Prueba con usuarios |
+| 4.1.2 Nombre, función y valor | axe y pruebas por nombre accesible | NVDA |
+| 4.1.3 Mensajes de estado | Carga, vacío, error y éxito; los contadores no se anuncian cada segundo | NVDA |
+
+### 15.3 Problemas encontrados y corregidos
+
+| Problema | Corrección |
+|---|---|
+| En celular, los diálogos quedaban fuera de la pantalla y sus campos no tenían borde | Posición y estilos corregidos |
+| En celular no aparecía "Cerrar sesión" y "Mis citas" se desbordaba | Botón visible y acciones en varias líneas |
+| El menú quedaba recortado según el ancho y el rol | Pasa a dos filas cuando no cabe |
+| Los errores de los campos se veían iguales a la ayuda | Color, peso y borde propios, además del texto |
+| La ayuda y el error formaban parte del nombre del campo | Están fuera de la etiqueta, como descripción |
+| En celular, los días del cronograma no coincidían con sus columnas | Encabezado y filas comparten la misma grilla |
+| Las citas del cronograma no decían su día ni su hora | Están en el nombre de cada cita; el día actual dice "Hoy" |
+| El mes de las citas se mostraba como "DE" | Se muestra el mes |
+
+### 15.4 Lectura en voz alta
+
+El botón "Leer en voz alta" usa la Web Speech API del navegador. **Es un complemento y no un lector de pantalla:**
+ayuda a personas con baja visión, dislexia o dificultades de lectura, pero no reemplaza la compatibilidad con NVDA,
+VoiceOver o TalkBack, que depende de los criterios anteriores.
+
+- Está apagada al entrar por primera vez y recuerda la elección en ese navegador.
+- Lee al pasar el mouse y al recibir el foco. `Esc` la detiene.
+- Nunca dice contraseñas, aunque la persona elija mostrarlas.
+- Si el navegador no puede hablar, el botón no aparece. La voz depende de las instaladas en el equipo.
+
+### 15.5 Pruebas agregadas
+
+`estilos.test.ts`, `navegacion-accesible.test.tsx`, `lectura-voz.test.tsx`, `confirmaciones.test.tsx`,
+`formularios-accesibles.test.tsx`, `Welcome.test.tsx`, `cronograma-accesible.test.tsx` y `AvisoSesion.test.tsx`.
+
+### 15.6 Limitaciones conocidas
+
+- Los botones de hora se llaman "10:00 · Disponible" y el texto visible va en dos líneas. Una regla experimental de
+  axe lo señala; el nombre contiene los mismos datos.
+- La API no permite renovar la sesión: por eso el aviso pide la contraseña. Renovarla sin escribirla exige un cambio
+  en el backend.
+- El aviso de sesión no se alcanza con teclado mientras otro diálogo está abierto; primero hay que cerrarlo.
+- La interfaz y los mensajes de la API están solo en español.
+- El botón Atrás del navegador no vuelve a la pantalla anterior, porque no hay una dirección por pantalla.

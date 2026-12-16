@@ -71,6 +71,7 @@ function validarCorreo(valor: string): string | undefined {
 }
 
 function validarFechaNacimiento(valor: string, hoyBogota: string): string | undefined {
+  if (!valor) return "Elige la fecha de nacimiento.";
   if (!FORMATO_FECHA.test(valor)) return "Escribe la fecha con el formato AAAA-MM-DD.";
 
   const fechaUtc = new Date(`${valor}T00:00:00.000Z`);
