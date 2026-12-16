@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { EstadoCarga, EstadoError, EstadoVacio, Icon, Modal, PageTitle } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import type {
@@ -265,42 +266,63 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
   const conteos = pestañas.map(([id]) => citas.filter((cita) => pertenece(cita, id, ahora)).length);
   const paginas = Math.ceil(respuesta.total / respuesta.limite);
 
+  // Patrón de pestañas: Tab entra a la elegida y las flechas cambian entre ellas.
+  function moverPestana(event: KeyboardEvent<HTMLButtonElement>, indice: number) {
+    const destinos: Record<string, number> = {
+      ArrowRight: (indice + 1) % pestañas.length,
+      ArrowLeft: (indice - 1 + pestañas.length) % pestañas.length,
+      Home: 0,
+      End: pestañas.length - 1,
+    };
+    const destino = destinos[event.key];
+    if (destino === undefined) return;
+    event.preventDefault();
+    const [id] = pestañas[destino];
+    setPestana(id);
+    document.getElementById(`pestana-${id}`)?.focus();
+  }
+
   return (
     <>
       <PageTitle eyebrow="Tu agenda" title="Mis citas" description="Consulta tus citas de bienestar." />
       {confirmacionCancelacion && <p className="info-note" role="status">{confirmacionCancelacion}</p>}
       {confirmacionReprogramacion && <p className="info-note" role="status">{confirmacionReprogramacion}</p>}
       {respuesta.total === 0 ? (
-        <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."><Icon name="calendar" size={28} /></EstadoVacio>
+        <EstadoVacio titulo="Todavía no tienes citas" mensaje="Cuando agendes una cita, aparecerá aquí."
+          accion={<button type="button" className="btn primary" onClick={onReschedule}>Agendar cita</button>}><Icon name="calendar" size={28} /></EstadoVacio>
       ) : (
         <>
           <div className="filter-tabs" role="tablist" aria-label="Filtrar citas">
             {pestañas.map(([id, etiqueta], i) => (
-              <button type="button" role="tab" aria-selected={pestana === id} className={pestana === id ? "active" : ""} key={id} onClick={() => setPestana(id)}>
+              <button type="button" role="tab" id={`pestana-${id}`} aria-controls="panel-citas" aria-selected={pestana === id} tabIndex={pestana === id ? 0 : -1} onKeyDown={(event) => moverPestana(event, i)} className={pestana === id ? "active" : ""} key={id} onClick={() => setPestana(id)}>
                 {etiqueta} <span>{conteos[i]}</span>
               </button>
             ))}
           </div>
-          <div className="list-stack">
+          <div className="list-stack" role="tabpanel" id="panel-citas" aria-labelledby={`pestana-${pestana}`}>
             {filtradas.map((cita) => {
               const profesional = profesionales.get(String(cita.profesional_id));
               const psicologia = profesional?.especialidad === "psicologia";
-              const diaMes = formatear(cita.inicio, { day: "2-digit", month: "short" }).replace(".", "").split(" ");
+              const idTitulo = `cita-${cita.id}`;
+              const dia = formatear(cita.inicio, { day: "2-digit" });
+              const mes = formatear(cita.inicio, { month: "short" }).replace(".", "").toLocaleUpperCase("es-CO");
               return (
-                <article className="appointment-card" key={cita.id}>
-                  <div className={`date-block ${psicologia ? "blue" : ""}`}><strong>{diaMes[0]}</strong><span>{diaMes[1]?.toLocaleUpperCase("es-CO")}</span></div>
+                <article className="appointment-card" key={cita.id} aria-labelledby={idTitulo}>
+                  <div className={`date-block ${psicologia ? "blue" : ""}`} aria-hidden="true"><strong>{dia}</strong><span>{mes}</span></div>
                   <div className="appointment-info">
                     <div>
                       {profesional && <span className={`tag ${psicologia ? "blue" : ""}`}>{psicologia ? "Psicología" : "Odontología"}</span>}
                       <span className={`status ${cita.estado === "activa" ? "active" : ""}`}>{cita.estado === "activa" ? "Activa" : "Cancelada"}</span>
                     </div>
-                    <h3>{nombreProfesional(cita, profesionales)}</h3>
-                    <p>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
+                    <h2 id={idTitulo}>{nombreProfesional(cita, profesionales)}</h2>
+                    {role !== "paciente" && <p>Paciente: {cita.paciente_nombre}</p>}
+                    <p id={`${idTitulo}-fecha`}>{formatear(cita.inicio, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · <Icon name="clock" /> {hora(cita)}</p>
                   </div>
                   <div className="row-actions">
                     <button
                       type="button"
                       className="btn secondary"
+                      aria-describedby={`${idTitulo} ${idTitulo}-fecha`}
                       onClick={() => {
                         setIntentoDetalle(0);
                         setCitaSeleccionada(String(cita.id));
@@ -311,7 +333,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                     {cita.estado === "activa" && <>
                       <button type="button" className="btn secondary" onClick={onReschedule}>Agendar otra cita</button>
                       {Date.parse(cita.inicio) > ahora && <>
-                        <button type="button" className="btn secondary" onClick={() => {
+                        <button type="button" className="btn secondary" aria-describedby={`${idTitulo} ${idTitulo}-fecha`} onClick={() => {
                           setConfirmacionReprogramacion("");
                           setReprogramacion({
                             cita, fecha: fechaBogota(cita.inicio), horario: "", motivo: "",
@@ -321,6 +343,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                         <button
                         type="button"
                         className="btn text-danger"
+                        aria-describedby={`${idTitulo} ${idTitulo}-fecha`}
                         onClick={() => {
                           setConfirmacionCancelacion("");
                           setCancelacion({ cita, motivo: "", enviando: false });
@@ -359,6 +382,7 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               {detalle.tipo === "exito" && (
                 <dl className="modal-summary">
                   <div><dt>Profesional</dt><dd>{nombreProfesional(detalle.cita, profesionales)}</dd></div>
+                  {role !== "paciente" && <div><dt>Paciente</dt><dd>{detalle.cita.paciente_nombre}</dd></div>}
                   {profesionales.has(String(detalle.cita.profesional_id)) && (
                     <div>
                       <dt>Especialidad</dt>
@@ -398,26 +422,28 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               <p>Confirma la cita que deseas cancelar:</p>
               <dl className="modal-summary">
                 <div><dt>Profesional</dt><dd>{nombreProfesional(cancelacion.cita, profesionales)}</dd></div>
-                <div><dt>Paciente</dt><dd>Paciente #{cancelacion.cita.paciente_id}</dd></div>
+                <div><dt>Paciente</dt><dd>{cancelacion.cita.paciente_nombre}</dd></div>
                 <div><dt>Fecha y hora (Bogotá)</dt><dd>
                   {formatear(cancelacion.cita.inicio, { dateStyle: "long" })} · {hora(cancelacion.cita)}
                 </dd></div>
               </dl>
-              <label htmlFor="motivo-cancelacion">Motivo de cancelación</label>
-              <textarea
-                id="motivo-cancelacion"
-                required
-                aria-describedby="ayuda-motivo-cancelacion"
-                value={cancelacion.motivo}
-                onChange={(event) => setCancelacion({ ...cancelacion, motivo: event.target.value })}
-              />
-              <p id="ayuda-motivo-cancelacion">
-                Escribe entre 1 y 500 caracteres después de quitar espacios. {cancelacion.motivo.trim().length}/500.
-              </p>
+              <div className="field modal-field">
+                <label htmlFor="motivo-cancelacion">Motivo de cancelación</label>
+                <textarea
+                  id="motivo-cancelacion"
+                  required
+                  aria-describedby="ayuda-motivo-cancelacion"
+                  value={cancelacion.motivo}
+                  onChange={(event) => setCancelacion({ ...cancelacion, motivo: event.target.value })}
+                />
+                <p id="ayuda-motivo-cancelacion">
+                  Escribe entre 1 y 500 caracteres después de quitar espacios. {cancelacion.motivo.trim().length}/500.
+                </p>
+              </div>
               {cancelacion.error && <div role="alert" className="error-state">
                 <p>{cancelacion.error}</p>
                 {reintentarCancelacionEn !== undefined && reintentarCancelacionEn > 0
-                  && <p role="status">Podrás reintentar en {reintentarCancelacionEn} s.</p>}
+                  && <p role="status" aria-live="off">Podrás reintentar en {reintentarCancelacionEn} s.</p>}
               </div>}
               <div className="form-actions">
                 <button type="button" className="btn secondary" disabled={cancelacion.enviando}
@@ -443,12 +469,14 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                 )}
               </p>
               <p>Cita actual: {formatear(reprogramacion.cita.inicio, { dateStyle: "long" })} · {hora(reprogramacion.cita)}</p>
-              <label htmlFor="nueva-fecha-cita">Nueva fecha</label>
-              <input id="nueva-fecha-cita" type="date" min={fechaBogota(new Date().toISOString())}
-                value={reprogramacion.fecha}
-                onChange={(event) => setReprogramacion({
-                  ...reprogramacion, fecha: event.target.value, horario: "", horarios: [],
-                })} />
+              <div className="field modal-field">
+                <label htmlFor="nueva-fecha-cita">Nueva fecha</label>
+                <input id="nueva-fecha-cita" type="date" min={fechaBogota(new Date().toISOString())}
+                  value={reprogramacion.fecha}
+                  onChange={(event) => setReprogramacion({
+                    ...reprogramacion, fecha: event.target.value, horario: "", horarios: [],
+                  })} />
+              </div>
               {reprogramacion.fecha === fechaBogota(reprogramacion.cita.inicio) && (
                 <p className="info-note">El horario vigente ya está reservado para esta cita.</p>
               )}
@@ -456,14 +484,14 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
               {reprogramacion.error && <div role="alert" className="error-state">
                 <p>{reprogramacion.error}</p>
                 {reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0
-                  && <p role="status">Podrás reintentar en {reintentarReprogramacionEn} s.</p>}
+                  && <p role="status" aria-live="off">Podrás reintentar en {reintentarReprogramacionEn} s.</p>}
                 <button type="button" className="btn secondary"
                   disabled={reintentarReprogramacionEn !== undefined && reintentarReprogramacionEn > 0}
                   onClick={() => setIntentoDisponibilidad((n) => n + 1)}>Reintentar horarios</button>
               </div>}
               {!reprogramacion.cargando && !reprogramacion.error && reprogramacion.horarios.length === 0
                 && <p role="status">No hay franjas disponibles para esta fecha.</p>}
-              {reprogramacion.horarios.length > 0 && <>
+              {reprogramacion.horarios.length > 0 && <div className="field modal-field">
                 <label htmlFor="nuevo-horario-cita">Nuevo horario</label>
                 <select id="nuevo-horario-cita" value={reprogramacion.horario}
                   onChange={(event) => setReprogramacion({ ...reprogramacion, horario: event.target.value })}>
@@ -472,18 +500,20 @@ function Appointments({ onReschedule, role = "paciente" }: { onReschedule: () =>
                     <option key={slot} value={slot}>{formatearHora(reprogramacion.fecha, slot)}</option>
                   ))}
                 </select>
-              </>}
-              <label htmlFor="motivo-reprogramacion">
-                Motivo {role === "profesional" ? "(obligatorio)" : "(opcional)"}
-              </label>
-              <textarea id="motivo-reprogramacion" maxLength={500}
-                aria-describedby="ayuda-motivo-reprogramacion"
-                value={reprogramacion.motivo}
-                onChange={(event) => setReprogramacion({ ...reprogramacion, motivo: event.target.value })} />
-              <p id="ayuda-motivo-reprogramacion">
-                {role === "profesional" ? "Obligatorio para el profesional asignado." : "Opcional."}
-                {" "}{reprogramacion.motivo.length}/500 caracteres.
-              </p>
+              </div>}
+              <div className="field modal-field">
+                <label htmlFor="motivo-reprogramacion">
+                  Motivo {role === "profesional" ? "(obligatorio)" : "(opcional)"}
+                </label>
+                <textarea id="motivo-reprogramacion" maxLength={500}
+                  aria-describedby="ayuda-motivo-reprogramacion"
+                  value={reprogramacion.motivo}
+                  onChange={(event) => setReprogramacion({ ...reprogramacion, motivo: event.target.value })} />
+                <p id="ayuda-motivo-reprogramacion">
+                  {role === "profesional" ? "Obligatorio para el profesional asignado." : "Opcional."}
+                  {" "}{reprogramacion.motivo.length}/500 caracteres.
+                </p>
+              </div>
               <div className="form-actions">
                 <button type="button" className="btn secondary" disabled={reprogramacion.enviando}
                   onClick={() => setReprogramacion(null)}>Volver</button>

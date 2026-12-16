@@ -148,6 +148,9 @@ describe("raíz de la aplicación", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({
         usuario: usuarioDePrueba,
       }), { status: 200 }))
+      // Inicio consulta la próxima cita y los profesionales.
+      .mockResolvedValueOnce(new Response(JSON.stringify({ datos: [], pagina: 1, limite: 100, total: 0 })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ profesionales: [] })))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         error: {
           codigo: "CAMBIO_CONTRASENA_REQUERIDO",
@@ -157,6 +160,7 @@ describe("raíz de la aplicación", () => {
 
     const { container } = render(<App />);
     expect(await screen.findByRole("navigation", { name: "Menú de Usuario" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No tienes citas próximas" })).toBeTruthy();
 
     await act(async () => {
       await expect(api.get("/eventos")).rejects.toMatchObject({
@@ -171,7 +175,7 @@ describe("raíz de la aplicación", () => {
     expect(screen.getByRole("navigation", { name: "Menú de Usuario" }).textContent).toContain("Perfil");
     expect(screen.getByRole("navigation", { name: "Menú de Usuario" }).textContent).not.toContain("Agendar cita");
     expect(almacenamiento.get("nexo.token")).toBe("token-de-prueba");
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(4);
 
     const resultado = await axe(container);
     expect(resultado.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);

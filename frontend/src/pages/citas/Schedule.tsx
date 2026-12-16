@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { EstadoCarga, EstadoError, EstadoVacio, Icon, Field, PageTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { useEnfoqueAlCambiar } from "@/lib/pantalla";
 import type {
   DisponibilidadProfesionalRespuesta,
   CrearCitaPayload,
@@ -10,6 +12,7 @@ import type {
   ProfesionalConsulta,
   ProfesionalesRespuesta,
   Role,
+  UsuarioEncontrado,
 } from "@/lib/types";
 
 const ZONA_BOGOTA = "America/Bogota";
@@ -124,11 +127,32 @@ function mesDeFecha(fecha: string): { anio: number; mes: number } {
   return { anio, mes: mes - 1 };
 }
 
+const PASOS = ["Especialidad", "Profesional", "Fecha", "Hora"];
+
 function Stepper({ step }: { step: number }) {
-  return <div className="stepper">{["Especialidad", "Profesional", "Fecha", "Hora"].map((label, i) => <div className={step >= i + 1 ? "done" : ""} key={label}><span>{step > i + 1 ? <Icon name="check" size={16} /> : i + 1}</span><small>{label}</small></div>)}</div>;
+  return (
+    <>
+      <ol className="stepper" aria-label="Pasos para agendar">
+        {PASOS.map((label, i) => (
+          <li className={step >= i + 1 ? "done" : ""} aria-current={step === i + 1 ? "step" : undefined} key={label}>
+            <span aria-hidden="true">{step > i + 1 ? <Icon name="check" size={16} /> : i + 1}</span>
+            <small>{label}</small>
+            {step > i + 1 && <span className="sr-only">completado</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="stepper-actual" aria-hidden="true">Paso {step} de {PASOS.length}: {PASOS[step - 1]}</p>
+    </>
+  );
 }
 
-function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
+/** Con `titular`, un administrador agenda a nombre de esa persona y `aviso` dice por quién actúa. */
+function Schedule({ role, onDone, titular, aviso }: {
+  role: Role;
+  onDone?: () => void;
+  titular?: UsuarioEncontrado;
+  aviso?: ReactNode;
+}) {
   const [step, setStep] = useState(1);
   const [especialidad, setEspecialidad] = useState<EspecialidadProfesional | null>(null);
   const [profesional, setProfesional] = useState<ProfesionalConsulta | null>(null);
@@ -143,6 +167,8 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
   const [estadoProfesionales, setEstadoProfesionales] = useState<EstadoSolicitud<ProfesionalConsulta[]>>({ tipo: "inactivo" });
   const [estadoDisponibilidad, setEstadoDisponibilidad] = useState<EstadoSolicitud<DisponibilidadProfesionalRespuesta>>({ tipo: "inactivo" });
   const hoy = fechaHoyBogota();
+  const tarjeta = useRef<HTMLDivElement>(null);
+  useEnfoqueAlCambiar(step, "h2", tarjeta);
 
   useEffect(() => {
     let vigente = true;
@@ -234,6 +260,7 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
     const horaBogota = `${hora.padStart(2, "0")}:${minutos.padStart(2, "0")}`;
     const motivoLimpio = motivo.trim();
     const payload: CrearCitaPayload = {
+      ...(titular ? { titular_id: titular.id } : {}),
       profesional_id: profesional.id,
       inicio: `${fecha}T${horaBogota}:00-05:00`,
       ...(motivoLimpio ? { motivo: motivoLimpio } : {}),
@@ -263,15 +290,16 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
 
   return (
     <>
-      <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title="Agenda tu cita" description="Elige la atención y el horario que mejor se adapte a ti." />
+      <PageTitle eyebrow={role === "administrador" ? "Agendamiento administrativo" : "Nueva cita"} title={titular ? "Agendar por alguien" : "Agenda tu cita"} description={titular ? "Elige la atención y el horario para esta persona." : "Elige la atención y el horario que mejor se adapte a ti."} />
+      {aviso}
       <Stepper step={step} />
-      <div className="surface schedule-card">
+      <div className="surface schedule-card" ref={tarjeta}>
         {step === 1 && <>
-          <h2>¿Qué atención necesitas?</h2>
+          <h2>{titular ? "¿Qué atención necesita?" : "¿Qué atención necesitas?"}</h2>
           <p className="muted">Selecciona una especialidad para continuar.</p>
           {estadoEspecialidades.tipo === "cargando" && <EstadoCarga mensaje="Cargando especialidades…" />}
           {estadoEspecialidades.tipo === "error" && <ErrorSolicitud estado={estadoEspecialidades} onReintentar={() => setIntentoEspecialidades((actual) => actual + 1)} />}
-          {estadoEspecialidades.tipo === "exito" && estadoEspecialidades.datos.length === 0 && <EstadoVacio titulo="Sin especialidades" mensaje="No hay especialidades disponibles por ahora." />}
+          {estadoEspecialidades.tipo === "exito" && estadoEspecialidades.datos.length === 0 && <EstadoVacio nivel={3} titulo="Sin especialidades" mensaje="No hay especialidades disponibles por ahora." />}
           {estadoEspecialidades.tipo === "exito" && estadoEspecialidades.datos.length > 0 && (
             <div className="choice-grid">
               {estadoEspecialidades.datos.map((item) => (
@@ -282,7 +310,7 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
                   onClick={() => seleccionarEspecialidad(item)}
                   key={item}
                 >
-                  <span className="choice-art">{item === "psicologia" ? "PSI" : item === "odontologia" ? "ODO" : ""}</span>
+                  <span className="choice-art" aria-hidden="true">{item === "psicologia" ? "PSI" : item === "odontologia" ? "ODO" : ""}</span>
                   <span><strong>{etiquetaEspecialidad(item)}</strong></span>
                   <span className="radio" aria-hidden="true">{especialidad === item && <i />}</span>
                 </button>
@@ -295,7 +323,8 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
           <p className="muted">Profesionales disponibles en {especialidad ? etiquetaEspecialidad(especialidad).toLocaleLowerCase("es-CO") : "la especialidad seleccionada"}.</p>
           {estadoProfesionales.tipo === "cargando" && <EstadoCarga mensaje="Cargando profesionales…" />}
           {estadoProfesionales.tipo === "error" && <ErrorSolicitud estado={estadoProfesionales} onReintentar={() => setIntentoProfesionales((actual) => actual + 1)} />}
-          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length === 0 && <EstadoVacio titulo="Sin profesionales" mensaje="No hay profesionales activos para esta especialidad." />}
+          {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length === 0 && <EstadoVacio nivel={3} titulo="Sin profesionales" mensaje="No hay profesionales activos para esta especialidad."
+            accion={<button type="button" className="btn secondary" onClick={() => setStep(1)}>Elegir otra especialidad</button>} />}
           {estadoProfesionales.tipo === "exito" && estadoProfesionales.datos.length > 0 && (
             <div className="professional-list">
               {estadoProfesionales.datos.map((item) => (
@@ -317,7 +346,7 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
         </>}
         {step === 3 && <>
           <h2>Selecciona una fecha</h2>
-          <p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00.</p>
+          <p className="muted">La atención es de lunes a sábado, de 10:00 a 20:00. Los domingos y los días que ya pasaron no se pueden elegir.</p>
           <Calendar selected={fecha} onSelect={seleccionarFecha} hoy={hoy} />
         </>}
         {step === 4 && <>
@@ -325,7 +354,8 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
           {fecha && <p className="muted">{formatearFecha(fecha, { weekday: "long", day: "numeric", month: "long" })} · citas de 1 hora.</p>}
           {estadoDisponibilidad.tipo === "cargando" && <EstadoCarga mensaje="Cargando horas libres…" />}
           {estadoDisponibilidad.tipo === "error" && <ErrorSolicitud estado={estadoDisponibilidad} onReintentar={() => setIntentoDisponibilidad((actual) => actual + 1)} />}
-          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length === 0 && <EstadoVacio titulo="Sin horas libres" mensaje="No hay horas disponibles para esta fecha. Selecciona otra fecha." />}
+          {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length === 0 && <EstadoVacio nivel={3} titulo="Sin horas libres" mensaje="No hay horas disponibles para esta fecha. Selecciona otra fecha."
+            accion={<button type="button" className="btn secondary" onClick={() => setStep(3)}>Elegir otra fecha</button>} />}
           {estadoDisponibilidad.tipo === "exito" && estadoDisponibilidad.datos.horarios.length > 0 && (
             <div className="time-grid">
               {HORAS_POSIBLES.map((hora) => {
@@ -351,14 +381,27 @@ function Schedule({ role, onDone }: { role: Role; onDone?: () => void }) {
               })}
             </div>
           )}
-          <Field label="Motivo de la cita (opcional)" help="El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información.">
+          <Field label="Motivo de la cita (opcional)" help={titular ? "El profesional que atenderá la cita y el personal administrativo autorizado pueden ver esta información." : "El profesional que te atenderá y el personal administrativo autorizado pueden ver esta información."}>
             <textarea
               maxLength={500}
-              placeholder="Cuéntale brevemente cómo puede acompañarte"
+              placeholder={titular ? "Describe brevemente el motivo" : "Cuéntale brevemente cómo puede acompañarte"}
               value={motivo}
               onChange={(event) => setMotivo(event.target.value)}
             />
           </Field>
+          {time && fecha && profesional && especialidad && (
+            <section className="modal-summary resumen-cita" aria-labelledby="resumen-cita">
+              <h3 id="resumen-cita">Revisa antes de confirmar</h3>
+              <dl>
+                {titular && <div><dt>Persona</dt><dd>{titular.nombre_completo}</dd></div>}
+                <div><dt>Atención</dt><dd>{etiquetaEspecialidad(especialidad)}</dd></div>
+                <div><dt>Profesional</dt><dd>{profesional.nombre_completo}</dd></div>
+                <div><dt>Fecha</dt><dd>{formatearFecha(fecha, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</dd></div>
+                <div><dt>Hora</dt><dd>{formatearHoraBogota(fecha, time)}, dura 1 hora</dd></div>
+              </dl>
+              <p>Para cambiar un dato usa el botón Atrás.</p>
+            </section>
+          )}
           {estadoConfirmacion.tipo === "error" && (
             estadoConfirmacion.codigo === "CONFLICTO_HORARIO"
               ? <div className="error-state" role="alert"><p>{estadoConfirmacion.mensaje}</p></div>

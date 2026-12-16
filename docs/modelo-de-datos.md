@@ -85,6 +85,25 @@ Inscripciones de las personas a los eventos.
 
 **Unicidad:** una persona tiene como máximo una inscripción `activa` por evento. Las canceladas no cuentan.
 
+## `auditoria` (migración 006)
+
+Bitácora de solo inserción: un trigger rechaza modificar, borrar o vaciar la tabla.
+
+| Columna | Tipo | Regla |
+|---|---|---|
+| `id` | identidad autogenerada | Clave primaria |
+| `ocurrido_en` | fecha y hora | Automática |
+| `actor_id` | identificador de `usuarios` | Quién ejecutó la acción. Obligatorio |
+| `titular_id` | identificador de `usuarios` | Persona afectada. Opcional |
+| `accion` | texto | `entidad.verbo`, por ejemplo `usuario.cambiar_rol` |
+| `entidad` | texto | La primera parte de `accion` |
+| `entidad_id` | identificador | Fila afectada. Obligatorio |
+| `origen` | texto | `autogestion` o `administrativa` |
+
+**Qué no guarda:** nombre, documento, correo, teléfono, fecha de nacimiento, contraseñas, hashes,
+tokens, cuerpos de petición ni el motivo de las citas, que es un dato sensible. Los identificadores no
+son llaves foráneas ([ADR 0019](./decisiones/0019-bitacora-y-metricas.md)).
+
 ## Decisiones
 
 - **Inicio de sesión con tipo y número de documento**, como dice la propuesta. Por eso el par es único.

@@ -65,7 +65,7 @@ El informe de accesibilidad contiene los siguientes contrastes calculados para p
 | `#457B9D` / `#FFFFFF` | 4,6:1 | Borde azul de campos y controles sobre blanco |
 | `#A8DADC` / `#FFFFFF` | 1,5:1 | Bordes/separadores claros sobre blanco; no usar este dato para afirmar que un límite interactivo cumple contraste |
 
-Estos valores se transcriben de los cálculos ya incluidos en `docs/informe-accesibilidad.md`; no se midieron de nuevo con una herramienta de contraste del navegador. Los otros colores enumerados no tienen aquí una relación de contraste documentada. Las pruebas axe actuales desactivan la comprobación automática de contraste, por lo que tampoco constituyen evidencia de esos ratios.
+Estos valores se transcriben de los cálculos ya incluidos en `docs/informe-accesibilidad.md`; no se midieron de nuevo con una herramienta de contraste del navegador. Los otros colores enumerados no tienen aquí una relación de contraste documentada. Las pruebas axe desactivan la comprobación de contraste porque jsdom no pinta la página; `frontend/src/estilos.test.ts` calcula los pares principales a partir de `index.css`.
 
 ## 5. Espaciado, radios y adaptación responsive
 
@@ -81,9 +81,9 @@ El token `--radius` vale 16 px y se utiliza, por ejemplo, en superficies. Otros 
 
 ### Adaptación responsive
 
-La hoja define breakpoints en 1000 px y 760 px. Hasta 1000 px, el layout profesional pasa a una columna y la navegación superior se reorganiza. Hasta 760 px, se activa la navegación inferior, se apilan varias grillas y se ajustan paddings y tamaños de texto.
+Los breakpoints principales son 1300, 1000 y 760 px. Hasta 1300 px, la navegación superior pasa a una segunda fila; con menús de más de seis opciones (profesional y administrador) lo hace desde 1900 px. Hasta 1000 px, el layout profesional pasa a una columna. Hasta 760 px, se activa la navegación inferior, se apilan varias grillas y se ajustan paddings y tamaños de texto.
 
-En móvil, `.week-grid` conserva una columna de contenido de 640 px dentro de un contenedor con `overflow-x: auto`; `.table-wrap` también habilita desplazamiento horizontal y la tabla tiene ancho mínimo de 680 px. Estas reglas describen el CSS: no demuestran por sí solas que la página no se desborde en un dispositivo. La verificación visual y las capturas a 390 px siguen pendientes.
+`.week-grid` usa las mismas columnas para el encabezado y las filas, con un mínimo de 105 px por día, y se desplaza dentro de su recuadro; `.table-wrap` también habilita desplazamiento horizontal y la tabla tiene ancho mínimo de 680 px. Estas reglas describen el CSS: no demuestran por sí solas que la página no se desborde en un dispositivo. La verificación visual y las capturas a 390 px siguen pendientes.
 
 ## 6. Componentes de interfaz
 
@@ -102,7 +102,9 @@ Los botones con `.icon-button` tienen un área de 44 × 44 px y forma circular. 
 
 `.field` presenta sus elementos en una cuadrícula con separación de 7 px. La etiqueta usa 14 px y peso 700. Inputs, selects y textareas tienen altura mínima de 50 px, padding horizontal de 14 px, borde `--blue`, radio de 10 px y fondo blanco. El textarea tiene altura mínima de 100 px y permite redimensionarse verticalmente.
 
-El componente compartido `Field` muestra texto de ayuda o error. Cuando existe error, el componente lo enlaza al control mediante `aria-describedby`, marca el campo inválido y presenta el mensaje con `role="alert"`.
+Los controles usan texto de 16 px. Un campo con error lleva borde de 2 px y mensaje en negrita, ambos en `#A51F2B`. Los formularios indican con texto qué campos son obligatorios. Para contraseñas se usa `CampoContrasena`, que incluye el botón "Mostrar".
+
+El componente compartido `Field` muestra texto de ayuda o error, fuera de la etiqueta para que no forme parte del nombre del campo. Cuando existe error, el componente lo enlaza al control mediante `aria-describedby`, marca el campo inválido y presenta el mensaje con `role="alert"`.
 
 ### Superficies y tarjetas
 
@@ -121,15 +123,23 @@ El componente `Modal` usa un diálogo modal etiquetado por su título. La superf
 ### Estados de interfaz
 
 - `EstadoCarga` se presenta como `role="status"` y `aria-busy="true"`.
-- `EstadoVacio` muestra un mensaje y, opcionalmente, un título; no usa por sí solo una región ARIA viva para anuncios dinámicos.
+- `EstadoVacio` muestra un mensaje con `role="status"` y, opcionalmente, un título y un botón con el siguiente paso.
 - `EstadoError` presenta el mensaje con `role="alert"` e incluye una acción para reintentar.
 - `EstadoSesionTerminada` presenta el mensaje de sesión con `role="alert"`.
 
-Estos componentes describen la implementación actual; el estado vacío no debe considerarse un anuncio dinámico confirmado.
+El anuncio del estado vacío está pendiente de comprobar con NVDA.
 
 ### Avisos y errores de formularios
 
 Los avisos de estado usan `role="status"`; los mensajes que requieren atención inmediata usan `role="alert"`. Los errores asociados a campos se identifican con `aria-invalid` y se vinculan mediante `aria-describedby`. En el límite 429 de Login y registro, el texto accesible de espera permanece estable en `role="status"`; el contador de segundos se presenta visualmente con `aria-hidden="true"` para evitar anunciar cada actualización.
+
+### Lectura en voz alta
+
+`BotonLecturaVoz` aparece en el encabezado de todas las pantallas. Usa los iconos `voz` y `silencio`; donde no hay espacio se oculta el texto, pero el botón conserva su nombre. Activo, usa fondo `--ink` y texto blanco. Es un complemento para leer textos y **no reemplaza** la compatibilidad con lectores de pantalla: todo control nuevo necesita igualmente su nombre accesible. Es la única función que usa `localStorage`, solo para recordar esa preferencia.
+
+### Confirmaciones
+
+Las acciones que ocupan o liberan un cupo, o que cancelan algo, muestran antes un resumen y permiten volver.
 
 ### Teclado en ventanas modales
 
@@ -141,4 +151,4 @@ Al crear o ajustar una pantalla, consulta primero los tokens y componentes exist
 
 No se encontraron reglas implementadas para un eslogan formal, área de protección o tamaño mínimo del logotipo, ni una escala única de espaciado o radios. La guía no completa esos vacíos con decisiones inventadas; cualquier regla nueva de marca o diseño debe acordarse antes de incorporarla.
 
-Los ratios de contraste se transcriben del informe existente y no fueron re-medidos para esta guía. Las pruebas axe desactivan la regla de contraste. Del mismo modo, los breakpoints y contenedores con scroll documentan comportamiento CSS, pero no sustituyen la comprobación visual a 390 px. Las pruebas automatizadas de foco y campos tampoco sustituyen navegación manual o prueba con NVDA.
+Los ratios de contraste se transcriben del informe existente y no fueron re-medidos para esta guía. Del mismo modo, los breakpoints y contenedores con scroll documentan comportamiento CSS, pero no sustituyen la comprobación visual a 390 px. Las pruebas automatizadas de foco y campos tampoco sustituyen navegación manual o prueba con NVDA.

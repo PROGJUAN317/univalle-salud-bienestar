@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const auditoriaRepo = require('../repositories/auditoria');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { crear: crearProfesionalEnRepositorio } = require('../repositories/profesionales');
 const { ejecutarEnTransaccion } = require('../repositories/transacciones');
@@ -11,11 +12,12 @@ function crearServicioProfesionales({
   db,
   usuariosRepositoryFactory = crearRepositorioUsuarios,
   profesionalesRepository = { crear: crearProfesionalEnRepositorio },
+  auditoria = auditoriaRepo,
   ejecutarTransaccion = ejecutarEnTransaccion,
   bcryptjs = bcrypt,
   generarTemporal = generarContrasenaTemporal,
 }) {
-  async function crearProfesional(datos) {
+  async function crearProfesional(datos, actorId) {
     const contrasenaTemporal = generarTemporal();
     const contrasenaHash = await bcryptjs.hash(contrasenaTemporal, COSTO_BCRYPT);
 
@@ -38,6 +40,14 @@ function crearServicioProfesionales({
         const profesional = await profesionalesRepository.crear(cliente, {
           usuario_id: usuario.id,
           especialidad: datos.especialidad,
+        });
+
+        await auditoria.registrar(cliente, {
+          actor_id: actorId,
+          titular_id: usuario.id,
+          accion: 'profesional.crear',
+          entidad_id: profesional.id,
+          origen: 'administrativa',
         });
 
         return {

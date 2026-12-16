@@ -15,6 +15,18 @@ Las rutas de negocio de este documento requieren el token de `login` y, si la cu
 su contraseña, rechazan la petición con 403 hasta que lo haga. Roles y permisos:
 [`roles-y-permisos.md`](./roles-y-permisos.md).
 
+## `GET /api/salud`
+
+Indica si el servicio y la base de datos responden. No requiere token. Sirve para revisar el sitio
+publicado y para el escenario de fallo de la base.
+
+| Situación | Código | Cuerpo |
+|---|---|---|
+| Todo funciona | 200 | `{"estado":"disponible","base_de_datos":"conectada"}` |
+| La base no responde | 503 | `{"estado":"degradado","base_de_datos":"no_disponible"}` |
+
+No se usa como *Health Check Path* en Render: ver [despliegue](./despliegue.md#4-crear-el-servicio-en-render).
+
 ## Profesionales (`/api/profesionales`)
 
 - `POST /api/profesionales`: crea un profesional (solo administrador). Detalle en
@@ -24,6 +36,79 @@ su contraseña, rechazan la petición con 403 hasta que lo haga. Roles y permiso
   [`GET /api/profesionales/:id/disponibilidad`](#get-apiprofesionalesiddisponibilidadfechaaaaa-mm-dd):
   consulta de profesionales y horas libres, más abajo en este documento.
 - Modelo de datos: [`modelo-de-datos-profesionales.md`](./modelo-de-datos-profesionales.md).
+
+## Usuarios (`/api/usuarios`)
+
+Solo para administradores con la contraseña actualizada. Las respuestas incluyen
+`Cache-Control: no-store`. Decisiones en el
+[ADR 0018](./decisiones/0018-administracion-de-usuarios.md).
+
+### `GET /api/usuarios?documento=`
+
+Busca por número de documento exacto, sin importar el tipo, el rol ni el estado de la cuenta.
+Devuelve como máximo 10 resultados y solo estos campos:
+
+- **200**: `{ "usuarios": [{ "id": "7", "nombre_completo": "Ana Prueba", "tipo_documento": "CC", "numero_documento": "900123" }] }`.
+  Sin coincidencias, la lista llega vacía.
+- **400** `DATOS_INVALIDOS`: falta el documento o no tiene entre 4 y 20 letras o números.
+
+### `PATCH /api/usuarios/:id/rol`
+
+Cuerpo: `{ "rol": "paciente" | "profesional" | "administrador" }`.
+
+### `PATCH /api/usuarios/:id/estado`
+
+Cuerpo: `{ "activo": true | false }`. Desactivar no borra la cuenta ni su historial.
+
+Respuestas de las dos rutas `PATCH`:
+
+- **200**: `{ "usuario": { "id": "7", "nombre_completo": "Ana Prueba", "rol": "paciente", "activo": true } }`
+- **400** `DATOS_INVALIDOS`: identificador, rol o estado inválidos.
+- **401/403**: sesión no válida, cambio obligatorio de contraseña o rol sin permiso.
+- **404** `USUARIO_NO_ENCONTRADO`.
+- **409** `ULTIMO_ADMINISTRADOR`: el cambio dejaría el sistema sin administradores activos.
+- **409** `PROFESIONAL_SIN_ESPECIALIDAD`: solo en `/rol`; la persona no tiene perfil profesional.
+
+## `GET /api/auditoria`
+
+Bitácora, del registro más reciente al más antiguo. Solo administradores (`auditoria:consultar`).
+Decisiones en el [ADR 0019](./decisiones/0019-bitacora-y-metricas.md).
+
+Filtros opcionales: `accion` (`usuario.crear`, `usuario.cambiar_rol`, `usuario.cambiar_estado`,
+`profesional.crear`, `cita.agendar`, `cita.reprogramar`, `cita.cancelar`, `evento.crear`,
+`evento.editar`, `evento.cancelar`, `inscripcion.crear` o `inscripcion.cancelar`), `desde` y `hasta` (`AAAA-MM-DD`, días completos de Bogotá), `pagina` (1 por
+defecto) y `limite` (50 por defecto, máximo 100).
+
+```json
+{ "registros": [
+  { "id": "5", "ocurrido_en": "2026-12-12T23:30:00.000Z", "accion": "usuario.cambiar_rol",
+    "entidad": "usuario", "entidad_id": "7", "origen": "administrativa",
+    "actor_id": "1", "actor_nombre": "Admin Demo", "titular_id": "7", "titular_nombre": "Ana Prueba" }
+], "pagina": 1, "limite": 50, "total": 1 }
+```
+
+- **400** `DATOS_INVALIDOS`: acción, fecha, página o límite inválidos, o `hasta` anterior a `desde`.
+- **401/403**: sesión no válida, cambio obligatorio de contraseña o rol sin permiso.
+
+Los registros de eventos llevan `titular_id` y `titular_nombre` en `null`: no afectan a una persona.
+
+## `GET /api/metricas`
+
+Conteos para el panel, sin datos personales. Solo administradores (`metricas:consultar`).
+
+```json
+{ "metricas": {
+  "usuarios": { "activos": 12, "inactivos": 2,
+    "por_rol": { "paciente": 8, "profesional": 3, "administrador": 1 },
+    "por_vinculo": { "estudiante": 7, "trabajador": 5 } },
+  "citas": { "por_estado": { "activa": 9, "cancelada": 4 }, "proximas": 4,
+    "proximas_por_especialidad": { "psicologia": 3, "odontologia": 1 } },
+  "eventos": { "proximos": 6, "cupos": 40, "cupos_ocupados": 10 }
+} }
+```
+
+`por_rol` y `por_vinculo` cuentan cuentas activas. Una cita pasada sigue como `activa`, así que
+`proximas` cuenta solo las que aún no empiezan. `eventos` cuenta los activos que aún no ocurren.
 
 ## `POST /api/citas`
 
@@ -71,6 +156,9 @@ administrador. El cuerpo requiere `motivo`, que se limpia de espacios sobrantes 
 - **503**: base de datos no disponible.
 
 ## `GET /api/citas`
+
+Cada cita incluye `paciente_nombre`, igual que en el detalle, en el cronograma y en las respuestas de
+reprogramar y cancelar. Solo lo recibe quien ya puede ver la cita; no se envían documento ni correo.
 
 Lista citas según el alcance de la sesión: el paciente ve las propias, el profesional ve las
 asignadas a su perfil y aquellas donde es paciente, y el administrador ve todas. Incluye citas

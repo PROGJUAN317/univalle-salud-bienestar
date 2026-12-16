@@ -1,5 +1,6 @@
 import { Children, cloneElement, isValidElement,useEffect, useId, useRef } from "react";
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
+import { devolverFoco } from "@/lib/pantalla";
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -23,6 +24,8 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     chat: <><path d="M21 12a8 8 0 0 1-9 8 9 9 0 0 1-4-.9L3 21l1.7-4.2A8 8 0 1 1 21 12Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></>,
     code: <><path d="m9 18-6-6 6-6M15 6l6 6-6 6M14 4l-4 16" /></>,
     trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6" /></>,
+    voz: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></>,
+    silencio: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m17 9 5 6m0-6-5 6" /></>,
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
@@ -30,7 +33,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`logo ${compact ? "logo-compact" : ""}`} aria-label="nexo UV">
+    <div className={`logo ${compact ? "logo-compact" : ""}`} role="img" aria-label="nexo UV">
       <img src="/assets/bc385.svg" alt="" />
       {!compact && <div><span>ne<b>x</b>o</span><small>UV</small></div>}
     </div>
@@ -72,9 +75,12 @@ export function Field({
   });
 
   return (
-    <label className="field">
-      <span>{label}</span>
-      {describedChildren}
+    <div className="field">
+      {/* La ayuda y el error van fuera de la etiqueta: son descripción, no parte del nombre. */}
+      <label>
+        <span>{label}</span>
+        {describedChildren}
+      </label>
       {error ? (
         <small id={messageId} className="error-text" role="alert">
           {error}
@@ -82,7 +88,7 @@ export function Field({
       ) : help ? (
         <small id={messageId}>{help}</small>
       ) : null}
-    </label>
+    </div>
   );
 }
 
@@ -104,6 +110,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLElement | null>(null);
+  const tituloId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -119,9 +126,7 @@ export function Modal({
 
     (primerControl ?? dialog).focus();
 
-    return () => {
-      if (focoAnterior?.isConnected) focoAnterior.focus();
-    };
+    return () => devolverFoco(focoAnterior);
   }, []);
 
   function manejarTeclado(event: KeyboardEvent<HTMLElement>) {
@@ -170,12 +175,12 @@ export function Modal({
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={tituloId}
         tabIndex={-1}
         onKeyDown={manejarTeclado}
       >
         <div className="modal-head">
-          <h2 id="modal-title">{title}</h2>
+          <h2 id={tituloId}>{title}</h2>
           <button
             className="icon-button"
             aria-label="Cerrar"
@@ -202,18 +207,28 @@ export function EstadoVacio({
   titulo,
   mensaje,
   compacto = false,
+  nivel = 2,
+  accion,
   children,
 }: {
   titulo?: string;
   mensaje: string;
   compacto?: boolean;
+  /** Nivel del encabezado: 2 bajo el título de la pantalla, 3 dentro de una sección con h2. */
+  nivel?: 2 | 3;
+  /** Botón con el siguiente paso posible. */
+  accion?: ReactNode;
   children?: ReactNode;
 }) {
+  const Titulo = `h${nivel}` as const;
   return (
     <div className={compacto ? "empty-inline" : "empty-state"}>
       {children}
-      {titulo && <h3>{titulo}</h3>}
-      <p>{mensaje}</p>
+      <div role="status">
+        {titulo && <Titulo>{titulo}</Titulo>}
+        <p>{mensaje}</p>
+      </div>
+      {accion}
     </div>
   );
 }
@@ -233,7 +248,8 @@ export function EstadoError({
     <div className="error-state" role="alert">
       <p>{mensaje}</p>
       {reintentarEn !== undefined && reintentarEn > 0 && (
-        <p role="status">Podrás reintentar en {reintentarEn} s.</p>
+        // Sin anuncio por segundo: el mensaje de error ya se leyó completo una vez.
+        <p role="status" aria-live="off">Podrás reintentar en {reintentarEn} s.</p>
       )}
       <button
         className="btn secondary"
@@ -257,28 +273,5 @@ export function EstadoSesionTerminada() {
     <div className="session-ended" role="alert">
       <p>Tu sesión terminó. Ingresa de nuevo.</p>
     </div>
-  );
-}
-
-export function AvisoDependencia({
-  etiqueta,
-  titulo,
-  mensaje,
-  detalle,
-}: {
-  etiqueta: string;
-  titulo: string;
-  mensaje: string;
-  detalle: string;
-}) {
-  const tituloId = useId();
-
-  return (
-    <section className="surface dependency-card" aria-labelledby={tituloId}>
-      <span className="dependency-label"><Icon name="info" size={18} />{etiqueta}</span>
-      <h2 id={tituloId}>{titulo}</h2>
-      <p>{mensaje}</p>
-      <p className="dependency-detail">{detalle}</p>
-    </section>
   );
 }

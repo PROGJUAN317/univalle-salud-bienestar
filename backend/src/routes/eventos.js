@@ -43,7 +43,7 @@ module.exports = function eventosRouter({
   router.patch('/:id', ...protegida('eventos:gestionar'), async (req, res) => {
     const { id } = eventoIdSchema.parse(req.params);
     const cambios = editarEventoSchema.parse(req.body ?? {});
-    const evento = await servicioEventos.editarEvento(id, cambios);
+    const evento = await servicioEventos.editarEvento(id, cambios, req.usuario.id);
     res.set('Cache-Control', 'no-store').json({ evento });
   });
 
@@ -51,7 +51,7 @@ module.exports = function eventosRouter({
   // cancelado y conserva sus inscripciones. Solo el administrador (eventos:gestionar).
   router.delete('/:id', ...protegida('eventos:gestionar'), async (req, res) => {
     const { id } = eventoIdSchema.parse(req.params);
-    const evento = await servicioEventos.cancelarEvento(id);
+    const evento = await servicioEventos.cancelarEvento(id, req.usuario.id);
     res.set('Cache-Control', 'no-store').json({ evento });
   });
 

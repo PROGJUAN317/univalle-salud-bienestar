@@ -1,5 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { AppError } = require('../middlewares/errors');
+const auditoriaRepo = require('../repositories/auditoria');
+const { ejecutarEnTransaccion } = require('../repositories/transacciones');
 const { crearRepositorioUsuarios } = require('../repositories/usuarios');
 const { registroSchema } = require('../schemas/auth');
 const { CODIGO_CUENTA_EXISTENTE, errorCuentaExistente } = require('./errores-cuenta');
@@ -42,6 +44,26 @@ function errorCredencialesInvalidas() {
   );
 }
 
+// Crea la cuenta y su registro en la bitácora con el mismo cliente (una transacción abierta).
+// Quien se registra, o el primer administrador, es a la vez actor y titular: aún no hay otra sesión.
+async function crearCuentaRegistrada(cliente, usuario, origen) {
+  const creado = await crearRepositorioUsuarios(cliente).crear(usuario);
+  await auditoriaRepo.registrar(cliente, {
+    actor_id: creado.id,
+    titular_id: creado.id,
+    accion: 'usuario.crear',
+    entidad_id: creado.id,
+    origen,
+  });
+  return creado;
+}
+
+// Forma de crear cuentas del registro público: cuenta y bitácora se guardan juntas.
+function crearCuentaConBitacora(db) {
+  return (usuario) =>
+    ejecutarEnTransaccion(db, (cliente) => crearCuentaRegistrada(cliente, usuario, 'autogestion'));
+}
+
 async function crearPrimerAdmin(cliente, datos) {
   const datosValidados = registroSchema.parse({
     ...datos,
@@ -69,7 +91,7 @@ async function crearPrimerAdmin(cliente, datos) {
 
   const contrasenaHash = await bcrypt.hash(datosValidados.contrasena, COSTO_BCRYPT);
   try {
-    await usuarios.crear({
+    await crearCuentaRegistrada(cliente, {
       tipo_documento: datosValidados.tipo_documento,
       numero_documento: datosValidados.numero_documento,
       nombre_completo: datosValidados.nombre_completo,
@@ -80,7 +102,7 @@ async function crearPrimerAdmin(cliente, datos) {
       vinculo: 'trabajador',
       activo: true,
       debe_cambiar_contrasena: true,
-    });
+    }, 'administrativa');
   } catch (error) {
     if (error.code === '23505') {
       throw new AppError(
@@ -93,7 +115,11 @@ async function crearPrimerAdmin(cliente, datos) {
   }
 }
 
-function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
+function crearServicioAuth({
+  usuarios,
+  bcryptjs = bcrypt,
+  crearCuenta = (usuario) => usuarios.crear(usuario),
+}) {
   async function registrar(datos) {
     const identificadores = {
       tipo_documento: datos.tipo_documento,
@@ -120,7 +146,7 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
     };
 
     try {
-      await usuarios.crear(usuario);
+      await crearCuenta(usuario);
     } catch (error) {
       if (error.code === '23505') throw errorCuentaExistente();
       throw error;
@@ -180,6 +206,7 @@ function crearServicioAuth({ usuarios, bcryptjs = bcrypt }) {
 
 module.exports = {
   CODIGOS_CAMBIO_CONTRASENA,
+  crearCuentaConBitacora,
   crearPrimerAdmin,
   crearServicioAuth,
   perfilPublico,

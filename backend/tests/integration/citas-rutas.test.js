@@ -67,7 +67,12 @@ describeConBase('rutas de citas con PostgreSQL', () => {
       db: cliente,
       config,
       logger: { info: jest.fn(), error: jest.fn() },
-      servicioCitas: crearServicioCitas({ db: cliente, ahora: () => AHORA }),
+      servicioCitas: crearServicioCitas({
+        db: cliente,
+        ahora: () => AHORA,
+        // Cada prueba ya corre dentro de una transacción que se revierte al final.
+        enTransaccion: (db, operacion) => operacion(db),
+      }),
     });
   }
 

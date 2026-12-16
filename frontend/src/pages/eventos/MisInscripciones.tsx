@@ -5,6 +5,7 @@ import {
   EstadoError,
   EstadoVacio,
   Icon,
+  Modal,
   PageTitle,
 } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
@@ -37,6 +38,7 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
   const usuario = useUsuario();
   const [intento, setIntento] = useState(0);
   const [estado, setEstado] = useState<EstadoLista>({ tipo: "cargando" });
+  const [porCancelar, setPorCancelar] = useState<InscripcionConCupos | null>(null);
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [errorCancelacion, setErrorCancelacion] = useState("");
@@ -117,6 +119,7 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
       }
     } finally {
       setCancelandoId(null);
+      setPorCancelar(null);
     }
   }
 
@@ -155,6 +158,7 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
         <EstadoVacio
           titulo="Aún no tienes inscripciones"
           mensaje="Cuando te inscribas a un evento, aparecerá aquí."
+          accion={<button className="btn primary" type="button" onClick={onVolverEventos}>Ver eventos</button>}
         >
           <Icon name="spark" size={28} />
         </EstadoVacio>
@@ -168,10 +172,10 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
               inscripcion.estado === "activa" && !eventoCancelado;
 
             return (
-              <article className="surface" key={inscripcion.id}>
+              <article className="surface" key={inscripcion.id} aria-labelledby={`inscripcion-${inscripcion.id}`}>
                 <div className="section-head compact">
                   <div>
-                    <h2>{inscripcion.evento.nombre}</h2>
+                    <h2 id={`inscripcion-${inscripcion.id}`}>{inscripcion.evento.nombre}</h2>
                     <p>{formatearFecha(inscripcion.evento.fecha_hora)}</p>
                   </div>
                   <span className={`status ${inscripcion.estado === "activa" ? "active" : ""}`}>
@@ -197,7 +201,8 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
                       className="btn text-danger"
                       type="button"
                       disabled={cancelandoId !== null}
-                      onClick={() => void cancelar(inscripcion)}
+                      aria-describedby={`inscripcion-${inscripcion.id}`}
+                      onClick={() => setPorCancelar(inscripcion)}
                     >
                       {cancelandoId === inscripcion.id
                         ? "Cancelando…"
@@ -209,6 +214,24 @@ function MisInscripciones({ onVolverEventos }: { onVolverEventos: () => void }) 
             );
           })}
         </div>
+      )}
+
+      {porCancelar && (
+        <Modal title="Cancelar inscripción" onClose={() => { if (!cancelandoId) setPorCancelar(null); }}>
+          <p>Vas a liberar tu cupo. Si cambias de idea, podrás inscribirte de nuevo solo si quedan cupos.</p>
+          <dl className="modal-summary">
+            <div><dt>Evento</dt><dd>{porCancelar.evento.nombre}</dd></div>
+            <div><dt>Fecha y hora</dt><dd>{formatearFecha(porCancelar.evento.fecha_hora)}</dd></div>
+          </dl>
+          <div className="form-actions">
+            <button className="btn secondary" type="button" disabled={cancelandoId !== null} onClick={() => setPorCancelar(null)}>
+              Conservar inscripción
+            </button>
+            <button className="btn primary" type="button" disabled={cancelandoId !== null} onClick={() => void cancelar(porCancelar)}>
+              {cancelandoId ? "Cancelando…" : "Sí, cancelar"}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   );

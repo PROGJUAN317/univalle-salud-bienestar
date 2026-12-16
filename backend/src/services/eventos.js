@@ -1,4 +1,5 @@
 const { AppError } = require('../middlewares/errors');
+const auditoriaRepo = require('../repositories/auditoria');
 const eventosRepo = require('../repositories/eventos');
 const inscripcionesRepo = require('../repositories/inscripciones');
 const { ejecutarEnTransaccion } = require('../repositories/transacciones');
@@ -49,9 +50,18 @@ function crearServicioEventos({
   db,
   eventos = eventosRepo,
   inscripciones = inscripcionesRepo,
+  auditoria = auditoriaRepo,
   ahora = () => new Date(),
   enTransaccion = ejecutarEnTransaccion,
 }) {
+  // Un evento no tiene una persona afectada, así que se guarda sin titular (ADR 0019).
+  const registrar = (cliente, accion, eventoId, actorId) => auditoria.registrar(cliente, {
+    actor_id: actorId,
+    accion,
+    entidad_id: eventoId,
+    origen: 'administrativa',
+  });
+
   // Incluye los eventos cancelados con su estado, para que la interfaz los marque.
   async function listarEventos() {
     const lista = await eventos.listar(db);
@@ -101,13 +111,17 @@ function crearServicioEventos({
   // Recibe ya resuelto quién crea el evento: que sea administrador se comprueba en la ruta.
   async function crearEvento({ nombre, descripcion, fecha_hora, cupos, creadoPorId }) {
     const datos = validar({ nombre, descripcion, fecha_hora, cupos });
-    return eventos.crear(db, { ...datos, creado_por_id: creadoPorId });
+    return enTransaccion(db, async (cliente) => {
+      const evento = await eventos.crear(cliente, { ...datos, creado_por_id: creadoPorId });
+      await registrar(cliente, 'evento.crear', evento.id, creadoPorId);
+      return evento;
+    });
   }
 
   // Edición parcial. Dentro de una transacción se bloquea la fila del evento, igual que al
   // inscribirse: así nadie ocupa un cupo entre el conteo y el cambio, y los cupos nunca quedan
   // por debajo de las inscripciones activas (regla 3).
-  async function editarEvento(id, cambios) {
+  async function editarEvento(id, cambios, actorId) {
     if (!['nombre', 'descripcion', 'fecha_hora', 'cupos'].some((campo) => cambios[campo] !== undefined)) {
       throw new AppError(MENSAJES.sinCambios, 400, 'DATOS_INVALIDOS');
     }
@@ -138,25 +152,29 @@ function crearServicioEventos({
         cupos: evento.cupos,
         ...datos,
       });
+      await registrar(cliente, 'evento.editar', id, actorId);
       return aPublico(actualizado, ocupados);
     });
   }
 
   // Recibe ya comprobado que quien cancela es administrador (en la ruta). Las inscripciones
   // existentes no se tocan (decisión 2): se siguen mostrando, marcadas como evento cancelado.
-  async function cancelarEvento(id) {
-    const cancelado = await eventos.cancelar(db, id, ahora());
-    if (!cancelado) {
-      // Solo se llega aquí si no se canceló: se busca el evento para dar el motivo exacto.
-      const evento = await eventos.buscarPorId(db, id);
-      if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
-      if (evento.estado === 'cancelado') {
-        throw new AppError('Este evento ya fue cancelado.', 409, 'EVENTO_YA_CANCELADO');
+  async function cancelarEvento(id, actorId) {
+    return enTransaccion(db, async (cliente) => {
+      const cancelado = await eventos.cancelar(cliente, id, ahora());
+      if (!cancelado) {
+        // Solo se llega aquí si no se canceló: se busca el evento para dar el motivo exacto.
+        const evento = await eventos.buscarPorId(cliente, id);
+        if (!evento) throw new AppError('El evento no existe.', 404, 'EVENTO_NO_ENCONTRADO');
+        if (evento.estado === 'cancelado') {
+          throw new AppError('Este evento ya fue cancelado.', 409, 'EVENTO_YA_CANCELADO');
+        }
+        throw new AppError('Este evento ya ocurrió.', 409, 'EVENTO_NO_DISPONIBLE');
       }
-      throw new AppError('Este evento ya ocurrió.', 409, 'EVENTO_NO_DISPONIBLE');
-    }
-    const ocupados = await inscripciones.contarActivasPorEvento(db, id);
-    return aPublico(cancelado, ocupados);
+      await registrar(cliente, 'evento.cancelar', id, actorId);
+      const ocupados = await inscripciones.contarActivasPorEvento(cliente, id);
+      return aPublico(cancelado, ocupados);
+    });
   }
 
   // Recibe ya comprobado que quien consulta es administrador (en la ruta). Incluye las

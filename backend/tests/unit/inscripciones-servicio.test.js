@@ -31,6 +31,7 @@ function crearDependencias({
     pool,
     eventos,
     inscripciones,
+    auditoria: { registrar: jest.fn() },
     usuariosDe: () => usuarios,
     ahora: () => AHORA,
   });

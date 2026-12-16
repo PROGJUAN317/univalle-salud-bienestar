@@ -95,9 +95,11 @@ async function buscarParaConsultaPorId(db, id) {
   const { rows } = await db.query(
     `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
             c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
-            c.motivo_cancelacion, c.creado_en, p.usuario_id AS profesional_usuario_id
+            c.motivo_cancelacion, c.creado_en, p.usuario_id AS profesional_usuario_id,
+            u.nombre_completo AS paciente_nombre
      FROM citas c
      JOIN profesionales p ON p.id = c.profesional_id
+     JOIN usuarios u ON u.id = c.paciente_id
      WHERE c.id = $1`,
     [id]
   );
@@ -145,9 +147,10 @@ async function listar(db, {
     db.query(
       `SELECT c.id, c.paciente_id, c.profesional_id, c.inicio, c.fin, c.motivo, c.estado,
               c.origen, c.creada_por_id, c.cancelada_por_id, c.cancelada_en,
-              c.motivo_cancelacion, c.creado_en
+              c.motivo_cancelacion, c.creado_en, u.nombre_completo AS paciente_nombre
        FROM citas c
        JOIN profesionales p ON p.id = c.profesional_id
+       JOIN usuarios u ON u.id = c.paciente_id
        ${filtros}
        ORDER BY c.inicio, c.id
        LIMIT $7 OFFSET $8`,

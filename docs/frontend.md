@@ -123,8 +123,21 @@ a Login; los demás errores conservan el mensaje del servidor y, para `429`, se 
 indicado por `Retry-After` si viene en la respuesta.
 
 Esta pantalla no solicita por separado `GET /api/eventos/:id`: no hay una vista de detalle
-independiente en esta entrega. La vista administrativa conserva sus datos y acciones de ejemplo y el
-aviso correspondiente. La cancelación de la inscripción propia está disponible en «Mis inscripciones».
+independiente en esta entrega. La cancelación de la inscripción propia está disponible en
+«Mis inscripciones».
+
+La gestión administrativa también consulta `GET /api/eventos` y presenta eventos activos y cancelados,
+con fechas en `America/Bogota`, descripción y cupos. Ya no usa datos de ejemplo ni muestra el aviso de
+vista previa. «Crear evento» envía `POST /api/eventos`; editar envía los campos del formulario con
+`PATCH /api/eventos/:id`. Ambos validan nombre, fecha/hora futura y cupos enteros positivos; la fecha
+incluye el offset `-05:00` y una descripción vacía se envía como `null`. Ante `200 { evento }` o
+`201 { evento }`, actualizan la lista y muestran confirmación. Los errores conservan el formulario,
+muestran el mensaje del servidor y, para `429`, incluyen `Retry-After`; los `401` mantienen el manejo
+global de sesión. «Cancelar evento» usa `DELETE /api/eventos/:id`: el evento pasa a estado cancelado,
+pero el registro y sus inscripciones se conservan. «Ver inscritos» consulta
+`GET /api/eventos/:id/inscripciones` y presenta carga, error con reintento, lista vacía o personas con
+estado de inscripción. Estas operaciones administrativas solo están disponibles para eventos activos,
+excepto consultar inscritos, que también está disponible para los cancelados.
 
 ## Mis inscripciones y cancelación (D7c)
 
@@ -238,7 +251,7 @@ reales, la pantalla no muestra «Vista previa con datos de ejemplo».
 `frontend/src/pages/citas/ScheduleGrid.tsx` consulta
 `GET /api/cronograma?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` al abrir y al navegar semanas. El intervalo
 se calcula de lunes a domingo en `America/Bogota`; «Hoy» vuelve a la semana actual. La respuesta
-`{ citas }` se presenta en una grilla con fecha y horas en esa zona, `Paciente #<paciente_id>`, el
+`{ citas }` se presenta en una grilla con fecha y horas en esa zona, el nombre del paciente (`paciente_nombre`), el
 estado real y el motivo cuando existe.
 
 Al seleccionar una cita se consulta `GET /api/citas/:id` y se muestra el detalle `{ cita }`:

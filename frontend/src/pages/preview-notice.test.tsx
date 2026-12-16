@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import Welcome from "./Welcome";
 import AdminPanel from "./admin/AdminPanel";
 import Professionals from "./admin/Professionals";
@@ -30,16 +30,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const pantallasConDatosDeEjemplo = [
-  ["Inicio", () => <Welcome setPage={vi.fn()} />],
-  ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
-  ["Profesionales", () => <Professionals />],
-  ["Eventos", () => <Events />],
-  ["Gestión de eventos", () => <Events admin />],
-] as const;
-
 const pantallasParaAccesibilidad = [
-  ...pantallasConDatosDeEjemplo,
+  ["Inicio", () => <Welcome setPage={vi.fn()} />],
+  ["Eventos", () => <Events />],
+  ["Panel administrativo", () => <AdminPanel setPage={vi.fn()} />],
+  ["Gestión de eventos", () => <Events admin />],
+  ["Profesionales", () => <Professionals />],
   ["Mis citas", () => <Appointments onReschedule={vi.fn()} />],
   ["Agendar cita", () => <Schedule role="paciente" onDone={vi.fn()} />],
   ["Cronograma semanal", () => <ScheduleGrid />],
@@ -56,26 +52,21 @@ function simularCitasVacias() {
 }
 
 describe("aviso de vista previa", () => {
-  it.each(pantallasConDatosDeEjemplo.filter(([nombre]) => nombre !== "Eventos"))(
-    "%s indica que sus datos son de ejemplo",
-    (_nombre, crearPantalla) => {
-      render(crearPantalla());
+  it("Inicio conectada no muestra aviso ni datos de ejemplo", async () => {
+    simularCitasVacias();
+    render(<Welcome setPage={vi.fn()} />);
 
-      expect(
-        screen.getByRole("note", { name: "Aviso de datos de ejemplo" }).textContent,
-      ).toBe("Vista previa con datos de ejemplo");
-    },
-  );
+    expect(await screen.findByRole("heading", { name: "No tienes citas próximas" })).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
+    expect(screen.queryByText(/Valentina Ruiz/)).toBeNull();
+  });
 
-  it("Agendar en representación informa que la función no está disponible", () => {
-    render(<Representation />);
+  it("Agendar por alguien conectada permite buscar y no muestra datos de ejemplo", () => {
+    render(<Representation onVerCitas={vi.fn()} />);
 
-    expect(screen.getByText("Función no disponible")).toBeTruthy();
-    expect(screen.getByRole("heading", {
-      name: "El agendamiento en representación no está disponible",
-    })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeTruthy();
+    expect(screen.queryByText("Función no disponible")).toBeNull();
     expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
   });
 
   it("Agendar cita conectada no muestra el aviso de vista previa", () => {
@@ -117,6 +108,18 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
   });
 
+  it("Gestión de eventos conectada no muestra aviso ni datos de ejemplo", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ eventos: [] }),
+      { status: 200 },
+    )));
+    render(<Events admin />);
+
+    expect(await screen.findByRole("heading", { name: "Sin eventos" })).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByText("Pausa activa: muévete y respira")).toBeNull();
+  });
+
   it.each(pantallasParaAccesibilidad.filter(([nombre]) => nombre !== "Eventos"))(
     "%s no tiene violaciones graves de accesibilidad",
     async (_nombre, crearPantalla) => {
@@ -126,16 +129,29 @@ describe("aviso de vista previa", () => {
           { status: 200 },
         )));
       }
-      if (_nombre === "Mis citas") simularCitasVacias();
+      if (_nombre === "Inicio" || _nombre === "Mis citas" || _nombre === "Profesionales") simularCitasVacias();
       if (_nombre === "Cronograma semanal") {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
           JSON.stringify({ citas: [] }),
           { status: 200 },
         )));
       }
+      if (_nombre === "Gestión de eventos") {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+          JSON.stringify({ eventos: [] }),
+          { status: 200 },
+        )));
+      }
       const { container } = render(crearPantalla());
+      if (_nombre === "Inicio") await screen.findByRole("heading", { name: "No tienes citas próximas" });
       if (_nombre === "Mis citas") {
         await screen.findByText("Cuando agendes una cita, aparecerá aquí.");
+      }
+      if (_nombre === "Profesionales") {
+        await screen.findByRole("heading", { name: "Sin profesionales" });
+      }
+      if (_nombre === "Gestión de eventos") {
+        await screen.findByRole("heading", { name: "Sin eventos" });
       }
       const resultado = await axe(container);
 
@@ -156,13 +172,13 @@ describe("aviso de vista previa", () => {
     expect(screen.queryByRole("note", { name: "Aviso de datos de ejemplo" })).toBeNull();
   });
 
-  it("la confirmación de creación profesional no muestra una contraseña fija", () => {
+  it("Profesionales conectada no muestra aviso, datos de ejemplo ni contraseñas", async () => {
+    simularCitasVacias();
     render(<Professionals />);
-    fireEvent.click(screen.getByRole("button", { name: /Crear profesional/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar profesional" }));
 
-    expect(screen.getByRole("dialog", { name: "Profesional creado" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sin profesionales" })).toBeTruthy();
+    expect(screen.queryByText("Vista previa con datos de ejemplo")).toBeNull();
+    expect(screen.queryByText("Laura Mendoza")).toBeNull();
     expect(screen.queryByText(/contraseña/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copiar contraseña" })).toBeNull();
   });
 });
