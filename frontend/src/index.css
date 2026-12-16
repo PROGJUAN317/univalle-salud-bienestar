@@ -56,13 +56,14 @@
 .skip-link { position: fixed; top: 10px; left: 10px; z-index: 60; padding: 12px 18px; border-radius: 10px; background: var(--ink); color: white; font-weight: 700; transform: translateY(-200%); }
 .skip-link:focus { transform: none; outline: 3px solid white; outline-offset: -6px; }
 
-.logo { display: flex; align-items: center; gap: 9px; min-width: 170px; }
-.logo img { width: 54px; height: 62px; object-fit: contain; }
-.logo > div { display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 6px; }
+.logo { display: grid; grid-template-columns: 54px auto; grid-template-rows: 62px 16px; align-content: center; column-gap: 9px; min-width: 220px; }
+.logo img { width: 54px; height: 62px; object-fit: contain; grid-column: 1; grid-row: 1; }
+.logo > div { display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 6px; grid-column: 2; grid-row: 1; }
 .logo span { font-family: "Poppins"; font-size: 42px; color: #514566; letter-spacing: -3px; line-height: .9; }
 .logo span b { color: #8063a1; }
 .logo small { color: var(--green); letter-spacing: 2px; font-size: 15px; }
-.logo-compact { min-width: auto; }
+.logo-slogan { grid-column: 1 / -1; grid-row: 2; color: #514566; font-size: 12px; line-height: 16px; letter-spacing: 0; text-align: left; white-space: nowrap; }
+.logo-compact { min-width: 220px; grid-template-columns: 38px auto; grid-template-rows: 44px 16px; }
 .logo-compact img { width: 38px; height: 44px; }
 .eyebrow { color: var(--red); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
 .muted { color: var(--muted); }
@@ -145,7 +146,7 @@
 .app-shell { min-height: 100dvh; padding-top: 92px; }
 .topbar { height: 92px; position: fixed; inset: 0 0 auto; z-index: 20; background: white; border-bottom: 1px solid var(--line); padding: 0 clamp(22px, 3vw, 48px); display: grid; grid-template-columns: auto minmax(440px, 1fr) auto; align-items: center; gap: 28px; }
 .topbar-brand { display: flex; align-items: center; gap: 15px; }
-.topbar-brand .logo { min-width: 142px; }
+.topbar-brand .logo { min-width: 210px; grid-template-columns: 44px auto; grid-template-rows: 51px 16px; }
 .topbar-brand .logo img { width: 44px; height: 51px; }
 .topbar-brand .logo span { font-size: 34px; }
 .topbar-brand > span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; border-left: 1px solid var(--line); padding-left: 15px; }
@@ -511,10 +512,11 @@ th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spa
   .two-col { grid-template-columns: 1fr; }
   .two-col > div:empty { display: none; }
   .app-shell { padding: 66px 0 76px; }
-  .topbar { height: 66px; grid-template-columns: auto auto; grid-template-rows: auto; padding: 0 16px; }
-  .topbar-brand > span, .topbar-brand .logo > div, .top-account > div:nth-child(2), .top-nav { display: none; }
-  .topbar-brand .logo { min-width: 0; }
+  .topbar { height: 66px; grid-template-columns: 1fr auto; padding: 0 16px; }
+  .topbar-brand > span, .topbar-brand .logo > div, .top-account > div:nth-child(2), .top-account > .icon-button, .top-nav { display: none; }
+  .topbar-brand .logo { min-width: 170px; grid-template-columns: 38px auto; grid-template-rows: 44px 16px; }
   .topbar-brand .logo img { width: 38px; height: 44px; }
+  .topbar-brand .logo-slogan { font-size: 10px; }
   .top-account .avatar { width: 36px; height: 36px; }
   .bottom-nav { position: fixed; inset: auto 0 0; z-index: 20; min-height: 70px; background: white; border-top: 1px solid var(--line); display: flex; align-items: stretch; overflow-x: auto; padding: 5px 6px max(5px, env(safe-area-inset-bottom)); }
   .bottom-nav button { min-width: 72px; flex: 1; min-height: 58px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; cursor: pointer; }

@@ -36,6 +36,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
     <div className={`logo ${compact ? "logo-compact" : ""}`} role="img" aria-label="nexo UV">
       <img src="/assets/bc385.svg" alt="" />
       {!compact && <div><span>ne<b>x</b>o</span><small>UV</small></div>}
+      <small className="logo-slogan">Conecta con quien te cuida</small>
     </div>
   );
 }
